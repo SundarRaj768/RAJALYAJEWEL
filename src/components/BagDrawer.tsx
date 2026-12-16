@@ -150,10 +150,11 @@ export function BagDrawer() {
                 <span className="text-[14px] text-ink/70">Subtotal</span>
                 <span className="font-serif text-[26px]" data-testid="bag-subtotal">{formatPrice(subtotal)}</span>
               </div>
-              <p className="mt-1 text-[12px] text-ink/75">Taxes, insurance and delivery are confirmed at checkout.</p>
-              <button type="button" disabled className="mt-4 min-h-12 w-full cursor-not-allowed rounded-full bg-night/15 text-[14px] font-medium text-ink/75">
-                Checkout — coming in Phase 2
-              </button>
+              <p className="mt-1 text-[12px] text-ink/75">Delivery and any taxes are shown at checkout, where the store confirms prices and stock.</p>
+              <a href="#/checkout" onClick={closeBag} data-testid="go-checkout"
+                className="mt-4 flex min-h-12 w-full items-center justify-center rounded-full bg-night text-[14px] font-medium text-on-night hover:bg-gold-dark">
+                Checkout
+              </a>
               <button type="button" onClick={closeBag} className="mt-2 min-h-11 w-full rounded-full text-[13px] font-medium underline-offset-4 hover:underline">
                 Continue browsing
               </button>

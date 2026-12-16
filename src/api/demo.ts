@@ -10,6 +10,8 @@ import previewRaw from '../placement/preview.json';
 import { applyStock, can, discountPercent, promoActive, stockStatus, StockError, validateProduct } from '../domain/rules';
 import type { Capability, ProductInput, ProductStatus, Role, StockTxnType } from '../domain/rules';
 import { DEFAULT_THEME, sanitizeTheme } from '../theme/presets';
+import { DEFAULT_CHECKOUT, quoteCart, validateCheckoutSettings } from '../domain/checkout';
+import type { CartItemIn, CheckoutSettings } from '../domain/checkout';
 import { brand as defaults } from '../config/brand';
 import { ApiError } from './types';
 import type {
@@ -51,6 +53,8 @@ interface DB {
   placements?: Placement[];
   content?: ContentEntry[];
   showroom?: ShowroomSettings;
+  // Phase 4.2
+  checkout?: CheckoutSettings;
 }
 type PartB = Required<Pick<DB, 'media' | 'models' | 'poses' | 'placements' | 'content' | 'showroom'>>;
 
@@ -158,7 +162,11 @@ function load(): DB {
       /* corrupt data: start again from the seed */
     }
   }
-  return memory ?? (memory = seedDb());
+  if (memory) return memory;
+  // first visit: keep the seeded data in storage so every tab (site, checkout, admin) sees the same demo data
+  const db = seedDb();
+  save(db);
+  return db;
 }
 function save(db: DB) {
   memory = db;
@@ -825,6 +833,34 @@ export class DemoBackend implements Backend {
       throw e;
     }
     return rows.length;
+  }
+  // ---------------------------------------------------------------- Phase 4.2: checkout
+  async quoteCart(items: CartItemIn[], state?: string | null) {
+    const db = load();
+    const cats = new Set(db.categories.filter((c) => c.is_active && !c.deleted_at).map((c) => c.id));
+    const byId = new Map(this.live(db).filter((p) => p.status === 'active' && cats.has(p.category_id)).map((p) => [p.id, p]));
+    const q = quoteCart(items, (id) => {
+      const p = byId.get(id);
+      if (!p) return undefined;
+      const inv = db.inventory[p.id] ?? { on_hand: 0, reserved: 0, damaged: 0 };
+      return { id: p.id, name: p.name, sku: p.sku, effective_price_minor: promoActive(p) ? p.promo_price_minor! : p.price_minor, tax_rate_bp: p.tax_rate_bp, available: inv.on_hand - inv.reserved, made_to_order: p.made_to_order };
+    }, db.checkout ?? DEFAULT_CHECKOUT, state);
+    return delay(q);
+  }
+  async getCheckoutSettings() {
+    const db = load();
+    this.require(db, 'catalogue.read');
+    return delay(clone(db.checkout ?? DEFAULT_CHECKOUT));
+  }
+  async saveCheckoutSettings(next: CheckoutSettings) {
+    const db = load();
+    const u = this.require(db, 'settings.write');
+    const errors = validateCheckoutSettings(next);
+    if (Object.keys(errors).length) throw new ApiError(Object.values(errors)[0], 'invalid', errors);
+    const before = db.checkout ?? DEFAULT_CHECKOUT;
+    db.checkout = { ...next, ship_states: [...new Set(next.ship_states)] };
+    this.audit(db, u, 'settings.checkout', 'checkout_settings', '1', before, db.checkout);
+    save(db);
   }
 }
 

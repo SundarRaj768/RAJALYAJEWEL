@@ -6,7 +6,7 @@ import { safeStorage } from '../utils/format';
 import { bagReducer, isLook, sanitizeBag } from './bagReducer';
 import { FAV_EVENT, pushWishlist, startCustomerSync } from '../account/sync';
 
-const BAG_KEY = 'ai-bag-v1';
+import { BAG_KEY } from '../checkout/bag';
 const FAV_KEY = 'ai-favourites-v1';
 
 function load<T>(key: string, fallback: T): T {

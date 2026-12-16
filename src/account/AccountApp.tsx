@@ -1,9 +1,11 @@
 import { useEffect, useState } from 'react';
 import type { FormEvent, ReactNode } from 'react';
 import { ArrowLeft, Bell, Heart, Home, LifeBuoy, LogOut, MapPin, Package, RotateCcw, Shield, Sparkles, Truck, UserRound } from 'lucide-react';
-import { getCustomerApi, INDIAN_STATES, passwordProblem, validateAddress } from '../api/customer';
+import { getCustomerApi, passwordProblem, validateAddress } from '../api/customer';
+import { AddressFields, blankAddress } from './AddressFields';
+import { readBag } from '../checkout/bag';
 import type { Address, AddressInput, CustomerApi, CustomerPrefs } from '../api/customer';
-import { Badge, Button, Card, Empty, FeedbackProvider, Modal, PageHeader, Select, TextInput, Toggle, useConfirm, useToast } from '../admin/ui';
+import { Badge, Button, Card, Empty, FeedbackProvider, Modal, PageHeader, TextInput, Toggle, useConfirm, useToast } from '../admin/ui';
 import { getProduct } from '../data/catalog';
 import { refreshCatalogue } from '../data/live';
 import { useLook } from '../state/lookStore';
@@ -132,6 +134,7 @@ function SignIn({ api }: { api: CustomerApi }) {
 function Dashboard({ api }: { api: CustomerApi }) {
   const customer = useCustomer((s) => s.customer)!;
   const [section, setSection] = useState(sectionOf);
+  const [bagCount] = useState(() => readBag().reduce((n, l) => n + l.quantity, 0));
   useEffect(() => {
     const on = () => setSection(sectionOf());
     window.addEventListener('hashchange', on);
@@ -155,6 +158,12 @@ function Dashboard({ api }: { api: CustomerApi }) {
         </ul>
       </nav>
       <main id="main" className="min-w-0">
+        {bagCount > 0 && (
+          <a href="#/checkout" className="mb-4 flex min-h-12 items-center justify-between rounded-2xl bg-a-accent-soft px-4 text-[13.5px]" data-testid="continue-checkout">
+            <span>You have {bagCount} {bagCount === 1 ? 'piece' : 'pieces'} in your bag.</span>
+            <span className="font-medium text-a-accent">Continue to checkout →</span>
+          </a>
+        )}
         {section === 'profile' && <Profile api={api} />}
         {section === 'orders' && <Orders />}
         {section === 'track' && <Track />}
@@ -232,7 +241,6 @@ function Returns() {
   );
 }
 
-const blankAddress: AddressInput = { label: 'Home', full_name: '', phone: '', line1: '', line2: '', landmark: '', city: '', district: '', state: 'Tamil Nadu', pincode: '' };
 function Addresses({ api }: { api: CustomerApi }) {
   const toast = useToast();
   const confirm = useConfirm();
@@ -281,23 +289,7 @@ function Addresses({ api }: { api: CustomerApi }) {
         </ul>
       )}
       <Modal wide open={!!edit} title={edit?.id ? 'Edit address' : 'New address'} onClose={() => setEdit(null)} footer={<><Button onClick={() => setEdit(null)}>Cancel</Button><Button tone="primary" busy={busy} onClick={save}>Save address</Button></>}>
-        {f && (
-          <div className="grid gap-3 md:grid-cols-2">
-            <TextInput label="Label" value={f.label} maxLength={30} hint="e.g. Home, Office" onChange={(e) => set({ label: e.target.value })} />
-            <TextInput label="Full name" autoComplete="name" value={f.full_name} error={errors.full_name} onChange={(e) => set({ full_name: e.target.value })} />
-            <TextInput label="Mobile number" type="tel" inputMode="tel" autoComplete="tel" value={f.phone} error={errors.phone} onChange={(e) => set({ phone: e.target.value })} />
-            <TextInput label="PIN code" inputMode="numeric" autoComplete="postal-code" maxLength={6} value={f.pincode} error={errors.pincode} onChange={(e) => set({ pincode: e.target.value.replace(/\D/g, '') })} />
-            <div className="md:col-span-2"><TextInput label="Address line 1" autoComplete="address-line1" hint="House / flat number, street" value={f.line1} error={errors.line1} onChange={(e) => set({ line1: e.target.value })} /></div>
-            <div className="md:col-span-2"><TextInput label="Address line 2 (optional)" autoComplete="address-line2" value={f.line2} onChange={(e) => set({ line2: e.target.value })} /></div>
-            <TextInput label="Landmark (optional)" value={f.landmark} onChange={(e) => set({ landmark: e.target.value })} />
-            <TextInput label="City / town" autoComplete="address-level2" value={f.city} error={errors.city} onChange={(e) => set({ city: e.target.value })} />
-            <TextInput label="District (optional)" value={f.district} onChange={(e) => set({ district: e.target.value })} />
-            <Select label="State" autoComplete="address-level1" value={f.state} error={errors.state} onChange={(e) => set({ state: e.target.value })}>
-              {INDIAN_STATES.map((s) => <option key={s}>{s}</option>)}
-            </Select>
-            <TextInput label="Country" value="India" disabled />
-          </div>
-        )}
+        {f && <AddressFields value={f} errors={errors} onChange={set} />}
       </Modal>
     </>
   );

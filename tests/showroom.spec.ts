@@ -111,7 +111,7 @@ test.describe('Showroom', () => {
     await expect(drawer.getByTestId('bag-qty')).toHaveText('2');
     await expect(page.getByTestId('bag-count')).toHaveText('2');
     await expect(drawer.getByTestId('bag-subtotal')).not.toHaveText(subtotalOne ?? '');
-    await expect(drawer.getByRole('button', { name: /checkout — coming in phase 2/i })).toBeDisabled();
+    await expect(drawer.getByTestId('go-checkout')).toHaveAttribute('href', '#/checkout');
 
     // persists across reloads
     await page.reload();

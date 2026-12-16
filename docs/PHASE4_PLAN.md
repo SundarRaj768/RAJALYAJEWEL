@@ -1,12 +1,14 @@
 # Phase 4: e-commerce plan
 
+Website: https://rajalyajewel.sundarraj768.workers.dev (Cloudflare Workers static assets, deployed automatically from GitHub SundarRaj768/RAJALYAJEWEL, branch main, build `npm run build:live`).
+
 Built on top of the existing showroom, studio and admin. Nothing is rebuilt. Each step is finished and tested before the next one starts.
 
 | Step | What | Status |
 |---|---|---|
-| 4.1 | Customer accounts: register, sign in, reset password, profile, addresses, wishlist and saved looks in the account, notification choices, data view, deletion request | **Done in demo + local database tests.** Not yet applied to the live Supabase project. |
-| 4.2 | Bag, checkout, server-side price and stock checks | Next |
-| 4.3 | Orders, order numbers, stock reservation | Planned |
+| 4.1 | Customer accounts: register, sign in, reset password, profile, addresses, wishlist and saved looks in the account, notification choices, data view, deletion request | **Done.** Live on Supabase since 16 Dec 2026. |
+| 4.2 | Bag, checkout, server-side price and stock checks | **Done.** Live on Supabase since 16 Dec 2026; ordering stays closed until the owner sets it up. |
+| 4.3 | Orders, order numbers, stock reservation | Next |
 | 4.4 | Cash on delivery, manual UPI (private payment proof), WhatsApp enquiry | Planned |
 | 4.5 | Razorpay in **test mode only** (stays off until merchant keys and owner approval) | Planned |
 | 4.6 | Shipping, tracking (manual entries, no paid courier APIs), order emails | Planned |

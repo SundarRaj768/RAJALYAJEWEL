@@ -1,0 +1,185 @@
+/**
+ * Phase 4.2: pricing a bag on the server's side.
+ *
+ * The browser never decides a price. It sends product ids and quantities; the
+ * database function `quote_cart` (supabase/migrations/20261217000200_checkout.sql)
+ * and the demo backend both run these same rules against the current catalogue.
+ * The two are tested with the same cases (checkout.test.ts / checkout.db.test.ts).
+ */
+
+/** Set by the owner in Admin > Checkout. Nothing is assumed: shipping and tax stay unset until the owner fills them in. */
+export interface CheckoutSettings {
+  /** Online ordering is open. Off until the owner turns it on. */
+  checkout_enabled: boolean;
+  /** Delivery charge per order in paise; null = not set yet (checkout stays closed). */
+  shipping_fee_minor: number | null;
+  /** Free delivery when the bag reaches this amount (paise); null = never free. */
+  free_shipping_above_minor: number | null;
+  /** States delivered to. Empty = all of India. */
+  ship_states: string[];
+  /** The business is registered for GST. Tax lines only appear when this is on. */
+  gst_registered: boolean;
+  /** Shown prices already include GST (otherwise GST is added at checkout). */
+  prices_include_tax: boolean;
+  /** Smallest order accepted, in paise. */
+  min_order_minor: number;
+}
+
+export const DEFAULT_CHECKOUT: CheckoutSettings = {
+  checkout_enabled: false,
+  shipping_fee_minor: null,
+  free_shipping_above_minor: null,
+  ship_states: [],
+  gst_registered: false,
+  prices_include_tax: true,
+  min_order_minor: 0,
+};
+
+export const MAX_QTY = 9;
+export const MAX_LINES = 30;
+
+export interface CartItemIn {
+  product_id: string;
+  quantity: number;
+  /** The price the shopper saw, so a change can be pointed out. Never used to price. */
+  seen_price_minor?: number | null;
+}
+
+/** What pricing needs to know about a published product. */
+export interface PricedProduct {
+  id: string;
+  name: string;
+  sku: string;
+  effective_price_minor: number;
+  tax_rate_bp: number;
+  available: number;
+  made_to_order: boolean;
+}
+
+export type LineProblem = 'unavailable' | 'out_of_stock' | 'not_enough_stock' | 'bad_quantity' | 'price_changed';
+export type QuoteProblem = 'empty' | 'too_many_lines' | 'line_problems' | 'ordering_closed' | 'shipping_not_set' | 'state_not_served' | 'below_minimum';
+
+export interface QuoteLine {
+  product_id: string;
+  name: string;
+  sku: string;
+  unit_price_minor: number;
+  quantity: number;
+  line_total_minor: number;
+  available: number;
+  problem: LineProblem | null;
+  /** The price the shopper saw, when it differs from today's price. */
+  previous_price_minor: number | null;
+}
+
+export interface Quote {
+  lines: QuoteLine[];
+  subtotal_minor: number;
+  /** null when the owner has not set delivery charges yet */
+  shipping_minor: number | null;
+  /** GST: null when the business is not registered for GST */
+  tax_minor: number | null;
+  /** true: tax_minor is already inside the prices; false: it is added to the total */
+  tax_included: boolean;
+  total_minor: number;
+  problems: QuoteProblem[];
+  can_checkout: boolean;
+}
+
+/** Same rounding as PostgreSQL round() on positive numbers. */
+const roundDiv = (n: number, d: number) => Math.floor((2 * n + d) / (2 * d));
+
+export function quoteCart(items: CartItemIn[], find: (id: string) => PricedProduct | undefined, s: CheckoutSettings, state?: string | null): Quote {
+  const problems: QuoteProblem[] = [];
+  if (items.length > MAX_LINES) problems.push('too_many_lines');
+
+  // the same piece twice (alone and inside a look) is one line
+  const merged = new Map<string, CartItemIn>();
+  for (const it of items.slice(0, MAX_LINES)) {
+    const q = Number.isInteger(it.quantity) ? it.quantity : NaN;
+    const prev = merged.get(it.product_id);
+    merged.set(it.product_id, { product_id: it.product_id, quantity: (prev?.quantity ?? 0) + q, seen_price_minor: it.seen_price_minor ?? prev?.seen_price_minor ?? null });
+  }
+
+  const lines: QuoteLine[] = [];
+  let subtotal = 0;
+  let taxIncluded = 0;
+  let taxAdded = 0;
+  for (const it of merged.values()) {
+    const p = find(it.product_id);
+    if (!p) {
+      lines.push({ product_id: it.product_id, name: '', sku: '', unit_price_minor: 0, quantity: it.quantity || 0, line_total_minor: 0, available: 0, problem: 'unavailable', previous_price_minor: null });
+      continue;
+    }
+    const qtyOk = Number.isInteger(it.quantity) && it.quantity >= 1 && it.quantity <= MAX_QTY;
+    const quantity = qtyOk ? it.quantity : 0;
+    const unit = p.effective_price_minor;
+    const total = unit * quantity;
+    let problem: LineProblem | null = null;
+    if (!qtyOk) problem = 'bad_quantity';
+    else if (!p.made_to_order && p.available <= 0) problem = 'out_of_stock';
+    else if (!p.made_to_order && quantity > p.available) problem = 'not_enough_stock';
+    else if (it.seen_price_minor != null && it.seen_price_minor !== unit) problem = 'price_changed';
+    lines.push({
+      product_id: p.id, name: p.name, sku: p.sku, unit_price_minor: unit, quantity, line_total_minor: total, available: Math.max(0, p.available), problem,
+      previous_price_minor: it.seen_price_minor != null && it.seen_price_minor !== unit ? it.seen_price_minor : null,
+    });
+    subtotal += total;
+    if (s.gst_registered) {
+      if (s.prices_include_tax) taxIncluded += roundDiv(total * p.tax_rate_bp, 10000 + p.tax_rate_bp);
+      else taxAdded += roundDiv(total * p.tax_rate_bp, 10000);
+    }
+  }
+
+  if (!lines.length) problems.push('empty');
+  if (lines.some((l) => l.problem)) problems.push('line_problems');
+  if (!s.checkout_enabled) problems.push('ordering_closed');
+
+  let shipping: number | null = null;
+  if (s.shipping_fee_minor == null) problems.push('shipping_not_set');
+  else shipping = s.free_shipping_above_minor != null && subtotal >= s.free_shipping_above_minor ? 0 : s.shipping_fee_minor;
+
+  if (state && s.ship_states.length && !s.ship_states.includes(state)) problems.push('state_not_served');
+  if (lines.length && subtotal < s.min_order_minor) problems.push('below_minimum');
+
+  const tax = s.gst_registered ? (s.prices_include_tax ? taxIncluded : taxAdded) : null;
+  return {
+    lines,
+    subtotal_minor: subtotal,
+    shipping_minor: shipping,
+    tax_minor: tax,
+    tax_included: s.gst_registered && s.prices_include_tax,
+    total_minor: subtotal + (shipping ?? 0) + (s.gst_registered && !s.prices_include_tax ? taxAdded : 0),
+    problems,
+    can_checkout: problems.length === 0,
+  };
+}
+
+/** Plain words for the shopper. */
+export const LINE_PROBLEM_TEXT: Record<LineProblem, string> = {
+  unavailable: 'This piece is no longer available.',
+  out_of_stock: 'Out of stock.',
+  not_enough_stock: 'Not enough pieces in stock for this quantity.',
+  bad_quantity: `Choose a quantity from 1 to ${MAX_QTY}.`,
+  price_changed: 'The price has changed since you added it.',
+};
+export const QUOTE_PROBLEM_TEXT: Record<QuoteProblem, string> = {
+  empty: 'Your bag is empty.',
+  too_many_lines: `Up to ${MAX_LINES} different pieces per order.`,
+  line_problems: 'Please check the pieces marked below.',
+  ordering_closed: 'Online ordering is not open yet. You can still enquire with the store.',
+  shipping_not_set: 'Delivery charges are not set up yet.',
+  state_not_served: 'The store does not deliver to this state yet.',
+  below_minimum: 'The bag is below the smallest order amount.',
+};
+
+/** Validates owner input for the settings page. */
+export function validateCheckoutSettings(s: CheckoutSettings): Record<string, string> {
+  const e: Record<string, string> = {};
+  const money = (v: number | null) => v == null || (Number.isInteger(v) && v >= 0 && v <= 10_000_000_00);
+  if (!money(s.shipping_fee_minor)) e.shipping_fee_minor = 'Enter an amount from ₹0';
+  if (!money(s.free_shipping_above_minor)) e.free_shipping_above_minor = 'Enter an amount from ₹0, or leave empty';
+  if (!money(s.min_order_minor)) e.min_order_minor = 'Enter an amount from ₹0';
+  if (s.checkout_enabled && s.shipping_fee_minor == null) e.checkout_enabled = 'Set the delivery charge first (₹0 for free delivery)';
+  return e;
+}

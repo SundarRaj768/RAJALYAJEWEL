@@ -1,3 +1,5 @@
+import { validateCheckoutSettings } from '../domain/checkout';
+import type { CartItemIn, CheckoutSettings, Quote } from '../domain/checkout';
 /**
  * Supabase backend. Uses only the anon key in the browser; every rule is
  * enforced by Row Level Security and the SQL functions in supabase/migrations.
@@ -474,6 +476,22 @@ export class SupabaseBackend implements Backend {
       return o;
     });
     return Number(check(await this.db.rpc('import_products', { p_rows: payload })));
+  }
+  // ---------------------------------------------------------------- Phase 4.2: checkout
+  async quoteCart(items: CartItemIn[], state?: string | null) {
+    const r = await this.db.rpc('quote_cart', { p_items: items, p_state: state ?? null });
+    return check(r) as Quote;
+  }
+  async getCheckoutSettings() {
+    const r = check(await this.db.from('checkout_settings')
+      .select('checkout_enabled, shipping_fee_minor, free_shipping_above_minor, ship_states, gst_registered, prices_include_tax, min_order_minor').eq('id', 1).single());
+    return r as CheckoutSettings;
+  }
+  async saveCheckoutSettings(next: CheckoutSettings) {
+    const errors = validateCheckoutSettings(next);
+    if (Object.keys(errors).length) throw new ApiError(Object.values(errors)[0], 'invalid', errors);
+    const rows = check(await this.db.from('checkout_settings').update({ ...next, ship_states: [...new Set(next.ship_states)] }).eq('id', 1).select('id')) as unknown[];
+    if (!rows.length) throw new ApiError('Only the owner can change checkout settings', 'forbidden');
   }
 }
 

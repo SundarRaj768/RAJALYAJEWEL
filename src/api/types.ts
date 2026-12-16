@@ -1,3 +1,4 @@
+import type { CartItemIn, CheckoutSettings, Quote } from '../domain/checkout';
 import type { ProductInput, ProductStatus, Role, StockTxnType } from '../domain/rules';
 import type { ThemeSetting } from '../theme/presets';
 
@@ -323,4 +324,9 @@ export interface Backend {
   publishShowroom(s: ShowroomSettings): Promise<void>;
   // Part B: CSV import (all rows or none)
   importProducts(rows: ProductInput[]): Promise<number>;
+  // Phase 4.2: checkout. Prices come from the database, never from the browser.
+  /** items use database product ids */
+  quoteCart(items: CartItemIn[], state?: string | null): Promise<Quote>;
+  getCheckoutSettings(): Promise<CheckoutSettings>;
+  saveCheckoutSettings(s: CheckoutSettings): Promise<void>;
 }
