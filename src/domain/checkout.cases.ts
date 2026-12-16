@@ -13,7 +13,7 @@ export const FIXTURE: Record<'ring' | 'necklace' | 'bespoke' | 'soldout', Omit<P
 };
 export type Key = keyof typeof FIXTURE;
 
-const open: CheckoutSettings = { ...DEFAULT_CHECKOUT, checkout_enabled: true, shipping_fee_minor: 15_000 };
+const open: CheckoutSettings = { ...DEFAULT_CHECKOUT, checkout_enabled: true, shipping_fee_minor: 15_000, cod_enabled: true };
 
 export interface Case {
   name: string;

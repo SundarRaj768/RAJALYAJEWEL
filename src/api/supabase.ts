@@ -1,4 +1,4 @@
-import type { AdminOrder, OrderStatus, OrderSummary, OrderView, PlaceOrderInput, PlaceOrderResult } from '../domain/orders';
+import type { AdminOrder, OrderStatus, OrderSummary, OrderView, PaymentOptions, PlaceOrderInput, PlaceOrderResult } from '../domain/orders';
 import { validateCheckoutSettings } from '../domain/checkout';
 import type { CartItemIn, CheckoutSettings, Quote } from '../domain/checkout';
 /**
@@ -498,6 +498,7 @@ export class SupabaseBackend implements Backend {
   async placeOrder(input: PlaceOrderInput) {
     const r = await this.db.rpc('place_order', {
       p_items: input.items, p_contact: input.contact, p_address: input.address, p_expected_total: input.expected_total_minor, p_key: input.idempotency_key,
+      p_payment_method: input.payment_method,
     });
     return check(r) as PlaceOrderResult;
   }
@@ -538,6 +539,33 @@ export class SupabaseBackend implements Backend {
   }
   async setOrderStatus(id: string, to: OrderStatus, note: string) {
     check(await this.db.rpc('set_order_status', { p_order: id, p_to: to, p_note: note }));
+  }
+  // ---------------------------------------------------------------- Phase 4.4: cash on delivery and manual UPI
+  async getPaymentOptions() {
+    const r = check(await this.db.from('public_checkout_settings').select('cod_enabled, cod_max_order_minor, upi_enabled').single()) as PaymentOptions;
+    return { ...r, cod_max_order_minor: r.cod_max_order_minor == null ? null : Number(r.cod_max_order_minor) };
+  }
+  async submitPaymentProof(token: string, reference: string, screenshot: Blob | null) {
+    let path: string | null = null;
+    if (screenshot) {
+      if (!['image/webp', 'image/jpeg', 'image/png'].includes(screenshot.type)) throw new ApiError('Use a photo or screenshot (JPEG, PNG or WebP)', 'invalid');
+      if (screenshot.size > 5 * 1024 * 1024) throw new ApiError('Screenshots must be under 5 MB', 'invalid');
+      path = `${token}/${Date.now()}.${screenshot.type.split('/')[1]}`;
+      const up = await this.db.storage.from('payment-proofs').upload(path, screenshot, { contentType: screenshot.type, upsert: false });
+      if (up.error) throw new ApiError('Could not upload the screenshot. You can send the reference without it.', 'unknown');
+    }
+    check(await this.db.rpc('submit_payment_proof', { p_token: token, p_reference: reference, p_proof_path: path }));
+  }
+  async confirmPayment(orderId: string, reference: string, checkedAccount: boolean, note: string) {
+    check(await this.db.rpc('confirm_payment', { p_order: orderId, p_reference: reference, p_checked_account: checkedAccount, p_note: note }));
+  }
+  async rejectPayment(orderId: string, reason: string) {
+    check(await this.db.rpc('reject_payment', { p_order: orderId, p_reason: reason }));
+  }
+  async paymentProofUrl(path: string) {
+    const r = await this.db.storage.from('payment-proofs').createSignedUrl(path, 300);
+    if (r.error || !r.data) throw new ApiError('Could not open the screenshot', 'forbidden');
+    return r.data.signedUrl;
   }
 }
 

@@ -67,6 +67,10 @@ describe('quoteCart', () => {
   it('validates owner settings', () => {
     expect(validateCheckoutSettings({ ...DEFAULT_CHECKOUT, checkout_enabled: true })).toHaveProperty('checkout_enabled');
     expect(validateCheckoutSettings({ ...DEFAULT_CHECKOUT, shipping_fee_minor: -1 })).toHaveProperty('shipping_fee_minor');
-    expect(validateCheckoutSettings({ ...DEFAULT_CHECKOUT, shipping_fee_minor: 0, checkout_enabled: true })).toEqual({});
+    expect(validateCheckoutSettings({ ...DEFAULT_CHECKOUT, shipping_fee_minor: 0, checkout_enabled: true })).toHaveProperty('checkout_enabled');
+    expect(validateCheckoutSettings({ ...DEFAULT_CHECKOUT, shipping_fee_minor: 0, checkout_enabled: true, cod_enabled: true })).toEqual({});
+    expect(validateCheckoutSettings({ ...DEFAULT_CHECKOUT, upi_enabled: true })).toHaveProperty('upi_id');
+    expect(validateCheckoutSettings({ ...DEFAULT_CHECKOUT, upi_enabled: true, upi_id: 'shop@okhdfcbank' })).toEqual({});
+    expect(validateCheckoutSettings({ ...DEFAULT_CHECKOUT, upi_id: 'not a upi id' })).toHaveProperty('upi_id');
   });
 });

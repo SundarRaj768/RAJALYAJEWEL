@@ -43,8 +43,8 @@ async function code(c: pg.Client, sql: string, params: unknown[] = []) {
 async function setSettings(s: CheckoutSettings) {
   await admin.query(
     `update public.checkout_settings set checkout_enabled = $1, shipping_fee_minor = $2, free_shipping_above_minor = $3, ship_states = $4,
-       gst_registered = $5, prices_include_tax = $6, min_order_minor = $7 where id = 1`,
-    [s.checkout_enabled, s.shipping_fee_minor, s.free_shipping_above_minor, s.ship_states, s.gst_registered, s.prices_include_tax, s.min_order_minor],
+       gst_registered = $5, prices_include_tax = $6, min_order_minor = $7, cod_enabled = $8 where id = 1`,
+    [s.checkout_enabled, s.shipping_fee_minor, s.free_shipping_above_minor, s.ship_states, s.gst_registered, s.prices_include_tax, s.min_order_minor, s.cod_enabled],
   );
 }
 
@@ -123,8 +123,17 @@ describe('checkout settings', () => {
   });
   it('ordering cannot open without a delivery charge', async () => {
     await as('owner', async (db) => {
-      await db.query(`update public.checkout_settings set shipping_fee_minor = null, checkout_enabled = false where id = 1`);
+      await db.query(`update public.checkout_settings set shipping_fee_minor = null, checkout_enabled = false, cod_enabled = true where id = 1`);
       expect(await code(db, `update public.checkout_settings set checkout_enabled = true where id = 1`)).toBe('23514');
+    });
+  });
+  it('ordering cannot open without a way to pay, and UPI needs a UPI ID', async () => {
+    await as('owner', async (db) => {
+      await db.query(`update public.checkout_settings set shipping_fee_minor = 0, cod_enabled = false, upi_enabled = false, checkout_enabled = false where id = 1`);
+      expect(await code(db, `update public.checkout_settings set checkout_enabled = true where id = 1`)).toBe('23514');
+      expect(await code(db, `update public.checkout_settings set upi_enabled = true where id = 1`)).toBe('23514');
+      expect(await code(db, `update public.checkout_settings set upi_id = 'not valid' where id = 1`)).toBe('23514');
+      expect(await code(db, `update public.checkout_settings set upi_enabled = true, upi_id = 'shop@okhdfcbank', checkout_enabled = true where id = 1`)).toBe('ok');
     });
   });
 });

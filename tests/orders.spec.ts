@@ -25,7 +25,7 @@ async function openShop(page: Page) {
   await page.waitForFunction(() => !!localStorage.getItem('ai-demo-db-v1') && !!localStorage.getItem('ai-catalogue-v2'));
   await page.evaluate(() => {
     const db = JSON.parse(localStorage.getItem('ai-demo-db-v1')!);
-    db.checkout = { checkout_enabled: true, shipping_fee_minor: 15000, free_shipping_above_minor: null, ship_states: [], gst_registered: false, prices_include_tax: true, min_order_minor: 0, order_prefix: 'EL', reservation_minutes: 30 };
+    db.checkout = { checkout_enabled: true, shipping_fee_minor: 15000, free_shipping_above_minor: null, ship_states: [], gst_registered: false, prices_include_tax: true, min_order_minor: 0, order_prefix: 'EL', reservation_minutes: 30, cod_enabled: true, cod_max_order_minor: null, upi_enabled: true, upi_id: 'shop@okhdfcbank', upi_payee_name: 'Test Jewels' };
     const id = db.products.find((p: { legacy_id: string }) => p.legacy_id === 'nk-tara-riviera').id;
     db.inventory[id] = { on_hand: 5, reserved: 0, damaged: 0 };
     localStorage.setItem('ai-demo-db-v1', JSON.stringify(db));
@@ -72,7 +72,7 @@ test('a guest places an order: number, order page, bag emptied, pieces held', as
   await expect(page.getByTestId('order-number')).toHaveText(`EL-${year}-000001`);
   await expect(page.getByTestId('order-page').locator('header')).toContainText('Waiting for payment');
   await expect(page.getByTestId('order-total')).toHaveText(total!);
-  await expect(page.getByTestId('payment-note')).toContainText('held for you');
+  await expect(page.getByTestId('upi-pay')).toContainText('Your pieces are held');
   expect(page.url()).toMatch(/#\/order\/[0-9a-f]{48}$/);
   expect(await page.evaluate(() => JSON.parse(localStorage.getItem('ai-bag-v1')!))).toEqual([]);
   expect(await stockOf(page, 'nk-tara-riviera')).toMatchObject({ on_hand: 5, reserved: 2 });

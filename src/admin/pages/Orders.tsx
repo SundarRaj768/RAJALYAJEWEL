@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Search } from 'lucide-react';
 import type { AdminOrderRow, OrderQuery } from '../../api';
-import { istDateTime, NEXT_STATUS, ORDER_STATUS_LABEL, PAYMENT_STATUS_LABEL } from '../../domain/orders';
+import { istDateTime, NEXT_STATUS, ORDER_STATUS_LABEL, PAYMENT_METHOD_LABEL, PAYMENT_STATUS_LABEL } from '../../domain/orders';
 import type { AdminOrder, OrderStatus } from '../../domain/orders';
 import { STATUS_TONE } from '../../checkout/OrderPage';
 import { useApi, useSession } from '../session';
@@ -139,6 +139,7 @@ function OrderDetail({ id, onClose, onChanged }: { id: string; onClose: () => vo
               <div className="flex justify-between font-medium"><dt>Total</dt><dd>{rupees(o.total_minor)}</dd></div>
             </dl>
           </section>
+          <PaymentPanel o={o} onChanged={() => { order.reload(); onChanged(); }} />
           <section>
             <h3 className="mb-1 font-medium">History</h3>
             <ol className="grid gap-1.5">
@@ -161,5 +162,97 @@ function OrderDetail({ id, onClose, onChanged }: { id: string; onClose: () => vo
         </div>
       )}
     </Modal>
+  );
+}
+
+/** Payment: what the shopper sent, and the owner's check. A screenshot or reference is never proof by itself. */
+function PaymentPanel({ o, onChanged }: { o: AdminOrder; onChanged: () => void }) {
+  const api = useApi();
+  const { can } = useSession();
+  const toast = useToast();
+  const [proof, setProof] = useState('');
+  const [ref, setRef] = useState(o.payment_reference ?? '');
+  const [checked, setChecked] = useState(false);
+  const [note, setNote] = useState('');
+  const [reason, setReason] = useState('');
+  const [busy, setBusy] = useState<'paid' | 'reject' | null>(null);
+  const [errors, setErrors] = useState<Record<string, string>>({});
+  const cod = o.payment_method === 'cod';
+  const canConfirm = can('payments.confirm') && o.status !== 'cancelled' && ['unpaid', 'pending_verification'].includes(o.payment_status)
+    && (!cod || ['shipped', 'delivered'].includes(o.status)) && o.payment_method !== 'razorpay';
+
+  async function confirm() {
+    const e: Record<string, string> = {};
+    if (!checked) e.checked = 'Tick this only after you have seen the money in your account';
+    if (!cod && !/^[A-Za-z0-9-]{6,40}$/.test(ref.trim())) e.ref = 'Enter the reference from your bank or UPI app';
+    setErrors(e);
+    if (Object.keys(e).length) return;
+    setBusy('paid');
+    try {
+      await api.confirmPayment(o.id, ref.trim(), checked, note.trim());
+      toast('ok', `${o.order_number}: marked paid`);
+      onChanged();
+    } catch (err) {
+      toast('error', (err as Error).message);
+    } finally {
+      setBusy(null);
+    }
+  }
+  async function reject() {
+    if (reason.trim().length < 3) {
+      setErrors({ reason: 'Write a short reason the customer will see' });
+      return;
+    }
+    setBusy('reject');
+    try {
+      await api.rejectPayment(o.id, reason.trim());
+      toast('ok', 'Sent back to the customer');
+      onChanged();
+    } catch (err) {
+      toast('error', (err as Error).message);
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  return (
+    <section className="rounded-2xl border border-a-border p-4" data-testid="payment-panel">
+      <h3 className="mb-1 font-medium">Payment</h3>
+      <p>
+        {o.payment_method ? PAYMENT_METHOD_LABEL[o.payment_method] : 'Not chosen'} · <Badge tone={o.payment_status === 'paid' ? 'ok' : o.payment_status === 'pending_verification' ? 'warn' : 'neutral'}>{PAYMENT_STATUS_LABEL[o.payment_status]}</Badge>
+        {o.paid_at && <span className="text-a-muted"> · {istDateTime(o.paid_at)}</span>}
+      </p>
+      {o.payment_reference && <p className="mt-1">Reference: <b className="font-medium">{o.payment_reference}</b>{o.payment_submitted_at && <span className="text-a-muted"> · sent by the customer {istDateTime(o.payment_submitted_at)}</span>}</p>}
+      {o.payment_note && <p className="mt-1 text-a-muted">Note: {o.payment_note}</p>}
+      {o.payment_proof_path && can('orders.manage') && (
+        <div className="mt-2">
+          {proof ? <img src={proof} alt="Payment screenshot sent by the customer" className="max-h-80 rounded-xl border border-a-border" />
+            : <Button tone="ghost" onClick={() => api.paymentProofUrl(o.payment_proof_path!).then(setProof, (e: Error) => toast('error', e.message))}>Show the customer’s screenshot</Button>}
+        </div>
+      )}
+      {canConfirm && (
+        <div className="mt-3 grid gap-3 border-t border-a-border pt-3">
+          <p className="text-[12.5px] text-a-muted">
+            {cod ? 'Record the cash once you have received it from the courier or customer.' : 'Open your bank or UPI app and find this payment. Screenshots can be edited; only your own account shows that the money arrived.'}
+          </p>
+          {!cod && <TextInput label="Reference in your account" value={ref} error={errors.ref} onChange={(e) => setRef(e.target.value.replace(/\s/g, ''))} />}
+          <TextInput label="Note (optional)" maxLength={300} value={note} onChange={(e) => setNote(e.target.value)} />
+          <label className="flex items-start gap-2">
+            <input type="checkbox" className="mt-1" checked={checked} onChange={(e) => setChecked(e.target.checked)} data-testid="checked-account" />
+            <span>I have checked that {rupees(o.total_minor)} {cod ? 'was collected' : 'arrived in our bank / UPI account'}.{errors.checked && <span role="alert" className="block text-[12.5px] text-a-danger">{errors.checked}</span>}</span>
+          </label>
+          <div className="flex flex-wrap gap-2">
+            <Button tone="primary" busy={busy === 'paid'} disabled={!!busy} onClick={confirm}>{cod ? 'Record cash received' : 'Mark paid'}</Button>
+          </div>
+          {o.payment_status === 'pending_verification' && (
+            <div className="grid gap-2 border-t border-a-border pt-3">
+              <TextInput label="Payment not found? Reason for the customer" maxLength={300} value={reason} error={errors.reason} onChange={(e) => setReason(e.target.value)} />
+              <Button tone="danger" className="justify-self-start" busy={busy === 'reject'} disabled={!!busy} onClick={reject}>Send back to the customer</Button>
+            </div>
+          )}
+        </div>
+      )}
+      {!can('payments.confirm') && o.payment_status !== 'paid' && <p className="mt-2 text-[12.5px] text-a-muted">Only the owner marks orders as paid.</p>}
+    </section>
   );
 }

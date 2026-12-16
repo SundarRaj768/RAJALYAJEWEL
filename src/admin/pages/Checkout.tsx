@@ -21,7 +21,7 @@ export default function CheckoutSettingsPage() {
   const toast = useToast();
   const load = useLoad(() => api.getCheckoutSettings(), []);
   const [s, setS] = useState<CheckoutSettings | null>(null);
-  const [money, setMoney] = useState({ shipping: '', free: '', min: '' });
+  const [money, setMoney] = useState({ shipping: '', free: '', min: '', codMax: '' });
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
   const editable = can('settings.write');
@@ -29,7 +29,7 @@ export default function CheckoutSettingsPage() {
   useEffect(() => {
     if (!load.data) return;
     setS(load.data);
-    setMoney({ shipping: toRupees(load.data.shipping_fee_minor), free: toRupees(load.data.free_shipping_above_minor), min: load.data.min_order_minor ? toRupees(load.data.min_order_minor) : '' });
+    setMoney({ shipping: toRupees(load.data.shipping_fee_minor), free: toRupees(load.data.free_shipping_above_minor), min: load.data.min_order_minor ? toRupees(load.data.min_order_minor) : '', codMax: toRupees(load.data.cod_max_order_minor) });
   }, [load.data]);
 
   if (load.error) return <ErrorNote message={load.error} onRetry={load.reload} />;
@@ -44,11 +44,15 @@ export default function CheckoutSettingsPage() {
       shipping_fee_minor: toMinor(money.shipping),
       free_shipping_above_minor: toMinor(money.free),
       min_order_minor: toMinor(money.min) ?? 0,
+      cod_max_order_minor: toMinor(money.codMax),
+      upi_id: s.upi_id?.trim() || null,
+      upi_payee_name: s.upi_payee_name?.trim() || null,
     };
     const local: Record<string, string> = {};
     if (Number.isNaN(next.shipping_fee_minor)) local.shipping_fee_minor = 'Enter an amount in rupees';
     if (Number.isNaN(next.free_shipping_above_minor)) local.free_shipping_above_minor = 'Enter an amount in rupees';
     if (Number.isNaN(next.min_order_minor)) local.min_order_minor = 'Enter an amount in rupees';
+    if (Number.isNaN(next.cod_max_order_minor)) local.cod_max_order_minor = 'Enter an amount in rupees';
     setErrors(local);
     if (Object.keys(local).length) return;
     setBusy(true);
@@ -76,12 +80,33 @@ export default function CheckoutSettingsPage() {
         <Card title="Online ordering">
           <Toggle
             label="Open online ordering"
-            hint="Shoppers can review their bag and delivery charges at any time. Placing orders and payment options are added in the next steps; keep this off until you are ready."
+            hint="When on, shoppers can place orders and pay by the ways you turn on below. Needs a delivery charge and at least one way to pay."
             checked={s.checkout_enabled}
             disabled={!editable}
             onChange={(v) => set({ checkout_enabled: v })}
           />
           {errors.checkout_enabled && <p role="alert" className="mt-2 text-[13px] text-a-danger">{errors.checkout_enabled}</p>}
+        </Card>
+
+        <Card title="Ways to pay">
+          <div className="grid gap-5">
+            <div className="grid gap-3">
+              <Toggle label="UPI (shopper pays your UPI ID)" checked={s.upi_enabled} disabled={!editable} onChange={(v) => set({ upi_enabled: v })}
+                hint="After ordering, the shopper sees your UPI ID and a QR code, pays, and sends the reference. You mark the order paid only after you see the money in your account." />
+              <div className="grid gap-3 sm:grid-cols-2">
+                <TextInput label="Your UPI ID" placeholder="shopname@okhdfcbank" autoComplete="off" disabled={!editable} value={s.upi_id ?? ''} error={errors.upi_id}
+                  hint="Check it carefully: shoppers send money to this ID." onChange={(e) => set({ upi_id: e.target.value.trim() || null })} />
+                <TextInput label="Name shown to shoppers (optional)" maxLength={60} disabled={!editable} value={s.upi_payee_name ?? ''} error={errors.upi_payee_name}
+                  onChange={(e) => set({ upi_payee_name: e.target.value || null })} />
+              </div>
+            </div>
+            <div className="grid gap-3 border-t border-a-border pt-4">
+              <Toggle label="Cash on delivery" checked={s.cod_enabled} disabled={!editable} onChange={(v) => set({ cod_enabled: v })}
+                hint="The order is confirmed at once and its pieces are set aside. You record the cash as paid after delivery." />
+              <TextInput label="Cash on delivery only up to (₹)" inputMode="decimal" placeholder="No limit" disabled={!editable} value={money.codMax} error={errors.cod_max_order_minor}
+                hint="Optional. Larger orders must be paid by UPI." onChange={(e) => setMoney({ ...money, codMax: e.target.value })} />
+            </div>
+          </div>
         </Card>
 
         <Card title="Delivery">

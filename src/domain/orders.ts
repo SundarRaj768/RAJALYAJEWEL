@@ -8,6 +8,10 @@ import type { Quote } from './checkout';
 
 export type OrderStatus = 'pending_payment' | 'confirmed' | 'packed' | 'shipped' | 'delivered' | 'cancelled';
 export type PaymentStatus = 'unpaid' | 'pending_verification' | 'paid' | 'refunded' | 'failed';
+export type PaymentMethod = 'cod' | 'upi_manual' | 'razorpay';
+export const PAYMENT_METHOD_LABEL: Record<PaymentMethod, string> = { cod: 'Cash on delivery', upi_manual: 'UPI', razorpay: 'Online payment' };
+/** A UPI transaction reference (UTR) as typed by the shopper or the owner. Never proof by itself. */
+export const PAYMENT_REF_RE = /^[A-Za-z0-9-]{6,40}$/;
 
 export const ORDER_STATUS_LABEL: Record<OrderStatus, string> = {
   pending_payment: 'Waiting for payment',
@@ -19,7 +23,7 @@ export const ORDER_STATUS_LABEL: Record<OrderStatus, string> = {
 };
 export const PAYMENT_STATUS_LABEL: Record<PaymentStatus, string> = {
   unpaid: 'Not paid',
-  pending_verification: 'Payment being checked',
+  pending_verification: 'Payment being checked by the store',
   paid: 'Paid',
   refunded: 'Refunded',
   failed: 'Payment failed',
@@ -67,19 +71,28 @@ export interface PlaceOrderInput {
   expected_total_minor: number;
   /** one per checkout visit, so a double tap never makes two orders */
   idempotency_key: string;
+  payment_method: 'cod' | 'upi_manual';
 }
-export type PlaceOrderRefusal = 'quote' | 'total_changed' | 'stock_changed' | 'invalid' | 'too_many_pending';
+export type PlaceOrderRefusal = 'quote' | 'total_changed' | 'stock_changed' | 'invalid' | 'too_many_pending' | 'payment';
+export interface PaymentOptions { cod_enabled: boolean; cod_max_order_minor: number | null; upi_enabled: boolean }
 export type PlaceOrderResult =
   | { ok: true; order_number: string; token: string }
   | { ok: false; reason: PlaceOrderRefusal; message: string; quote?: Quote; fields?: Record<string, string> };
 
 export interface OrderItem { product_id: string | null; sku: string; name: string; unit_price_minor: number; quantity: number; line_total_minor: number }
-export interface OrderEvent { at: string; kind: 'placed' | 'status' | 'note' | 'expired'; to_status: OrderStatus | null; note: string }
+export interface OrderEvent { at: string; kind: 'placed' | 'status' | 'note' | 'expired' | 'payment'; to_status: OrderStatus | null; note: string }
 export interface OrderView {
   order_number: string;
   token: string;
   status: OrderStatus;
   payment_status: PaymentStatus;
+  payment_method: PaymentMethod | null;
+  payment_reference: string | null;
+  payment_submitted_at: string | null;
+  paid_at: string | null;
+  payment_note: string;
+  /** where to send a UPI payment, only while it is due */
+  pay_to: { upi_id: string; payee_name: string } | null;
   placed_at: string;
   reservation_expires_at: string | null;
   contact: OrderContact;
@@ -94,7 +107,13 @@ export interface OrderView {
 }
 export interface OrderSummary { order_number: string; token: string; status: OrderStatus; payment_status: PaymentStatus; placed_at: string; total_minor: number; items: number }
 /** What staff see: the customer view plus the internal id and every event. */
-export interface AdminOrder extends OrderView { id: string; user_id: string | null; cancel_reason: string }
+export interface AdminOrder extends OrderView { id: string; user_id: string | null; cancel_reason: string; payment_proof_path: string | null }
+
+/** upi://pay link that opens the shopper's UPI app with the amount and order number filled in. */
+export function upiLink(payTo: { upi_id: string; payee_name: string }, amountMinor: number, orderNumber: string) {
+  const q = new URLSearchParams({ pa: payTo.upi_id, pn: payTo.payee_name || payTo.upi_id, am: (amountMinor / 100).toFixed(2), cu: 'INR', tn: `Order ${orderNumber}` });
+  return `upi://pay?${q.toString()}`;
+}
 
 /** Random, unguessable reference for the order link (the order number alone never opens an order). */
 export function newToken() {

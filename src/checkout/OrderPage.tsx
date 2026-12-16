@@ -1,10 +1,15 @@
 import { useEffect, useState } from 'react';
+import type { ReactNode } from 'react';
 import { ArrowLeft, CheckCircle2, Clock } from 'lucide-react';
 import { getBackend } from '../api';
 import { Badge } from '../admin/ui';
 import { getProduct } from '../data/catalog';
 import { siteIdOf } from '../data/live';
-import { istDateTime, ORDER_STATUS_LABEL, PAYMENT_STATUS_LABEL } from '../domain/orders';
+import { istDateTime, ORDER_STATUS_LABEL, PAYMENT_METHOD_LABEL, PAYMENT_REF_RE, PAYMENT_STATUS_LABEL, upiLink } from '../domain/orders';
+import { contactOf } from '../state/siteSettings';
+import { Button, TextInput, useToast } from '../admin/ui';
+import QRCode from 'qrcode';
+import { Copy } from 'lucide-react';
 import type { OrderStatus, OrderView } from '../domain/orders';
 import { useSiteSettings } from '../state/siteSettings';
 import { asset, formatPrice } from '../utils/format';
@@ -39,12 +44,13 @@ export function OrderPage({ token }: { token: string }) {
           <p className="mt-2 text-[14px] text-a-muted">Please use the full link from your order confirmation, or sign in to see your orders.</p>
         </div>
       )}
-      {order && <Order o={order} />}
+      {order && <Order o={order} reload={() => void getBackend().then((b) => b.getOrder(token)).then(setOrder)} />}
+      {order && <OrderHelp orderNumber={order.order_number} />}
     </div>
   );
 }
 
-function Order({ o }: { o: OrderView }) {
+function Order({ o, reload }: { o: OrderView; reload: () => void }) {
   const justPlaced = o.status === 'pending_payment' && o.events.length === 1;
   return (
     <article data-testid="order-page">
@@ -59,13 +65,10 @@ function Order({ o }: { o: OrderView }) {
           <Badge tone={STATUS_TONE[o.status]}>{ORDER_STATUS_LABEL[o.status]}</Badge>
           <Badge tone={o.payment_status === 'paid' ? 'ok' : 'neutral'}>{PAYMENT_STATUS_LABEL[o.payment_status]}</Badge>
         </div>
-        {o.status === 'pending_payment' && (
-          <p className="mt-4 rounded-2xl bg-a-accent-soft p-3 text-[13.5px]" data-testid="payment-note">
-            Your pieces are held for you{o.reservation_expires_at ? ` until ${istDateTime(o.reservation_expires_at)} IST` : ''}. The store will contact you on {o.contact.phone} or {o.contact.email} to arrange payment.
-            Please keep this page's link: it is the way to come back to your order.
-          </p>
-        )}
+        <p className="mt-3 text-[12.5px] text-a-muted">Please keep this page’s link: it is the way to come back to your order.</p>
       </header>
+
+      <Payment o={o} onChanged={reload} />
 
       <div className="mt-4 grid gap-4 md:grid-cols-[minmax(0,1fr)_300px]">
         <section className="a-card p-5" aria-labelledby="items-title">
@@ -116,5 +119,98 @@ function Order({ o }: { o: OrderView }) {
         </div>
       </div>
     </article>
+  );
+}
+
+/** How to pay, or where the payment stands. Nothing here marks an order as paid: only the store does, after checking its account. */
+function Payment({ o, onChanged }: { o: OrderView; onChanged: () => void }) {
+  if (o.status === 'cancelled') return null;
+  const box = (children: ReactNode, testid = 'payment-box') => <section className="a-card mt-4 p-5 text-[13.5px]" data-testid={testid}>{children}</section>;
+  if (o.payment_status === 'paid') {
+    return box(<p><b className="font-medium">Paid</b>{o.paid_at ? ` · confirmed by the store on ${istDateTime(o.paid_at)} IST` : ''}{o.payment_method ? ` · ${PAYMENT_METHOD_LABEL[o.payment_method]}` : ''}</p>);
+  }
+  if (o.payment_method === 'cod') {
+    return box(<p><b className="font-medium">Cash on delivery.</b> Please keep {rupees(o.total_minor)} ready when your order arrives. Your pieces are set aside for you.</p>);
+  }
+  if (o.payment_method === 'upi_manual' && o.payment_status === 'pending_verification') {
+    return box(<p><b className="font-medium">Thank you. The store is checking its account.</b> You sent reference {o.payment_reference}. Your order is confirmed once the store sees the money; you don’t need to do anything else.</p>);
+  }
+  if (o.payment_method === 'upi_manual' && o.pay_to) return <UpiPay o={o} payTo={o.pay_to} onChanged={onChanged} />;
+  return null;
+}
+
+function UpiPay({ o, payTo, onChanged }: { o: OrderView; payTo: { upi_id: string; payee_name: string }; onChanged: () => void }) {
+  const toast = useToast();
+  const link = upiLink(payTo, o.total_minor, o.order_number);
+  const [qr, setQr] = useState('');
+  const [ref, setRef] = useState('');
+  const [file, setFile] = useState<File | null>(null);
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+  useEffect(() => void QRCode.toDataURL(link, { margin: 1, width: 220 }).then(setQr, () => setQr('')), [link]);
+
+  async function send() {
+    const r = ref.trim();
+    if (!PAYMENT_REF_RE.test(r)) {
+      setError('Enter the UPI reference (UTR), usually 12 digits, from your UPI app');
+      return;
+    }
+    setError('');
+    setBusy(true);
+    try {
+      const backend = await getBackend();
+      await backend.submitPaymentProof(o.token, r, file);
+      toast('ok', 'Payment details sent');
+      onChanged();
+    } catch (e) {
+      toast('error', (e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <section className="a-card mt-4 p-5 text-[13.5px]" data-testid="upi-pay" aria-labelledby="pay-title">
+      <h2 id="pay-title" className="font-serif text-[24px]">Pay {rupees(o.total_minor)} by UPI</h2>
+      {o.payment_note && <p role="alert" className="mt-2 rounded-2xl bg-a-danger/10 p-3 text-a-danger">The store could not find your payment: {o.payment_note}. Please check and send the details again.</p>}
+      <p className="mt-1 text-a-muted">Your pieces are held{o.reservation_expires_at ? ` until ${istDateTime(o.reservation_expires_at)} IST` : ''}. After that the order is cancelled if no payment details have been sent.</p>
+      <div className="mt-4 grid items-start gap-5 md:grid-cols-[220px_minmax(0,1fr)]">
+        {qr ? <img src={qr} alt={`UPI QR code to pay ${rupees(o.total_minor)} to ${payTo.upi_id}`} className="h-[220px] w-[220px] rounded-xl border border-a-border bg-white" data-testid="upi-qr" /> : <span />}
+        <div className="grid gap-3">
+          <a href={link} className="inline-flex min-h-12 items-center justify-center rounded-full bg-a-accent px-6 text-[14px] font-medium text-a-accent-ink md:justify-self-start" data-testid="upi-link">Open my UPI app</a>
+          <p>
+            Or pay to UPI ID <b className="font-medium" data-testid="upi-id">{payTo.upi_id}</b>
+            <button type="button" className="ml-1 inline-flex h-9 w-9 items-center justify-center rounded-full align-middle hover:bg-a-accent-soft" aria-label="Copy UPI ID"
+              onClick={() => navigator.clipboard?.writeText(payTo.upi_id).then(() => toast('ok', 'UPI ID copied'), () => {})}><Copy size={15} /></button>
+            {payTo.payee_name && <><br /><span className="text-a-muted">Name shown in your app: {payTo.payee_name}</span></>}
+            <br /><span className="text-a-muted">Write {o.order_number} in the payment note.</span>
+          </p>
+        </div>
+      </div>
+      <div className="mt-5 grid gap-3 border-t border-a-border pt-4">
+        <h3 className="font-medium">After paying</h3>
+        <TextInput label="UPI transaction reference (UTR)" inputMode="text" autoComplete="off" value={ref} error={error} maxLength={40}
+          hint="Find it in your UPI app under this payment (usually 12 digits)." onChange={(e) => setRef(e.target.value.replace(/\s/g, ''))} />
+        <label className="grid gap-1 text-[13px]">
+          <span>Payment screenshot (optional)</span>
+          <input type="file" accept="image/jpeg,image/png,image/webp" onChange={(e) => setFile(e.target.files?.[0] ?? null)} className="text-[13px]" />
+        </label>
+        <p className="text-[12.5px] text-a-muted">The store confirms your order only after it sees the money in its account. A screenshot or reference helps them find it, but is not proof of payment by itself.</p>
+        <Button tone="primary" className="md:justify-self-start" busy={busy} onClick={send} data-testid="send-payment">I have paid · send details</Button>
+      </div>
+    </section>
+  );
+}
+
+/** WhatsApp link with the order number only: no personal details travel in the link. */
+function OrderHelp({ orderNumber }: { orderNumber: string }) {
+  const site = useSiteSettings();
+  const number = site.content['contact.whatsapp'] ? contactOf(site.content).whatsapp : '';
+  if (!number) return null;
+  const href = `https://wa.me/${number}?text=${encodeURIComponent(`Hello ${site.name}, I have a question about order ${orderNumber}.`)}`;
+  return (
+    <p className="mt-4 text-center text-[13.5px]">
+      Questions about this order? <a href={href} target="_blank" rel="noreferrer" className="text-a-accent underline-offset-4 hover:underline" data-testid="order-whatsapp">Message the store on WhatsApp</a>
+    </p>
   );
 }

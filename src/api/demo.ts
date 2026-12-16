@@ -12,8 +12,8 @@ import type { Capability, ProductInput, ProductStatus, Role, StockTxnType } from
 import { DEFAULT_THEME, sanitizeTheme } from '../theme/presets';
 import { DEFAULT_CHECKOUT, quoteCart, validateCheckoutSettings } from '../domain/checkout';
 import type { CartItemIn, CheckoutSettings } from '../domain/checkout';
-import { canMove, formatOrderNumber, istYear, newToken, validateContact } from '../domain/orders';
-import type { AdminOrder, OrderStatus, OrderSummary, OrderView, PlaceOrderInput, PlaceOrderResult } from '../domain/orders';
+import { canMove, formatOrderNumber, istYear, newToken, PAYMENT_REF_RE, validateContact } from '../domain/orders';
+import type { AdminOrder, OrderStatus, OrderSummary, OrderView, PaymentOptions, PlaceOrderInput, PlaceOrderResult } from '../domain/orders';
 import { demoCustomerSession, validateAddress } from './customer';
 import { brand as defaults } from '../config/brand';
 import { ApiError } from './types';
@@ -62,6 +62,8 @@ interface DB {
   // Phase 4.3
   orders?: DOrder[];
   orderCounters?: Record<string, number>;
+  // Phase 4.4: payment screenshots (private: only staff screens read them)
+  paymentProofs?: Record<string, string>;
 }
 interface DOrder extends AdminOrder {
   idempotency_key: string;
@@ -898,7 +900,10 @@ export class DemoBackend implements Backend {
     return n;
   }
   private orderView(o: DOrder): OrderView {
+    const s = { ...DEFAULT_CHECKOUT, ...load().checkout };
     return {
+      payment_method: o.payment_method, payment_reference: o.payment_reference, payment_submitted_at: o.payment_submitted_at, paid_at: o.paid_at, payment_note: o.payment_note,
+      pay_to: o.payment_method === 'upi_manual' && o.status === 'pending_payment' && o.payment_status === 'unpaid' && s.upi_id ? { upi_id: s.upi_id, payee_name: s.upi_payee_name ?? '' } : null,
       order_number: o.order_number, token: o.token, status: o.status, payment_status: o.payment_status, placed_at: o.placed_at,
       reservation_expires_at: o.reservation_expires_at, contact: o.contact, address: o.address, items: o.items,
       subtotal_minor: o.subtotal_minor, shipping_minor: o.shipping_minor, tax_minor: o.tax_minor, tax_included: o.tax_included, total_minor: o.total_minor,
@@ -934,6 +939,11 @@ export class DemoBackend implements Backend {
     db2.orders ??= [];
     db2.orderCounters ??= {};
     const s = { ...DEFAULT_CHECKOUT, ...db2.checkout };
+    const cod = input.payment_method === 'cod';
+    if (cod && !s.cod_enabled) return { ok: false, reason: 'payment', message: 'Cash on delivery is not available. Please choose another way to pay.' };
+    if (cod && s.cod_max_order_minor != null && q.total_minor > s.cod_max_order_minor) return { ok: false, reason: 'payment', message: 'Cash on delivery is not available for this amount. Please choose another way to pay.' };
+    if (input.payment_method === 'upi_manual' && !(s.upi_enabled && s.upi_id)) return { ok: false, reason: 'payment', message: 'UPI payment is not available. Please choose another way to pay.' };
+    if (!cod && input.payment_method !== 'upi_manual') return { ok: false, reason: 'payment', message: 'Choose how you would like to pay.' };
     const year = istYear();
     const n = (db2.orderCounters[year] ?? 0) + 1;
     db2.orderCounters[year] = n;
@@ -950,12 +960,14 @@ export class DemoBackend implements Backend {
     }
     const t = now();
     const order: DOrder = {
-      id: uid(), user_id: me?.id ?? null, order_number: number, token: newToken(), idempotency_key: input.idempotency_key, status: 'pending_payment', payment_status: 'unpaid',
-      placed_at: t, reservation_expires_at: new Date(Date.now() + s.reservation_minutes * 60_000).toISOString(),
+      id: uid(), user_id: me?.id ?? null, order_number: number, token: newToken(), idempotency_key: input.idempotency_key,
+      status: cod ? 'confirmed' : 'pending_payment', payment_status: 'unpaid', payment_method: input.payment_method,
+      payment_reference: null, payment_submitted_at: null, paid_at: null, payment_note: '', pay_to: null, payment_proof_path: null,
+      placed_at: t, reservation_expires_at: cod ? null : new Date(Date.now() + s.reservation_minutes * 60_000).toISOString(),
       contact: { full_name: input.contact.full_name.trim(), email, phone: input.contact.phone.trim() }, address: { ...input.address },
       items: q.lines.map((l) => ({ product_id: l.product_id, sku: l.sku, name: l.name, unit_price_minor: l.unit_price_minor, quantity: l.quantity, line_total_minor: l.line_total_minor })),
       subtotal_minor: q.subtotal_minor, shipping_minor: q.shipping_minor ?? 0, tax_minor: q.tax_minor, tax_included: q.tax_included, total_minor: q.total_minor,
-      events: [{ at: t, kind: 'placed', to_status: 'pending_payment', note: 'Order placed' }], cancel_reason: '', reserved,
+      events: [{ at: t, kind: 'placed', to_status: cod ? 'confirmed' : 'pending_payment', note: cod ? 'Order placed · cash on delivery' : 'Order placed · UPI' }], cancel_reason: '', reserved,
     };
     db2.orders.unshift(order);
     this.audit(db2, null, 'order.placed', 'orders', order.id, null, { order_number: number, total_minor: q.total_minor });
@@ -1020,6 +1032,79 @@ export class DemoBackend implements Backend {
     o.events.push({ at: now(), kind: 'status', to_status: to, note: note.trim() });
     this.audit(db, u, `order.${to}`, 'orders', o.id, { status: before }, { status: to, note });
     save(db);
+  }
+  // ---------------------------------------------------------------- Phase 4.4: cash on delivery and manual UPI (same rules as the SQL functions)
+  async getPaymentOptions(): Promise<PaymentOptions> {
+    const s = { ...DEFAULT_CHECKOUT, ...load().checkout };
+    return delay({ cod_enabled: s.cod_enabled, cod_max_order_minor: s.cod_max_order_minor, upi_enabled: s.upi_enabled && !!s.upi_id });
+  }
+  async submitPaymentProof(token: string, reference: string, screenshot: Blob | null) {
+    const db = load();
+    const o = (db.orders ?? []).find((x) => x.token === token);
+    if (!o) throw new ApiError('Order not found', 'not_found');
+    if (o.payment_method !== 'upi_manual' || o.status !== 'pending_payment' || o.payment_status !== 'unpaid') throw new ApiError('This order is not waiting for a UPI payment', 'invalid');
+    if (!PAYMENT_REF_RE.test(reference)) throw new ApiError('Enter the UPI transaction reference (UTR) shown in your UPI app', 'invalid', { reference: 'Enter the reference (UTR) from your UPI app' });
+    let path: string | null = null;
+    if (screenshot) {
+      if (!['image/webp', 'image/jpeg', 'image/png'].includes(screenshot.type)) throw new ApiError('Use a photo or screenshot (JPEG, PNG or WebP)', 'invalid');
+      if (screenshot.size > 600_000) throw new ApiError('That screenshot is too large for the demo', 'invalid');
+      path = `${token}/${Date.now()}.${screenshot.type.split('/')[1]}`;
+      db.paymentProofs ??= {};
+      db.paymentProofs[path] = await readAsDataURL(screenshot);
+    }
+    o.payment_status = 'pending_verification';
+    o.payment_reference = reference;
+    o.payment_proof_path = path;
+    o.payment_submitted_at = now();
+    o.events.push({ at: now(), kind: 'payment', to_status: null, note: `Payment details sent by the customer (reference ${reference}). The store is checking its account.` });
+    save(db);
+    await delay(null);
+  }
+  async confirmPayment(orderId: string, reference: string, checkedAccount: boolean, note: string) {
+    const db = load();
+    const u = this.require(db, 'payments.confirm');
+    const o = (db.orders ?? []).find((x) => x.id === orderId);
+    if (!o) throw new ApiError('Order not found', 'not_found');
+    if (!checkedAccount) throw new ApiError('Check that the money is in your bank or UPI account before marking the order paid', 'invalid');
+    if (/[<>]/.test(note) || note.length > 300) throw new ApiError('Notes cannot contain < or > and must be under 300 characters', 'invalid');
+    if (!['unpaid', 'pending_verification'].includes(o.payment_status)) throw new ApiError(`This order is already ${o.payment_status}`, 'invalid');
+    if (o.status === 'cancelled') throw new ApiError('This order is cancelled', 'invalid');
+    if (o.payment_method === 'cod' && !['shipped', 'delivered'].includes(o.status)) throw new ApiError('Cash on delivery is collected when the order is delivered', 'invalid');
+    if (o.payment_method !== 'cod' && !PAYMENT_REF_RE.test(reference)) throw new ApiError('Enter the transaction reference from your bank or UPI app', 'invalid', { reference: 'Enter the reference from your bank or UPI app' });
+    const wasPending = o.status === 'pending_payment';
+    o.payment_status = 'paid';
+    o.paid_at = now();
+    o.payment_reference = reference || o.payment_reference;
+    o.payment_note = note.trim();
+    if (wasPending) o.status = 'confirmed';
+    o.reservation_expires_at = null;
+    o.events.push({ at: now(), kind: 'payment', to_status: wasPending ? 'confirmed' : null, note: o.payment_method === 'cod' ? 'Cash payment received' : 'Payment received' });
+    this.audit(db, u, 'order.paid', 'orders', o.id, { payment_status: 'unpaid' }, { payment_status: 'paid', reference, note });
+    save(db);
+    await delay(null);
+  }
+  async rejectPayment(orderId: string, reason: string) {
+    const db = load();
+    const u = this.require(db, 'payments.confirm');
+    const o = (db.orders ?? []).find((x) => x.id === orderId);
+    if (!o) throw new ApiError('Order not found', 'not_found');
+    if (reason.trim().length < 3 || /[<>]/.test(reason) || reason.length > 300) throw new ApiError('Write a short reason the customer will see', 'invalid', { reason: 'Write a short reason the customer will see' });
+    if (o.payment_status !== 'pending_verification') throw new ApiError('There is no payment waiting to be checked', 'invalid');
+    const s = { ...DEFAULT_CHECKOUT, ...db.checkout };
+    o.payment_status = 'unpaid';
+    o.payment_note = reason.trim();
+    o.reservation_expires_at = new Date(Date.now() + s.reservation_minutes * 60_000).toISOString();
+    o.events.push({ at: now(), kind: 'payment', to_status: null, note: `Payment not found: ${reason.trim()}` });
+    this.audit(db, u, 'order.payment_rejected', 'orders', o.id, null, { reason });
+    save(db);
+    await delay(null);
+  }
+  async paymentProofUrl(path: string) {
+    const db = load();
+    this.require(db, 'orders.manage');
+    const url = db.paymentProofs?.[path];
+    if (!url) throw new ApiError('Screenshot not found', 'not_found');
+    return delay(url);
   }
 }
 

@@ -1,4 +1,4 @@
-import type { AdminOrder, OrderStatus, OrderSummary, OrderView, PaymentStatus, PlaceOrderInput, PlaceOrderResult } from '../domain/orders';
+import type { AdminOrder, OrderStatus, OrderSummary, OrderView, PaymentOptions, PaymentStatus, PlaceOrderInput, PlaceOrderResult } from '../domain/orders';
 import type { CartItemIn, CheckoutSettings, Quote } from '../domain/checkout';
 import type { ProductInput, ProductStatus, Role, StockTxnType } from '../domain/rules';
 import type { ThemeSetting } from '../theme/presets';
@@ -339,6 +339,15 @@ export interface Backend {
   listOrders(q: OrderQuery): Promise<Page<AdminOrderRow>>;
   getAdminOrder(id: string): Promise<AdminOrder>;
   setOrderStatus(id: string, to: OrderStatus, note: string): Promise<void>;
+  // Phase 4.4: cash on delivery and manual UPI
+  getPaymentOptions(): Promise<PaymentOptions>;
+  /** the shopper's "I have paid" (reference, optional screenshot): the order waits for the owner to check the account */
+  submitPaymentProof(token: string, reference: string, screenshot: Blob | null): Promise<void>;
+  /** owner only, after checking the money is in the business account */
+  confirmPayment(orderId: string, reference: string, checkedAccount: boolean, note: string): Promise<void>;
+  rejectPayment(orderId: string, reason: string): Promise<void>;
+  /** short-lived link to a private payment screenshot (staff only) */
+  paymentProofUrl(path: string): Promise<string>;
 }
 
 export interface OrderQuery { status?: OrderStatus | 'open'; search?: string; page: number; pageSize: number }

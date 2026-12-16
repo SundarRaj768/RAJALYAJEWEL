@@ -38,10 +38,10 @@ async function code(c: pg.Client, sql: string, params: unknown[] = []) {
 const contact = { full_name: 'Asha K', email: 'asha@example.com', phone: '+91 98765 43210' };
 const address = { label: 'Home', full_name: 'Asha K', phone: '9876543210', line1: '12 Temple Street', line2: '', landmark: '', city: 'Madurai', district: '', state: 'Tamil Nadu', pincode: '625001' };
 const total = (items: [Key, number][]) => items.reduce((n, [k, q]) => n + FIXTURE[k].effective_price_minor * q, 0) + 15_000;
-async function place(who: string | null, items: [Key, number][], opts: { expected?: number; k?: string; contact?: object; address?: object } = {}) {
-  return as(who, async (db) => (await db.query(`select public.place_order($1, $2, $3, $4, $5) as r`, [
+async function place(who: string | null, items: [Key, number][], opts: { expected?: number; k?: string; contact?: object; address?: object; method?: string } = {}) {
+  return as(who, async (db) => (await db.query(`select public.place_order($1, $2, $3, $4, $5, $6) as r`, [
     JSON.stringify(items.map(([k, q]) => ({ product_id: ids[k], quantity: q }))),
-    JSON.stringify(opts.contact ?? contact), JSON.stringify(opts.address ?? address), opts.expected ?? total(items), opts.k ?? key(),
+    JSON.stringify(opts.contact ?? contact), JSON.stringify(opts.address ?? address), opts.expected ?? total(items), opts.k ?? key(), opts.method ?? 'upi_manual',
   ])).rows[0].r);
 }
 const stock = async (k: Key) => (await admin.query(`select on_hand, reserved from public.inventory where product_id = $1 and variant_id is null`, [ids[k]])).rows[0];
@@ -61,7 +61,7 @@ beforeAll(async () => {
     await admin.query(`update public.inventory set on_hand = $2 where product_id = $1 and variant_id is null`, [ids[k], f.available]);
   }
   await admin.query(`update public.inventory set on_hand = 20 where product_id = $1`, [ids.necklace]);
-  await admin.query(`update public.checkout_settings set checkout_enabled = true, shipping_fee_minor = 15000, order_prefix = 'EL' where id = 1`);
+  await admin.query(`update public.checkout_settings set upi_enabled = true, upi_id = 'shop@okhdfcbank', cod_enabled = true, checkout_enabled = true, shipping_fee_minor = 15000, order_prefix = 'EL' where id = 1`);
   for (const who of ['shopper', 'other', 'owner', 'stock', 'pm', 'viewer']) {
     const { rows } = await admin.query(`insert into auth.users (email) values ($1) returning id`, [`${who}@test.local`]);
     users[who] = rows[0].id;
@@ -183,11 +183,11 @@ describe('who can see an order', () => {
 });
 
 describe('staff-only functions', () => {
-  it('visitors can call exactly three functions: price a bag, place an order, open an order by its link', async () => {
+  it('visitors can call only the shop functions: price a bag, place an order, open it by its link, send UPI payment details', async () => {
     const { rows } = await admin.query(`select p.proname from pg_proc p join pg_namespace n on n.oid = p.pronamespace
       where n.nspname = 'public' and has_function_privilege('anon', p.oid, 'execute')
         and not exists (select 1 from pg_depend d where d.objid = p.oid and d.deptype = 'e') order by 1`);
-    expect(rows.map((r) => r.proname)).toEqual(['get_order', 'place_order', 'quote_cart']);
+    expect(rows.map((r) => r.proname)).toEqual(['can_upload_payment_proof', 'get_order', 'place_order', 'quote_cart', 'submit_payment_proof']);
   });
   it('visitors cannot call them at all', async () => {
     const id = (await admin.query(`select id from public.orders limit 1`)).rows[0].id;

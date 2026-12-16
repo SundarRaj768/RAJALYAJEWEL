@@ -11,6 +11,7 @@ import { getProduct } from '../data/catalog';
 import { idsReady, refreshCatalogue, siteIdOf } from '../data/live';
 import { LINE_PROBLEM_TEXT, QUOTE_PROBLEM_TEXT } from '../domain/checkout';
 import type { Quote, QuoteLine } from '../domain/checkout';
+import type { PaymentOptions } from '../domain/orders';
 import { isLook } from '../state/bagReducer';
 import { contactOf, useSiteSettings } from '../state/siteSettings';
 import type { BagLine } from '../types';
@@ -93,6 +94,17 @@ function Checkout() {
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [guest, setGuest] = useState({ full_name: '', email: '', phone: '' });
   const [placing, setPlacing] = useState(false);
+  const [payOptions, setPayOptions] = useState<PaymentOptions | null>(null);
+  const [method, setMethod] = useState<'cod' | 'upi_manual' | null>(null);
+  useEffect(() => void getBackend().then((b) => b.getPaymentOptions()).then(setPayOptions, () => setPayOptions(null)), []);
+  const codAllowed = !!payOptions?.cod_enabled && (payOptions.cod_max_order_minor == null || (quote?.total_minor ?? 0) <= payOptions.cod_max_order_minor);
+  const upiAllowed = !!payOptions?.upi_enabled;
+  // pick a sensible default, and drop a choice that is no longer allowed
+  useEffect(() => {
+    if (method === 'cod' && !codAllowed) setMethod(upiAllowed ? 'upi_manual' : null);
+    else if (method === 'upi_manual' && !upiAllowed) setMethod(codAllowed ? 'cod' : null);
+    else if (!method) setMethod(upiAllowed ? 'upi_manual' : codAllowed ? 'cod' : null);
+  }, [method, codAllowed, upiAllowed]);
   // one key per checkout visit: a double tap or a retry never makes two orders
   const [orderKey] = useState(() => (crypto.randomUUID ? crypto.randomUUID() : `${Date.now()}-${Math.random().toString(16).slice(2)}`));
 
@@ -164,6 +176,10 @@ function Checkout() {
 
   async function placeOrder() {
     if (!quote || !address) return;
+    if (!method) {
+      toast('error', 'Choose how you would like to pay');
+      return;
+    }
     if (!checkDetails()) {
       toast('error', 'Please check the highlighted details');
       return;
@@ -176,7 +192,7 @@ function Checkout() {
         : { full_name: guest.full_name.trim(), email: guest.email.trim(), phone: guest.phone.trim() };
       const r = await backend.placeOrder({
         items: cartItems(bag, false).map(({ product_id, quantity }) => ({ product_id, quantity })),
-        contact, address, expected_total_minor: quote.total_minor, idempotency_key: orderKey,
+        contact, address, expected_total_minor: quote.total_minor, idempotency_key: orderKey, payment_method: method,
       });
       if (r.ok) {
         if (customer && chosen === 'new' && saveToAccount && api) await api.saveAddress(draft).catch(() => {});
@@ -261,6 +277,21 @@ function Checkout() {
               </>
             )}
           </Card>
+
+          {payOptions && (payOptions.cod_enabled || payOptions.upi_enabled) && (
+            <Card title="3. Payment">
+              <fieldset className="grid gap-2" aria-label="How would you like to pay?">
+                {payOptions.upi_enabled && (
+                  <PayChoice id="upi_manual" checked={method === 'upi_manual'} onChange={() => setMethod('upi_manual')} title="UPI (Google Pay, PhonePe, Paytm, BHIM…)"
+                    text="After you place the order you’ll see the store’s UPI ID and a QR code. Your pieces are held while the store checks the payment in its account." />
+                )}
+                {payOptions.cod_enabled && (
+                  <PayChoice id="cod" checked={method === 'cod'} disabled={!codAllowed} onChange={() => setMethod('cod')} title="Cash on delivery"
+                    text={codAllowed ? 'Pay in cash when your order is delivered.' : `Not available for orders above ${rupees(payOptions.cod_max_order_minor ?? 0)}.`} />
+                )}
+              </fieldset>
+            </Card>
+          )}
         </div>
 
         <aside className="lg:sticky lg:top-6 lg:self-start" aria-labelledby="summary-title">
@@ -278,7 +309,7 @@ function Checkout() {
                 onUseAvailable={(siteId, n) => changeBag(setPieceQuantity(bag, siteId, n))}
                 canSetQty={(siteId) => !!standaloneQty(siteId)} />
             )}
-            <PlaceOrder quote={quote} placing={placing} onPlace={placeOrder} />
+            <PlaceOrder quote={quote} placing={placing} onPlace={placeOrder} method={method} />
           </div>
           <p className="mt-3 flex items-center gap-1.5 px-1 text-[12px] text-a-muted"><Lock size={12} /> Prices and stock are checked by the store, not by your browser.</p>
         </aside>
@@ -357,7 +388,16 @@ function Row({ label, value, muted, testid }: { label: string; value: string; mu
   );
 }
 
-function PlaceOrder({ quote, placing, onPlace }: { quote: Quote | null; placing: boolean; onPlace: () => void }) {
+function PayChoice({ id, checked, disabled, onChange, title, text }: { id: string; checked: boolean; disabled?: boolean; onChange: () => void; title: string; text: string }) {
+  return (
+    <label className={`flex gap-3 rounded-2xl border p-3 text-[13.5px] ${disabled ? 'cursor-not-allowed opacity-60' : 'cursor-pointer'} ${checked ? 'border-a-accent bg-a-accent-soft' : 'border-a-border'}`}>
+      <input type="radio" name="payment" value={id} className="mt-1" checked={checked} disabled={disabled} onChange={onChange} data-testid={`pay-${id}`} />
+      <span><b className="font-medium">{title}</b><br /><span className="text-a-muted">{text}</span></span>
+    </label>
+  );
+}
+
+function PlaceOrder({ quote, placing, onPlace, method }: { quote: Quote | null; placing: boolean; onPlace: () => void; method: 'cod' | 'upi_manual' | null }) {
   const site = useSiteSettings();
   const contact = contactOf(site.content);
   const closed = !quote || quote.problems.includes('ordering_closed') || quote.problems.includes('shipping_not_set');
@@ -379,7 +419,9 @@ function PlaceOrder({ quote, placing, onPlace }: { quote: Quote | null; placing:
       <Button tone="primary" className="w-full" busy={placing} disabled={!quote.can_checkout} onClick={onPlace} data-testid="place-order">Place order · {rupees(quote.total_minor)}</Button>
       {!quote.can_checkout
         ? <p className="mt-2 text-[12px] text-a-muted">Fix the items marked above to continue.</p>
-        : <p className="mt-2 text-[12px] text-a-muted">Your pieces are held for you once the order is placed. The store will contact you to arrange payment; nothing is charged on this page.</p>}
+        : <p className="mt-2 text-[12px] text-a-muted">{method === 'cod'
+            ? 'You pay in cash on delivery. Nothing is charged on this page.'
+            : 'Next you’ll see how to pay by UPI. Nothing is charged on this page; your pieces are held while you pay.'}</p>}
     </div>
   );
 }

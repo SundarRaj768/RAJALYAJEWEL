@@ -27,6 +27,14 @@ export interface CheckoutSettings {
   order_prefix: string;
   /** How long an unpaid order holds its pieces. */
   reservation_minutes: number;
+  /** Cash on delivery (paid only when the cash is collected). */
+  cod_enabled: boolean;
+  /** Largest order accepted for cash on delivery (paise); null = no limit. */
+  cod_max_order_minor: number | null;
+  /** Manual UPI: the shopper pays the business UPI ID; the owner checks the account before marking paid. */
+  upi_enabled: boolean;
+  upi_id: string | null;
+  upi_payee_name: string | null;
 }
 
 export const DEFAULT_CHECKOUT: CheckoutSettings = {
@@ -39,7 +47,13 @@ export const DEFAULT_CHECKOUT: CheckoutSettings = {
   min_order_minor: 0,
   order_prefix: 'ORD',
   reservation_minutes: 30,
+  cod_enabled: false,
+  cod_max_order_minor: null,
+  upi_enabled: false,
+  upi_id: null,
+  upi_payee_name: null,
 };
+export const UPI_ID_RE = /^[a-zA-Z0-9._-]{2,255}@[a-zA-Z0-9]{2,64}$/;
 
 export const MAX_QTY = 9;
 export const MAX_LINES = 30;
@@ -187,6 +201,11 @@ export function validateCheckoutSettings(s: CheckoutSettings): Record<string, st
   if (!money(s.free_shipping_above_minor)) e.free_shipping_above_minor = 'Enter an amount from ₹0, or leave empty';
   if (!money(s.min_order_minor)) e.min_order_minor = 'Enter an amount from ₹0';
   if (s.checkout_enabled && s.shipping_fee_minor == null) e.checkout_enabled = 'Set the delivery charge first (₹0 for free delivery)';
+  if (s.upi_enabled && !(s.upi_id && UPI_ID_RE.test(s.upi_id))) e.upi_id = 'Enter your UPI ID, e.g. shopname@okhdfcbank';
+  else if (s.upi_id && !UPI_ID_RE.test(s.upi_id)) e.upi_id = 'This does not look like a UPI ID';
+  if (s.upi_payee_name && (s.upi_payee_name.trim().length > 60 || /[<>&]/.test(s.upi_payee_name))) e.upi_payee_name = 'Up to 60 characters, no < > &';
+  if (s.cod_max_order_minor != null && !(Number.isInteger(s.cod_max_order_minor) && s.cod_max_order_minor > 0)) e.cod_max_order_minor = 'Enter an amount above ₹0, or leave empty';
+  if (s.checkout_enabled && !s.cod_enabled && !s.upi_enabled) e.checkout_enabled = e.checkout_enabled ?? 'Turn on at least one way to pay first';
   if (!/^[A-Z]{2,5}$/.test(s.order_prefix)) e.order_prefix = 'Use 2 to 5 capital letters, e.g. EL';
   if (!Number.isInteger(s.reservation_minutes) || s.reservation_minutes < 5 || s.reservation_minutes > 1440) e.reservation_minutes = 'Between 5 and 1440 minutes';
   return e;
