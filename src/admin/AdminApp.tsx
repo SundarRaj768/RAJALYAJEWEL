@@ -1,0 +1,255 @@
+import { Suspense, lazy, useEffect, useState } from 'react';
+import type { ComponentType } from 'react';
+import {
+  Boxes, ExternalLink, FileSpreadsheet, FolderTree, Gem, History, Images, KeyRound, Layers, LayoutDashboard, LogOut, Menu, Moon, Palette,
+  PanelLeftClose, PanelLeftOpen, Store, Sun, Tag, Type, UserRound, Users, Wand2,
+} from 'lucide-react';
+import { backendMode } from '../api';
+import { ROLE_LABEL } from '../domain/rules';
+import type { Capability } from '../domain/rules';
+import { Login, SetPassword } from './Login';
+import { SessionProvider, href, useSession, useRoute } from './session';
+import { Button, FeedbackProvider, Modal, Skeleton, TextInput, useToast } from './ui';
+
+const Dashboard = lazy(() => import('./pages/Dashboard'));
+const Products = lazy(() => import('./pages/Products'));
+const ProductEditor = lazy(() => import('./pages/ProductEditor'));
+const Categories = lazy(() => import('./pages/Categories'));
+const Collections = lazy(() => import('./pages/Collections'));
+const Pricing = lazy(() => import('./pages/Pricing'));
+const Inventory = lazy(() => import('./pages/Inventory'));
+const UsersPage = lazy(() => import('./pages/Users'));
+const Audit = lazy(() => import('./pages/Audit'));
+const Branding = lazy(() => import('./pages/Branding'));
+const Media = lazy(() => import('./pages/Media'));
+const Models = lazy(() => import('./pages/Models'));
+const PlacementStudio = lazy(() => import('./pages/PlacementStudio'));
+const ShowroomPage = lazy(() => import('./pages/Showroom'));
+const Content = lazy(() => import('./pages/Content'));
+const ImportExport = lazy(() => import('./pages/ImportExport'));
+
+interface NavItem { key: string; label: string; icon: ComponentType<{ size?: number }>; cap: Capability }
+const NAV: NavItem[] = [
+  { key: 'dashboard', label: 'Dashboard', icon: LayoutDashboard, cap: 'catalogue.read' },
+  { key: 'products', label: 'Products', icon: Gem, cap: 'catalogue.read' },
+  { key: 'categories', label: 'Categories', icon: FolderTree, cap: 'catalogue.read' },
+  { key: 'collections', label: 'Collections', icon: Layers, cap: 'catalogue.read' },
+  { key: 'pricing', label: 'Pricing', icon: Tag, cap: 'catalogue.read' },
+  { key: 'inventory', label: 'Inventory', icon: Boxes, cap: 'catalogue.read' },
+  { key: 'media', label: 'Media library', icon: Images, cap: 'catalogue.read' },
+  { key: 'models', label: 'Brand models', icon: UserRound, cap: 'catalogue.read' },
+  { key: 'studio', label: 'Placement Studio', icon: Wand2, cap: 'catalogue.read' },
+  { key: 'showroom', label: 'Showroom', icon: Store, cap: 'catalogue.read' },
+  { key: 'content', label: 'Website content', icon: Type, cap: 'catalogue.read' },
+  { key: 'branding', label: 'Branding & theme', icon: Palette, cap: 'catalogue.read' },
+  { key: 'import', label: 'Import & export', icon: FileSpreadsheet, cap: 'catalogue.read' },
+  { key: 'users', label: 'Users & roles', icon: Users, cap: 'users.manage' },
+  { key: 'audit', label: 'Audit log', icon: History, cap: 'audit.read' },
+];
+
+const MODE_KEY = 'ai-admin-mode';
+const COLLAPSE_KEY = 'ai-admin-collapsed';
+const read = (k: string) => { try { return localStorage.getItem(k); } catch { return null; } };
+const write = (k: string, v: string) => { try { localStorage.setItem(k, v); } catch { /* private mode */ } };
+
+export default function AdminApp() {
+  const [mode, setMode] = useState<'light' | 'dark'>(() => (read(MODE_KEY) === 'dark' ? 'dark' : 'light'));
+  useEffect(() => {
+    document.title = 'Admin · Aurum & Ivory';
+    const meta = document.querySelector('meta[name="robots"]') ?? Object.assign(document.head.appendChild(document.createElement('meta')), { name: 'robots' });
+    meta.setAttribute('content', 'noindex, nofollow');
+  }, []);
+  return (
+    <div className="admin-root" data-mode={mode}>
+      <SessionProvider>
+        <FeedbackProvider>
+          <Gate mode={mode} onMode={(m) => { setMode(m); write(MODE_KEY, m); }} />
+        </FeedbackProvider>
+      </SessionProvider>
+    </div>
+  );
+}
+
+function Gate({ mode, onMode }: { mode: 'light' | 'dark'; onMode: (m: 'light' | 'dark') => void }) {
+  const { ready, user } = useSession();
+  const toast = useToast();
+  const [resetting, setResetting] = useState(() => new URLSearchParams(window.location.search).has('reset'));
+  if (!ready) return <div className="grid min-h-svh place-items-center text-a-muted" role="status">Loading…</div>;
+  if (!user) return <Login />;
+  if (resetting) {
+    return (
+      <SetPassword
+        onDone={() => {
+          window.history.replaceState(null, '', `${window.location.pathname}#/admin`);
+          setResetting(false);
+          toast('ok', 'Password updated');
+        }}
+      />
+    );
+  }
+  if (!user.is_active || !user.role) {
+    return (
+      <div className="grid min-h-svh place-items-center p-6 text-center">
+        <div className="a-card max-w-[420px] p-6">
+          <h1 className="font-serif text-[28px]">No admin access</h1>
+          <p className="mt-2 text-[13.5px] text-a-muted">This account is signed in but has no active staff role. Ask the owner to assign one.</p>
+          <SignOut className="mt-4" />
+        </div>
+      </div>
+    );
+  }
+  return <Shell mode={mode} onMode={onMode} />;
+}
+
+function SignOut({ className = '' }: { className?: string }) {
+  const { api } = useSession();
+  return (
+    <Button tone="ghost" icon={<LogOut size={15} />} className={`whitespace-nowrap ${className}`} aria-label="Sign out" onClick={() => void api?.signOut()}>
+      <span className="hidden sm:inline">Sign out</span>
+    </Button>
+  );
+}
+
+function Shell({ mode, onMode }: { mode: 'light' | 'dark'; onMode: (m: 'light' | 'dark') => void }) {
+  const { user, can } = useSession();
+  const route = useRoute();
+  const [collapsed, setCollapsed] = useState(() => read(COLLAPSE_KEY) === '1');
+  const [mobileOpen, setMobileOpen] = useState(false);
+  const [pwOpen, setPwOpen] = useState(false);
+  useEffect(() => setMobileOpen(false), [route.section, route.id]);
+  const items = NAV.filter((n) => can(n.cap));
+  const allowed = items.some((n) => n.key === route.section);
+
+  const nav = (
+    <nav aria-label="Admin" className="flex h-full flex-col gap-1 p-3">
+      <a href={href('dashboard')} className={`mb-3 flex items-center gap-2 px-2 py-2 ${collapsed ? 'justify-center' : ''}`}>
+        <span className="grid h-9 w-9 place-items-center rounded-xl bg-a-accent-soft text-a-accent"><Gem size={18} /></span>
+        {!collapsed && <span className="font-serif text-[20px] leading-none">Aurum &amp; Ivory<span className="block text-[10.5px] tracking-[0.2em] text-a-muted uppercase">Admin</span></span>}
+      </a>
+      {items.map(({ key, label, icon: Icon }) => {
+        const active = route.section === key;
+        return (
+          <a
+            key={key}
+            href={href(key)}
+            aria-current={active ? 'page' : undefined}
+            title={collapsed ? label : undefined}
+            className={`flex min-h-10 items-center gap-3 rounded-xl px-3 text-[13.5px] transition ${collapsed ? 'justify-center' : ''} ${active ? 'bg-a-accent-soft font-medium text-a-accent' : 'text-a-muted hover:bg-a-raised hover:text-a-text'}`}
+          >
+            <Icon size={17} />
+            {!collapsed && label}
+          </a>
+        );
+      })}
+      <div className="mt-auto pt-3">
+        <button
+          type="button"
+          onClick={() => { setCollapsed(!collapsed); write(COLLAPSE_KEY, collapsed ? '0' : '1'); }}
+          className={`hidden min-h-10 w-full items-center gap-3 rounded-xl px-3 text-[13px] text-a-muted hover:bg-a-raised lg:flex ${collapsed ? 'justify-center' : ''}`}
+          aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+        >
+          {collapsed ? <PanelLeftOpen size={17} /> : <><PanelLeftClose size={17} /> Collapse</>}
+        </button>
+      </div>
+    </nav>
+  );
+
+  return (
+    <div className="flex min-h-svh">
+      <aside className={`sticky top-0 hidden h-svh shrink-0 border-r border-a-border bg-a-surface/80 backdrop-blur lg:block ${collapsed ? 'w-[76px]' : 'w-[248px]'}`}>{nav}</aside>
+      {mobileOpen && (
+        <div className="fixed inset-0 z-40 bg-black/30 lg:hidden" onClick={() => setMobileOpen(false)}>
+          <aside className="h-full w-[260px] bg-a-surface shadow-xl" onClick={(e) => e.stopPropagation()}>{nav}</aside>
+        </div>
+      )}
+      <div className="flex min-w-0 flex-1 flex-col">
+        <header className="sticky top-0 z-30 flex items-center gap-2 border-b border-a-border bg-a-surface/85 px-4 py-2.5 backdrop-blur md:px-6">
+          <button type="button" className="grid h-10 w-10 place-items-center rounded-full text-a-muted hover:bg-a-raised lg:hidden" aria-label="Open menu" onClick={() => setMobileOpen(true)}><Menu size={19} /></button>
+          {backendMode === 'demo' && <span className="truncate rounded-full bg-a-accent-soft px-3 py-1 text-[11.5px] font-medium whitespace-nowrap text-a-accent">Demo data<span className="hidden sm:inline"> · this browser only</span></span>}
+          <span className="ml-auto hidden text-right text-[12.5px] leading-tight sm:block">
+            {user!.full_name || user!.email}
+            <span className="block text-a-muted">{ROLE_LABEL[user!.role!]}</span>
+          </span>
+          <button type="button" className="grid h-10 w-10 place-items-center rounded-full text-a-muted hover:bg-a-raised" aria-label={mode === 'dark' ? 'Use light theme' : 'Use dark theme'} onClick={() => onMode(mode === 'dark' ? 'light' : 'dark')}>
+            {mode === 'dark' ? <Sun size={18} /> : <Moon size={18} />}
+          </button>
+          <button type="button" className="grid h-10 w-10 place-items-center rounded-full text-a-muted hover:bg-a-raised" aria-label="Change password" title="Change password" onClick={() => setPwOpen(true)}><KeyRound size={17} /></button>
+          <a href="#/" target="_blank" rel="noopener" className="grid h-10 w-10 place-items-center rounded-full text-a-muted hover:bg-a-raised" aria-label="Open the website in a new tab"><ExternalLink size={17} /></a>
+          <SignOut />
+        </header>
+        <ChangePassword open={pwOpen} onClose={() => setPwOpen(false)} />
+        <main className="mx-auto w-full max-w-[1280px] flex-1 px-4 py-6 md:px-8">
+          <Suspense fallback={<div className="space-y-3"><Skeleton className="h-10 w-64" /><Skeleton className="h-64" /></div>}>
+            {!allowed ? <NoAccess /> : <Page section={route.section} id={route.id} />}
+          </Suspense>
+        </main>
+      </div>
+    </div>
+  );
+}
+
+function Page({ section, id }: { section: string; id?: string }) {
+  switch (section) {
+    case 'dashboard': return <Dashboard />;
+    case 'products': return id ? <ProductEditor id={id} /> : <Products />;
+    case 'categories': return <Categories />;
+    case 'collections': return <Collections />;
+    case 'pricing': return <Pricing />;
+    case 'inventory': return <Inventory />;
+    case 'branding': return <Branding />;
+    case 'media': return <Media />;
+    case 'models': return <Models />;
+    case 'studio': return <PlacementStudio id={id} />;
+    case 'showroom': return <ShowroomPage />;
+    case 'content': return <Content />;
+    case 'import': return <ImportExport />;
+    case 'users': return <UsersPage />;
+    case 'audit': return <Audit />;
+    default: return <NoAccess />;
+  }
+}
+
+function NoAccess() {
+  return (
+    <div className="a-card mx-auto mt-10 max-w-[460px] p-6 text-center">
+      <h1 className="font-serif text-[28px]">Not available</h1>
+      <p className="mt-2 text-[13.5px] text-a-muted">This page does not exist or your role cannot open it.</p>
+      <a href={href('dashboard')} className="mt-4 inline-block text-[13.5px] text-a-accent underline-offset-4 hover:underline">Go to the dashboard</a>
+    </div>
+  );
+}
+
+function ChangePassword({ open, onClose }: { open: boolean; onClose: () => void }) {
+  const { api } = useSession();
+  const toast = useToast();
+  const [pw, setPw] = useState('');
+  const [pw2, setPw2] = useState('');
+  const [err, setErr] = useState('');
+  const [busy, setBusy] = useState(false);
+  async function save() {
+    if (pw.length < 10) return setErr('Use at least 10 characters');
+    if (pw !== pw2) return setErr('The two passwords do not match');
+    setBusy(true);
+    setErr('');
+    try {
+      await api!.updatePassword(pw);
+      toast('ok', 'Password changed');
+      setPw('');
+      setPw2('');
+      onClose();
+    } catch (e) {
+      setErr((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <Modal open={open} title="Change password" onClose={onClose} footer={<><Button onClick={onClose}>Cancel</Button><Button tone="primary" busy={busy} onClick={save}>Save password</Button></>}>
+      <div className="grid gap-4">
+        <TextInput label="New password" type="password" autoComplete="new-password" hint="At least 10 characters" value={pw} onChange={(e) => setPw(e.target.value)} />
+        <TextInput label="Repeat new password" type="password" autoComplete="new-password" value={pw2} onChange={(e) => setPw2(e.target.value)} />
+        {err && <p role="alert" className="text-[13px] text-a-danger">{err}</p>}
+      </div>
+    </Modal>
+  );
+}

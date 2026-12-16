@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#fff5f8" />
+    <meta name="description" content="Aurum & Ivory — an immersive virtual jewellery showroom. Explore necklaces, earrings, bangles, rings, bracelets and bridal sets." />
+    <script>
+      try {
+        var q = location.search;
+        var seen = sessionStorage.getItem('ai-intro-seen') === '1' || /[?&]skipintro/.test(q) || location.hash.indexOf('#/product/') === 0;
+        if (/[?&]intro/.test(q)) seen = false;
+        document.documentElement.dataset.visit = seen ? 'returning' : 'first';
+        var t = JSON.parse(localStorage.getItem('ai-theme-boot') || 'null');
+        if (t) for (var k in t) if (/^--t-[a-z0-9-]+$/.test(k) && /^[#a-z0-9(),.% -]+$/i.test(t[k])) document.documentElement.style.setProperty(k, t[k]);
+      } catch (e) { document.documentElement.dataset.visit = 'first'; }
+    </script>
+    <style>
+      #splash{position:fixed;inset:0;z-index:79;background:var(--t-page,#fff5f8);transition:opacity .6s ease}
+      #splash.gone{opacity:0;pointer-events:none}
+      #splash .sp-room{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:none}
+      #splash .sp-brand{position:absolute;inset:0;display:grid;place-content:center;justify-items:center;gap:24px}
+      #splash p{margin:0;font:500 clamp(36px,6vw,64px)/1 'Cormorant Garamond',Georgia,serif;letter-spacing:.04em;color:var(--t-ink,#3b2230)}
+      [data-visit=returning] #splash .sp-room{display:block}
+      [data-visit=returning] #splash .sp-brand{display:none}
+    </style>
+    <title>Aurum &amp; Ivory — Virtual Jewellery Showroom</title>
+    <meta name="claude:search" content="A luxury jewellery e-commerce website built as an immersive virtual boutique. Visitors enter through animated doors, walk an illustrated 2.5D showroom with marble floors, arches and vitrines, pick collections like necklaces, bangles and bridal sets, and add pieces to a sliding shopping bag. White and blush pink palette with rose-gold accents and serif headings (owner can switch themes)." />
+  </head>
+  <body>
+    <div id="root"></div>
+    <!-- static first paint before the app loads: the intro's opening frame on a
+         first visit, the showroom on a return visit in the same session -->
+    <div id="splash" aria-hidden="true">
+      <img class="sp-room" src="./images/showroom/wall.webp" alt="" fetchpriority="high" />
+      <div class="sp-brand">
+        <svg viewBox="0 0 120 120" width="80" height="80"><g fill="none" stroke="#d9849f" stroke-width="2.2" stroke-linejoin="round"><path d="M60 8 L104 40 L60 112 L16 40 Z"/><path d="M16 40 L104 40 M38 40 L60 8 L82 40 L60 112 L38 40"/></g></svg>
+        <p>Aurum &amp; Ivory</p>
+      </div>
+    </div>
+    <noscript>
+      <p style="font-family: serif; padding: 2rem">Please enable JavaScript to visit the showroom.</p>
+    </noscript>
+    <script type="module" src="./src/main.tsx"></script>
+  </body>
+</html>

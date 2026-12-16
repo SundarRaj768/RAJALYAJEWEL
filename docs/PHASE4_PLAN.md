@@ -1,0 +1,22 @@
+# Phase 4: e-commerce plan
+
+Built on top of the existing showroom, studio and admin. Nothing is rebuilt. Each step is finished and tested before the next one starts.
+
+| Step | What | Status |
+|---|---|---|
+| 4.1 | Customer accounts: register, sign in, reset password, profile, addresses, wishlist and saved looks in the account, notification choices, data view, deletion request | **Done in demo + local database tests.** Not yet applied to the live Supabase project. |
+| 4.2 | Bag, checkout, server-side price and stock checks | Next |
+| 4.3 | Orders, order numbers, stock reservation | Planned |
+| 4.4 | Cash on delivery, manual UPI (private payment proof), WhatsApp enquiry | Planned |
+| 4.5 | Razorpay in **test mode only** (stays off until merchant keys and owner approval) | Planned |
+| 4.6 | Shipping, tracking (manual entries, no paid courier APIs), order emails | Planned |
+| 4.7 | Coupons, invoices (no invented GST details), reviews from real buyers only, returns workflow (owner sets the policy) | Planned |
+| 4.8 | Sales reports in IST (pending and collected money kept apart), security review, full QA | Planned |
+
+## Rules carried through every step
+- Customers and staff are separate. A customer can never become staff by signing up or editing their profile: roles live in `user_roles`, which only the owner can change, and a database trigger keeps `profiles.kind` in step with it.
+- Prices, discounts and stock are always re-checked in the database; the browser's numbers are never trusted.
+- No payment is marked paid from the browser. Razorpay stays disabled until real keys and the owner's approval.
+- No fake reviews, tracking events, sales figures, GST details or return periods.
+- No paid SMS, paid shipping APIs, WhatsApp automation or paid plans are switched on.
+- Marketing messages are off unless the customer turns them on.

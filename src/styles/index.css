@@ -1,0 +1,313 @@
+@import 'tailwindcss';
+
+/* Default tokens = "Blush Pearl" (white with a soft pink gradient). The owner's
+   theme from the admin overwrites the --t-* variables at runtime (src/theme). */
+:root {
+  --t-night: #fff5f8;
+  --t-night2: #fdecf2;
+  --t-on-night: #3b2230;
+  --t-day: #ffffff;
+  --t-ink: #3b2230;
+  --t-gold: #d9849f;
+  --t-gold-light: #a8496a;
+  --t-gold-dark: #8f3a5a;
+  --t-gold-hover: #e7a1b7;
+  --t-champagne: #8e5d70;
+  --t-emerald: #fbe6ee;
+  --t-emerald-deep: #f6d9e4;
+  --t-soft: #f9dfe8;
+  --t-page: linear-gradient(165deg, #ffffff 0%, #fff3f7 38%, #fde3ec 100%);
+}
+
+@theme {
+  --color-night: var(--t-night);
+  --color-night2: var(--t-night2);
+  --color-on-night: var(--t-on-night);
+  --color-day: var(--t-day);
+  --color-ink: var(--t-ink);
+  --color-gold: var(--t-gold);
+  --color-gold-light: var(--t-gold-light);
+  --color-gold-dark: var(--t-gold-dark);
+  --color-gold-hover: var(--t-gold-hover);
+  --color-champagne: var(--t-champagne);
+  --color-emerald: var(--t-emerald);
+  --color-emerald-deep: var(--t-emerald-deep);
+  --color-soft: var(--t-soft);
+  /* fixed colours for text that sits on photographs */
+  --color-photo-ink: #ffffff;
+
+  --font-serif: 'Cormorant Garamond', 'Times New Roman', serif;
+  --font-sans: 'Manrope', system-ui, -apple-system, 'Segoe UI', sans-serif;
+}
+
+/* admin tokens resolve on .admin-root, so they are inlined into the utilities */
+@theme inline {
+  --color-a-bg: var(--a-bg);
+  --color-a-surface: var(--a-surface);
+  --color-a-raised: var(--a-raised);
+  --color-a-border: var(--a-border);
+  --color-a-text: var(--a-text);
+  --color-a-muted: var(--a-muted);
+  --color-a-accent: var(--a-accent);
+  --color-a-accent-ink: var(--a-accent-ink);
+  --color-a-accent-soft: var(--a-accent-soft);
+  --color-a-danger: var(--a-danger);
+  --color-a-ok: var(--a-ok);
+  --color-a-warn: var(--a-warn);
+}
+
+@layer base {
+  html {
+    background: var(--color-night);
+    color: var(--color-ink);
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+    overflow-x: hidden;
+  }
+  body {
+    overflow-x: hidden;
+    background: var(--t-page);
+    background-attachment: fixed;
+  }
+  h1, h2, h3 {
+    font-weight: 500;
+    letter-spacing: -0.005em;
+  }
+  ::selection {
+    background: var(--color-gold);
+    color: var(--color-ink);
+  }
+  :focus-visible {
+    outline: 2px solid var(--color-gold);
+    outline-offset: 3px;
+  }
+  img {
+    user-select: none;
+  }
+}
+
+@layer components {
+  .eyebrow {
+    font-size: 12px;
+    letter-spacing: 0.28em;
+    text-transform: uppercase;
+    color: var(--color-gold-light);
+  }
+  .eyebrow-dark {
+    font-size: 12px;
+    letter-spacing: 0.28em;
+    text-transform: uppercase;
+    color: var(--color-gold-dark);
+  }
+  .btn-gold {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    border-radius: 999px;
+    background: var(--color-gold);
+    color: var(--color-ink);
+    font-size: 13.5px;
+    font-weight: 600;
+    letter-spacing: 0.02em;
+    transition: background-color 300ms ease, transform 300ms ease;
+  }
+  .btn-gold:hover:not(:disabled) {
+    background: var(--color-gold-hover);
+  }
+  .btn-gold:active:not(:disabled) {
+    transform: scale(0.98);
+  }
+  .icon-btn-dark {
+    display: grid;
+    place-items: center;
+    height: 44px;
+    width: 44px;
+    flex-shrink: 0;
+    border-radius: 999px;
+    border: 1px solid color-mix(in srgb, var(--color-on-night) 22%, transparent);
+    color: var(--color-on-night);
+    transition: border-color 300ms ease;
+  }
+  .icon-btn-dark:hover {
+    border-color: var(--color-gold);
+  }
+  .studio-glass {
+    background: linear-gradient(160deg, color-mix(in srgb, var(--color-night) 82%, transparent), color-mix(in srgb, var(--color-night2) 88%, transparent));
+    border: 1px solid color-mix(in srgb, var(--color-gold) 38%, transparent);
+    backdrop-filter: blur(16px);
+    -webkit-backdrop-filter: blur(16px);
+    box-shadow: 0 24px 70px color-mix(in srgb, var(--color-ink) 14%, transparent), inset 0 1px 0 color-mix(in srgb, var(--color-day) 40%, transparent);
+  }
+  .glass-panel {
+    background: color-mix(in srgb, var(--color-night) 86%, transparent);
+    border: 1px solid color-mix(in srgb, var(--color-on-night) 12%, transparent);
+    backdrop-filter: blur(14px);
+    -webkit-backdrop-filter: blur(14px);
+    box-shadow: 0 30px 80px color-mix(in srgb, var(--color-ink) 16%, transparent);
+  }
+  .nav-link {
+    position: relative;
+    padding: 6px 0;
+  }
+  .nav-link::after {
+    content: '';
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    height: 1px;
+    background: var(--color-gold);
+    transform: scaleX(0);
+    transform-origin: right;
+    transition: transform 450ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  .nav-link:hover::after,
+  .nav-link:focus-visible::after {
+    transform: scaleX(1);
+    transform-origin: left;
+  }
+  .skip-link {
+    position: fixed;
+    left: 12px;
+    top: -60px;
+    z-index: 100;
+    border-radius: 999px;
+    background: var(--color-gold);
+    color: var(--color-ink);
+    padding: 10px 16px;
+    font-weight: 600;
+  }
+  .skip-link:focus {
+    top: 12px;
+  }
+}
+
+@utility no-scrollbar {
+  scrollbar-width: none;
+  &::-webkit-scrollbar {
+    display: none;
+  }
+}
+
+@utility text-shadow-soft {
+  text-shadow: 0 2px 24px rgb(33 26 20 / 0.55);
+}
+
+.wear-in {
+  animation: wearIn 700ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+@keyframes wearIn {
+  from { opacity: 0; translate: 0 -12px; }
+  to { opacity: 1; translate: 0 0; }
+}
+
+.sr-float {
+  animation: srFloat 5s ease-in-out infinite;
+}
+@keyframes srFloat {
+  0%, 100% { translate: 0 0; }
+  50% { translate: 0 -6px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* ------------------------------------------------------------------ admin */
+.admin-root {
+  --a-bg: #fbf6f8;
+  --a-surface: #ffffff;
+  --a-raised: #fff8fa;
+  --a-border: #efdfe6;
+  --a-text: #2f1f28;
+  --a-muted: #6f5864;
+  --a-accent: #b4537a;
+  --a-accent-ink: #ffffff;
+  --a-accent-soft: #fbe4ed;
+  --a-danger: #b42318;
+  --a-ok: #23744d;
+  --a-warn: #9a5b00;
+  background: linear-gradient(165deg, #ffffff 0%, #fdf4f7 45%, #fbe9f0 100%) fixed;
+  color: var(--a-text);
+  min-height: 100svh;
+  font-family: var(--font-sans);
+}
+.admin-root[data-mode='dark'] {
+  --a-bg: #17121a;
+  --a-surface: #211a22;
+  --a-raised: #2a212b;
+  --a-border: #3a2f3b;
+  --a-text: #f5eaf0;
+  --a-muted: #bba9b5;
+  --a-accent: #e597b4;
+  --a-accent-ink: #2a1520;
+  --a-accent-soft: #3d2533;
+  --a-danger: #ff8a80;
+  --a-ok: #7fd6a5;
+  --a-warn: #f3c26b;
+  background: #17121a;
+  color-scheme: dark;
+}
+.admin-root :focus-visible {
+  outline: 2px solid var(--a-accent);
+  outline-offset: 2px;
+}
+@layer components {
+.a-card {
+  background: var(--a-surface);
+  border: 1px solid var(--a-border);
+  border-radius: 18px;
+  box-shadow: 0 1px 2px rgb(47 31 40 / 0.04), 0 12px 32px -18px rgb(180 83 122 / 0.25);
+}
+.a-input {
+  width: 100%;
+  min-height: 42px;
+  border-radius: 12px;
+  border: 1px solid var(--a-border);
+  background: var(--a-surface);
+  color: var(--a-text);
+  padding: 8px 12px;
+  font-size: 14px;
+}
+.a-input:disabled { opacity: 0.6; }
+.a-input[aria-invalid='true'] { border-color: var(--a-danger); }
+.a-skeleton {
+  background: linear-gradient(90deg, var(--a-raised), var(--a-accent-soft), var(--a-raised));
+  background-size: 200% 100%;
+  animation: a-shimmer 1.2s linear infinite;
+  border-radius: 10px;
+}
+}
+@keyframes a-shimmer { from { background-position: 200% 0; } to { background-position: -200% 0; } }
+@media (prefers-reduced-motion: reduce) { .a-skeleton { animation: none; } }
+
+/* ------------------------------------------------------------------ customer account
+   Reuses the admin components, coloured with the website's own theme tokens. */
+.account-root {
+  --a-bg: var(--t-day);
+  --a-surface: #ffffff;
+  --a-raised: color-mix(in srgb, var(--t-soft) 45%, #ffffff);
+  --a-border: color-mix(in srgb, var(--t-ink) 12%, transparent);
+  --a-text: var(--t-ink);
+  --a-muted: color-mix(in srgb, var(--t-ink) 68%, transparent);
+  --a-accent: var(--t-gold-dark);
+  --a-accent-ink: #ffffff;
+  --a-accent-soft: color-mix(in srgb, var(--t-soft) 70%, #ffffff);
+  --a-danger: #b42318;
+  --a-ok: #23744d;
+  --a-warn: #9a5b00;
+  min-height: 100svh;
+  background: var(--t-page);
+  color: var(--a-text);
+  font-family: var(--font-sans);
+}
+.account-root :focus-visible {
+  outline: 2px solid var(--a-accent);
+  outline-offset: 2px;
+}

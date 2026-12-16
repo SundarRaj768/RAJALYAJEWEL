@@ -1,0 +1,1390 @@
+{
+  "categories": [
+    {
+      "id": "necklaces",
+      "name": "Necklaces",
+      "tagline": "Temple, kundan and diamond necklaces"
+    },
+    {
+      "id": "earrings",
+      "name": "Earrings",
+      "tagline": "Jhumkas, chandbalis and drops"
+    },
+    {
+      "id": "bangles",
+      "name": "Bangles",
+      "tagline": "Gold and kemp bangle pairs"
+    },
+    {
+      "id": "rings",
+      "name": "Rings",
+      "tagline": "Cocktail rings, bands and solitaires"
+    },
+    {
+      "id": "bracelets",
+      "name": "Bracelets",
+      "tagline": "Diamond tennis bracelets"
+    },
+    {
+      "id": "bridal",
+      "name": "Bridal Collections",
+      "tagline": "Complete sets for the wedding day"
+    },
+    {
+      "id": "new-arrivals",
+      "name": "New Arrivals",
+      "tagline": "Fresh from the atelier"
+    }
+  ],
+  "products": [
+    {
+      "id": "nk-kamala-pendant",
+      "name": "Kamala Lakshmi Pendant Necklace",
+      "category": "necklaces",
+      "description": "A row of pearl-fringed gold links with a round Lakshmi medallion pendant, framed in kemp stones and pearl drops.",
+      "price": 148500,
+      "currency": "INR",
+      "images": [
+        "images/products/nk-kamala-pendant.webp",
+        "images/products/nk-kamala-pendant-detail.webp"
+      ],
+      "cutout": "images/products/nk-kamala-pendant-cut.webp",
+      "thumb": "images/products/nk-kamala-pendant-sm.webp",
+      "stock": "in_stock",
+      "featured": true,
+      "newArrival": false,
+      "modelImage": "images/looks/ivory-temple.webp",
+      "model3d": null,
+      "metal": "Yellow gold",
+      "stone": "Red & green",
+      "sku": "AI-NK-0201",
+      "collection": "Temple Heritage",
+      "material": "22K gold with kemp stones and pearls",
+      "colour": "Yellow gold · Red & green",
+      "style": "temple",
+      "occasion": "festive",
+      "originalPrice": null,
+      "stockQty": 6,
+      "dimensions": "Length 42 cm · pendant 48 mm",
+      "care": "Store each piece separately in its soft pouch. Put jewellery on after perfume and lotions. Wipe gently with a dry cloth; keep set stones and pearls away from water and chemicals.",
+      "matching": [
+        "er-kamala-jhumka",
+        "bd-kamala",
+        "nk-lakshmi-emerald",
+        "nk-gajalakshmi",
+        "er-lakshmi-pearl"
+      ],
+      "slots": [
+        "necklace"
+      ],
+      "overlay": "images/looks/ivory-temple.webp",
+      "poses": [
+        "ivory-temple"
+      ],
+      "look": "ivory-temple",
+      "box": {
+        "x": 0.315,
+        "y": 0.41,
+        "w": 0.275,
+        "h": 0.24
+      }
+    },
+    {
+      "id": "nk-lakshmi-emerald",
+      "name": "Lakshmi Emerald Temple Necklace",
+      "category": "necklaces",
+      "description": "Floral gold motifs set with green and red stones, a pearl fringe and a Lakshmi centrepiece. Sits just below the collarbone.",
+      "price": 124900,
+      "currency": "INR",
+      "images": [
+        "images/products/nk-lakshmi-emerald.webp",
+        "images/products/nk-lakshmi-emerald-detail.webp"
+      ],
+      "cutout": "images/products/nk-lakshmi-emerald-cut.webp",
+      "thumb": "images/products/nk-lakshmi-emerald-sm.webp",
+      "stock": "in_stock",
+      "featured": true,
+      "newArrival": false,
+      "modelImage": "images/looks/emerald-temple.webp",
+      "model3d": null,
+      "metal": "Yellow gold",
+      "stone": "Green",
+      "sku": "AI-NK-0202",
+      "collection": "Temple Heritage",
+      "material": "22K gold with emerald-green and ruby stones, pearls",
+      "colour": "Yellow gold · Green",
+      "style": "temple",
+      "occasion": "festive",
+      "originalPrice": null,
+      "stockQty": 7,
+      "dimensions": "Length 38 cm · centre 52 mm",
+      "care": "Store each piece separately in its soft pouch. Put jewellery on after perfume and lotions. Wipe gently with a dry cloth; keep set stones and pearls away from water and chemicals.",
+      "matching": [
+        "er-lakshmi-pearl",
+        "nk-kamala-pendant",
+        "nk-gajalakshmi",
+        "er-kamala-jhumka"
+      ],
+      "slots": [
+        "necklace"
+      ],
+      "overlay": "images/looks/emerald-temple.webp",
+      "poses": [
+        "emerald-temple"
+      ],
+      "look": "emerald-temple",
+      "box": {
+        "x": 0.24,
+        "y": 0.45,
+        "w": 0.345,
+        "h": 0.205
+      }
+    },
+    {
+      "id": "nk-gajalakshmi",
+      "name": "Gajalakshmi Temple Necklace",
+      "category": "necklaces",
+      "description": "Antique-finish temple necklace with a Gajalakshmi centre panel, kemp-set links and a heavy pearl fringe.",
+      "price": 215000,
+      "currency": "INR",
+      "images": [
+        "images/products/nk-gajalakshmi.webp",
+        "images/products/nk-gajalakshmi-detail.webp"
+      ],
+      "cutout": "images/products/nk-gajalakshmi-cut.webp",
+      "thumb": "images/products/nk-gajalakshmi-sm.webp",
+      "stock": "low_stock",
+      "featured": false,
+      "newArrival": false,
+      "modelImage": "images/looks/maroon-temple.webp",
+      "model3d": null,
+      "metal": "Antique gold",
+      "stone": "Red & green",
+      "sku": "AI-NK-0203",
+      "collection": "Temple Heritage",
+      "material": "22K antique gold with kemp stones and pearls",
+      "colour": "Antique gold · Red & green",
+      "style": "temple",
+      "occasion": "wedding",
+      "originalPrice": 236500,
+      "stockQty": 2,
+      "dimensions": "Length 44 cm · centre 60 mm",
+      "care": "Store each piece separately in its soft pouch. Put jewellery on after perfume and lotions. Wipe gently with a dry cloth; keep set stones and pearls away from water and chemicals.",
+      "matching": [
+        "er-gopuram-jhumka",
+        "bg-navaratna",
+        "rg-navaratna",
+        "bd-gajalakshmi",
+        "nk-kamala-pendant",
+        "nk-lakshmi-emerald",
+        "er-kamala-jhumka"
+      ],
+      "slots": [
+        "necklace"
+      ],
+      "overlay": "images/looks/maroon-temple.webp",
+      "poses": [
+        "maroon-temple"
+      ],
+      "look": "maroon-temple",
+      "box": {
+        "x": 0.32,
+        "y": 0.36,
+        "w": 0.265,
+        "h": 0.205
+      }
+    },
+    {
+      "id": "nk-rani-kundan",
+      "name": "Rani Kundan Choker",
+      "category": "necklaces",
+      "description": "A wide kundan collar with an oval ruby at the centre and pearl drops all along the edge.",
+      "price": 186000,
+      "currency": "INR",
+      "images": [
+        "images/products/nk-rani-kundan.webp",
+        "images/products/nk-rani-kundan-detail.webp"
+      ],
+      "cutout": "images/products/nk-rani-kundan-cut.webp",
+      "thumb": "images/products/nk-rani-kundan-sm.webp",
+      "stock": "in_stock",
+      "featured": true,
+      "newArrival": false,
+      "modelImage": "images/looks/plum-kundan.webp",
+      "model3d": null,
+      "metal": "Yellow gold",
+      "stone": "White & ruby",
+      "sku": "AI-NK-0204",
+      "collection": "Kundan Edit",
+      "material": "Gold with kundan, a ruby centre and pearl drops",
+      "colour": "Yellow gold · White & ruby",
+      "style": "kundan",
+      "occasion": "party",
+      "originalPrice": null,
+      "stockQty": 9,
+      "dimensions": "Length 34 cm + 6 cm cord",
+      "care": "Store each piece separately in its soft pouch. Put jewellery on after perfume and lotions. Wipe gently with a dry cloth; keep set stones and pearls away from water and chemicals.",
+      "matching": [
+        "er-rani-kundan",
+        "bg-kanaka-stack",
+        "rg-sona-twin",
+        "nk-neela-sapphire",
+        "er-neela-chandelier"
+      ],
+      "slots": [
+        "necklace"
+      ],
+      "overlay": "images/looks/plum-kundan.webp",
+      "poses": [
+        "plum-kundan"
+      ],
+      "look": "plum-kundan",
+      "box": {
+        "x": 0.27,
+        "y": 0.37,
+        "w": 0.275,
+        "h": 0.165
+      }
+    },
+    {
+      "id": "nk-neela-sapphire",
+      "name": "Neela Polki Sapphire Necklace",
+      "category": "necklaces",
+      "description": "Polki flowers with small sapphire centres, finished with a pear-shaped blue drop framed in uncut stones.",
+      "price": 168000,
+      "currency": "INR",
+      "images": [
+        "images/products/nk-neela-sapphire.webp",
+        "images/products/nk-neela-sapphire-detail.webp"
+      ],
+      "cutout": "images/products/nk-neela-sapphire-cut.webp",
+      "thumb": "images/products/nk-neela-sapphire-sm.webp",
+      "stock": "in_stock",
+      "featured": false,
+      "newArrival": true,
+      "modelImage": "images/looks/sapphire-silk.webp",
+      "model3d": null,
+      "metal": "Yellow gold",
+      "stone": "Blue",
+      "sku": "AI-NK-0205",
+      "collection": "Kundan Edit",
+      "material": "Gold with polki flowers and blue sapphires",
+      "colour": "Yellow gold · Blue",
+      "style": "kundan",
+      "occasion": "party",
+      "originalPrice": null,
+      "stockQty": 10,
+      "dimensions": "Length 40 cm · drop 30 mm",
+      "care": "Store each piece separately in its soft pouch. Put jewellery on after perfume and lotions. Wipe gently with a dry cloth; keep set stones and pearls away from water and chemicals.",
+      "matching": [
+        "er-neela-chandelier",
+        "nk-rani-kundan",
+        "er-rani-kundan"
+      ],
+      "slots": [
+        "necklace"
+      ],
+      "overlay": "images/looks/sapphire-silk.webp",
+      "poses": [
+        "sapphire-silk"
+      ],
+      "look": "sapphire-silk",
+      "box": {
+        "x": 0.255,
+        "y": 0.54,
+        "w": 0.345,
+        "h": 0.23
+      }
+    },
+    {
+      "id": "nk-malli-ruby",
+      "name": "Malli Ruby Vine Necklace",
+      "category": "necklaces",
+      "description": "A light vine of gold leaves and small rubies with a jasmine-flower centre and a single pearl drop.",
+      "price": 58500,
+      "currency": "INR",
+      "images": [
+        "images/products/nk-malli-ruby.webp",
+        "images/products/nk-malli-ruby-detail.webp"
+      ],
+      "cutout": "images/products/nk-malli-ruby-cut.webp",
+      "thumb": "images/products/nk-malli-ruby-sm.webp",
+      "stock": "in_stock",
+      "featured": false,
+      "newArrival": true,
+      "modelImage": "images/looks/ivory-ruby.webp",
+      "model3d": null,
+      "metal": "Yellow gold",
+      "stone": "Red",
+      "sku": "AI-NK-0206",
+      "collection": "Everyday Gold",
+      "material": "22K gold with rubies, white stones and a pearl",
+      "colour": "Yellow gold · Red",
+      "style": "traditional",
+      "occasion": "daily",
+      "originalPrice": null,
+      "stockQty": 6,
+      "dimensions": "Length 45 cm · flower 14 mm",
+      "care": "Store each piece separately in its soft pouch. Put jewellery on after perfume and lotions. Wipe gently with a dry cloth; keep set stones and pearls away from water and chemicals.",
+      "matching": [
+        "er-mayil-jhumka",
+        "nk-sundari-choker",
+        "bg-kanaka-stack",
+        "bg-sundari-beads"
+      ],
+      "slots": [
+        "necklace"
+      ],
+      "overlay": "images/looks/ivory-ruby.webp",
+      "poses": [
+        "ivory-ruby"
+      ],
+      "look": "ivory-ruby",
+      "box": {
+        "x": 0.23,
+        "y": 0.6,
+        "w": 0.4,
+        "h": 0.24
+      }
+    },
+    {
+      "id": "nk-tara-riviera",
+      "name": "Tara Diamond Riviera Necklace",
+      "category": "necklaces",
+      "description": "Pear and marquise diamonds set in clusters along a graduated line, with a larger pear at the centre.",
+      "price": 345000,
+      "currency": "INR",
+      "images": [
+        "images/products/nk-tara-riviera.webp",
+        "images/products/nk-tara-riviera-detail.webp"
+      ],
+      "cutout": "images/products/nk-tara-riviera-cut.webp",
+      "thumb": "images/products/nk-tara-riviera-sm.webp",
+      "stock": "made_to_order",
+      "featured": true,
+      "newArrival": false,
+      "modelImage": "images/looks/champagne-diamond.webp",
+      "model3d": null,
+      "metal": "White gold",
+      "stone": "White",
+      "sku": "AI-NK-0207",
+      "collection": "Diamond Atelier",
+      "material": "18K white gold with pear and marquise diamonds",
+      "colour": "White gold · White",
+      "style": "diamond",
+      "occasion": "party",
+      "originalPrice": null,
+      "stockQty": 0,
+      "dimensions": "Length 41 cm",
+      "care": "Store each piece separately in its soft pouch. Put jewellery on after perfume and lotions. Wipe gently with a dry cloth; keep set stones and pearls away from water and chemicals.",
+      "matching": [
+        "er-tara-drops",
+        "rg-tara-solitaire",
+        "bc-tara-tennis"
+      ],
+      "slots": [
+        "necklace"
+      ],
+      "overlay": "images/looks/champagne-diamond.webp",
+      "poses": [
+        "champagne-diamond"
+      ],
+      "look": "champagne-diamond",
+      "box": {
+        "x": 0.29,
+        "y": 0.405,
+        "w": 0.24,
+        "h": 0.165
+      }
+    },
+    {
+      "id": "nk-sundari-choker",
+      "name": "Sundari Gold Choker",
+      "category": "necklaces",
+      "description": "A close-fitting gold choker of filigree flowers with a small emerald-green drop at the centre.",
+      "price": 96000,
+      "currency": "INR",
+      "images": [
+        "images/products/nk-sundari-choker.webp",
+        "images/products/nk-sundari-choker-detail.webp"
+      ],
+      "cutout": "images/products/nk-sundari-choker-cut.webp",
+      "thumb": "images/products/nk-sundari-choker-sm.webp",
+      "stock": "in_stock",
+      "featured": false,
+      "newArrival": false,
+      "modelImage": "images/looks/ivory-showroom.webp",
+      "model3d": null,
+      "metal": "Yellow gold",
+      "stone": "Green",
+      "sku": "AI-NK-0208",
+      "collection": "Everyday Gold",
+      "material": "22K gold with an emerald drop",
+      "colour": "Yellow gold · Green",
+      "style": "traditional",
+      "occasion": "festive",
+      "originalPrice": 105500,
+      "stockQty": 8,
+      "dimensions": "Length 36 cm",
+      "care": "Store each piece separately in its soft pouch. Put jewellery on after perfume and lotions. Wipe gently with a dry cloth; keep set stones and pearls away from water and chemicals.",
+      "matching": [
+        "bg-sundari-beads",
+        "nk-malli-ruby",
+        "bg-kanaka-stack",
+        "rg-sona-twin"
+      ],
+      "slots": [
+        "necklace"
+      ],
+      "overlay": "images/looks/ivory-showroom.webp",
+      "poses": [
+        "ivory-showroom"
+      ],
+      "look": "ivory-showroom",
+      "box": {
+        "x": 0.355,
+        "y": 0.155,
+        "w": 0.15,
+        "h": 0.095
+      }
+    },
+    {
+      "id": "er-kamala-jhumka",
+      "name": "Kamala Ruby Jhumkas",
+      "category": "earrings",
+      "description": "Ruby-topped temple jhumkas with an engraved bell and a fringe of pearls.",
+      "price": 46500,
+      "currency": "INR",
+      "images": [
+        "images/products/er-kamala-jhumka.webp",
+        "images/products/er-kamala-jhumka-detail.webp"
+      ],
+      "cutout": "images/products/er-kamala-jhumka-cut.webp",
+      "thumb": "images/products/er-kamala-jhumka-sm.webp",
+      "stock": "in_stock",
+      "featured": false,
+      "newArrival": false,
+      "modelImage": "images/looks/ivory-temple.webp",
+      "model3d": null,
+      "metal": "Yellow gold",
+      "stone": "Red",
+      "sku": "AI-ER-0209",
+      "collection": "Temple Heritage",
+      "material": "22K gold with rubies and pearls",
+      "colour": "Yellow gold · Red",
+      "style": "temple",
+      "occasion": "festive",
+      "originalPrice": null,
+      "stockQty": 9,
+      "dimensions": "Drop 52 mm · bell 20 mm",
+      "care": "Store each piece separately in its soft pouch. Put jewellery on after perfume and lotions. Wipe gently with a dry cloth; keep set stones and pearls away from water and chemicals.",
+      "matching": [
+        "nk-kamala-pendant",
+        "bd-kamala",
+        "nk-lakshmi-emerald",
+        "nk-gajalakshmi",
+        "er-lakshmi-pearl"
+      ],
+      "slots": [
+        "earrings"
+      ],
+      "overlay": "images/looks/ivory-temple.webp",
+      "poses": [
+        "ivory-temple"
+      ],
+      "look": "ivory-temple",
+      "box": {
+        "x": 0.3,
+        "y": 0.27,
+        "w": 0.07,
+        "h": 0.115
+      }
+    },
+    {
+      "id": "er-lakshmi-pearl",
+      "name": "Lakshmi Pearl Drop Earrings",
+      "category": "earrings",
+      "description": "A Lakshmi figure in a pointed gold frame with a ruby top and pearl drops below.",
+      "price": 42500,
+      "currency": "INR",
+      "images": [
+        "images/products/er-lakshmi-pearl.webp",
+        "images/products/er-lakshmi-pearl-detail.webp"
+      ],
+      "cutout": "images/products/er-lakshmi-pearl-cut.webp",
+      "thumb": "images/products/er-lakshmi-pearl-sm.webp",
+      "stock": "in_stock",
+      "featured": false,
+      "newArrival": false,
+      "modelImage": "images/looks/emerald-temple.webp",
+      "model3d": null,
+      "metal": "Yellow gold",
+      "stone": "Red",
+      "sku": "AI-ER-0210",
+      "collection": "Temple Heritage",
+      "material": "22K gold with rubies and pearls",
+      "colour": "Yellow gold · Red",
+      "style": "temple",
+      "occasion": "festive",
+      "originalPrice": null,
+      "stockQty": 10,
+      "dimensions": "Drop 58 mm",
+      "care": "Store each piece separately in its soft pouch. Put jewellery on after perfume and lotions. Wipe gently with a dry cloth; keep set stones and pearls away from water and chemicals.",
+      "matching": [
+        "nk-lakshmi-emerald",
+        "nk-kamala-pendant",
+        "nk-gajalakshmi",
+        "er-kamala-jhumka"
+      ],
+      "slots": [
+        "earrings"
+      ],
+      "overlay": "images/looks/emerald-temple.webp",
+      "poses": [
+        "emerald-temple"
+      ],
+      "look": "emerald-temple",
+      "box": {
+        "x": 0.255,
+        "y": 0.285,
+        "w": 0.09,
+        "h": 0.13
+      }
+    },
+    {
+      "id": "er-gopuram-jhumka",
+      "name": "Gopuram Temple Jhumkas",
+      "category": "earrings",
+      "description": "Antique-gold jhumkas with a kemp stud, a domed bell shaped like a temple tower, and pearl drops.",
+      "price": 54000,
+      "currency": "INR",
+      "images": [
+        "images/products/er-gopuram-jhumka.webp",
+        "images/products/er-gopuram-jhumka-detail.webp"
+      ],
+      "cutout": "images/products/er-gopuram-jhumka-cut.webp",
+      "thumb": "images/products/er-gopuram-jhumka-sm.webp",
+      "stock": "in_stock",
+      "featured": false,
+      "newArrival": false,
+      "modelImage": "images/looks/maroon-temple.webp",
+      "model3d": null,
+      "metal": "Antique gold",
+      "stone": "Red",
+      "sku": "AI-ER-0211",
+      "collection": "Temple Heritage",
+      "material": "22K antique gold with kemp stones and pearls",
+      "colour": "Antique gold · Red",
+      "style": "temple",
+      "occasion": "wedding",
+      "originalPrice": null,
+      "stockQty": 6,
+      "dimensions": "Drop 50 mm · bell 24 mm",
+      "care": "Store each piece separately in its soft pouch. Put jewellery on after perfume and lotions. Wipe gently with a dry cloth; keep set stones and pearls away from water and chemicals.",
+      "matching": [
+        "nk-gajalakshmi",
+        "bg-navaratna",
+        "rg-navaratna",
+        "bd-gajalakshmi",
+        "nk-kamala-pendant",
+        "nk-lakshmi-emerald",
+        "er-kamala-jhumka"
+      ],
+      "slots": [
+        "earrings"
+      ],
+      "overlay": "images/looks/maroon-temple.webp",
+      "poses": [
+        "maroon-temple"
+      ],
+      "look": "maroon-temple",
+      "box": {
+        "x": 0.29,
+        "y": 0.23,
+        "w": 0.08,
+        "h": 0.105
+      }
+    },
+    {
+      "id": "er-rani-kundan",
+      "name": "Rani Kundan Drops",
+      "category": "earrings",
+      "description": "Long kundan drops with a pale green centre stone and seed pearls along the base.",
+      "price": 38500,
+      "currency": "INR",
+      "images": [
+        "images/products/er-rani-kundan.webp",
+        "images/products/er-rani-kundan-detail.webp"
+      ],
+      "cutout": "images/products/er-rani-kundan-cut.webp",
+      "thumb": "images/products/er-rani-kundan-sm.webp",
+      "stock": "low_stock",
+      "featured": false,
+      "newArrival": false,
+      "modelImage": "images/looks/plum-kundan.webp",
+      "model3d": null,
+      "metal": "Yellow gold",
+      "stone": "White",
+      "sku": "AI-ER-0212",
+      "collection": "Kundan Edit",
+      "material": "Gold with kundan and pearls",
+      "colour": "Yellow gold · White",
+      "style": "kundan",
+      "occasion": "party",
+      "originalPrice": null,
+      "stockQty": 2,
+      "dimensions": "Drop 48 mm",
+      "care": "Store each piece separately in its soft pouch. Put jewellery on after perfume and lotions. Wipe gently with a dry cloth; keep set stones and pearls away from water and chemicals.",
+      "matching": [
+        "nk-rani-kundan",
+        "bg-kanaka-stack",
+        "rg-sona-twin",
+        "nk-neela-sapphire",
+        "er-neela-chandelier"
+      ],
+      "slots": [
+        "earrings"
+      ],
+      "overlay": "images/looks/plum-kundan.webp",
+      "poses": [
+        "plum-kundan"
+      ],
+      "look": "plum-kundan",
+      "box": {
+        "x": 0.285,
+        "y": 0.235,
+        "w": 0.06,
+        "h": 0.11
+      }
+    },
+    {
+      "id": "er-neela-chandelier",
+      "name": "Neela Kundan Chandelier Earrings",
+      "category": "earrings",
+      "description": "Three tiers of kundan flowers with sapphire centres, matched to the Neela necklace.",
+      "price": 61000,
+      "currency": "INR",
+      "images": [
+        "images/products/er-neela-chandelier.webp",
+        "images/products/er-neela-chandelier-detail.webp"
+      ],
+      "cutout": "images/products/er-neela-chandelier-cut.webp",
+      "thumb": "images/products/er-neela-chandelier-sm.webp",
+      "stock": "in_stock",
+      "featured": false,
+      "newArrival": true,
+      "modelImage": "images/looks/sapphire-silk.webp",
+      "model3d": null,
+      "metal": "Yellow gold",
+      "stone": "Blue",
+      "sku": "AI-ER-0213",
+      "collection": "Kundan Edit",
+      "material": "Gold with kundan flowers and blue sapphires",
+      "colour": "Yellow gold · Blue",
+      "style": "kundan",
+      "occasion": "party",
+      "originalPrice": 67000,
+      "stockQty": 8,
+      "dimensions": "Drop 62 mm",
+      "care": "Store each piece separately in its soft pouch. Put jewellery on after perfume and lotions. Wipe gently with a dry cloth; keep set stones and pearls away from water and chemicals.",
+      "matching": [
+        "nk-neela-sapphire",
+        "nk-rani-kundan",
+        "er-rani-kundan"
+      ],
+      "slots": [
+        "earrings"
+      ],
+      "overlay": "images/looks/sapphire-silk.webp",
+      "poses": [
+        "sapphire-silk"
+      ],
+      "look": "sapphire-silk",
+      "box": {
+        "x": 0.225,
+        "y": 0.335,
+        "w": 0.085,
+        "h": 0.145
+      }
+    },
+    {
+      "id": "er-mayil-jhumka",
+      "name": "Mayil Grand Jhumkas",
+      "category": "earrings",
+      "description": "Statement jhumkas with a flower stud, a stone-set bell and a full fringe of pearls.",
+      "price": 72500,
+      "currency": "INR",
+      "images": [
+        "images/products/er-mayil-jhumka.webp",
+        "images/products/er-mayil-jhumka-detail.webp"
+      ],
+      "cutout": "images/products/er-mayil-jhumka-cut.webp",
+      "thumb": "images/products/er-mayil-jhumka-sm.webp",
+      "stock": "in_stock",
+      "featured": true,
+      "newArrival": true,
+      "modelImage": "images/looks/ivory-ruby.webp",
+      "model3d": null,
+      "metal": "Yellow gold",
+      "stone": "Red & green",
+      "sku": "AI-ER-0214",
+      "collection": "Temple Heritage",
+      "material": "22K gold with rubies, emeralds and pearls",
+      "colour": "Yellow gold · Red & green",
+      "style": "traditional",
+      "occasion": "wedding",
+      "originalPrice": null,
+      "stockQty": 9,
+      "dimensions": "Drop 64 mm · bell 32 mm",
+      "care": "Store each piece separately in its soft pouch. Put jewellery on after perfume and lotions. Wipe gently with a dry cloth; keep set stones and pearls away from water and chemicals.",
+      "matching": [
+        "nk-malli-ruby",
+        "nk-kamala-pendant",
+        "nk-lakshmi-emerald",
+        "nk-gajalakshmi"
+      ],
+      "slots": [
+        "earrings"
+      ],
+      "overlay": "images/looks/ivory-ruby.webp",
+      "poses": [
+        "ivory-ruby"
+      ],
+      "look": "ivory-ruby",
+      "box": {
+        "x": 0.19,
+        "y": 0.36,
+        "w": 0.13,
+        "h": 0.18
+      }
+    },
+    {
+      "id": "er-tara-drops",
+      "name": "Tara Diamond Drops",
+      "category": "earrings",
+      "description": "Small diamond drops ending in a pear-shaped cluster, made to pair with the Tara necklace.",
+      "price": 118000,
+      "currency": "INR",
+      "images": [
+        "images/products/er-tara-drops.webp",
+        "images/products/er-tara-drops-detail.webp"
+      ],
+      "cutout": "images/products/er-tara-drops-cut.webp",
+      "thumb": "images/products/er-tara-drops-sm.webp",
+      "stock": "in_stock",
+      "featured": false,
+      "newArrival": false,
+      "modelImage": "images/looks/champagne-diamond.webp",
+      "model3d": null,
+      "metal": "White gold",
+      "stone": "White",
+      "sku": "AI-ER-0215",
+      "collection": "Diamond Atelier",
+      "material": "18K white gold with diamonds",
+      "colour": "White gold · White",
+      "style": "diamond",
+      "occasion": "party",
+      "originalPrice": null,
+      "stockQty": 10,
+      "dimensions": "Drop 30 mm",
+      "care": "Store each piece separately in its soft pouch. Put jewellery on after perfume and lotions. Wipe gently with a dry cloth; keep set stones and pearls away from water and chemicals.",
+      "matching": [
+        "nk-tara-riviera",
+        "rg-tara-solitaire",
+        "bc-tara-tennis"
+      ],
+      "slots": [
+        "earrings"
+      ],
+      "overlay": "images/looks/champagne-diamond.webp",
+      "poses": [
+        "champagne-diamond"
+      ],
+      "look": "champagne-diamond",
+      "box": {
+        "x": 0.3,
+        "y": 0.275,
+        "w": 0.035,
+        "h": 0.06
+      }
+    },
+    {
+      "id": "bg-navaratna",
+      "name": "Navaratna Kemp Bangles",
+      "category": "bangles",
+      "description": "A stack of slim gold bangles set with red and green kemp stones, worn together as a set.",
+      "price": 132000,
+      "currency": "INR",
+      "images": [
+        "images/products/bg-navaratna.webp",
+        "images/products/bg-navaratna-detail.webp"
+      ],
+      "cutout": "images/products/bg-navaratna-cut.webp",
+      "thumb": "images/products/bg-navaratna-sm.webp",
+      "stock": "in_stock",
+      "featured": true,
+      "newArrival": false,
+      "modelImage": "images/looks/maroon-temple.webp",
+      "model3d": null,
+      "metal": "Yellow gold",
+      "stone": "Red & green",
+      "sku": "AI-BG-0216",
+      "collection": "Temple Heritage",
+      "material": "22K gold with kemp stones",
+      "colour": "Yellow gold · Red & green",
+      "style": "temple",
+      "occasion": "wedding",
+      "originalPrice": null,
+      "stockQty": 6,
+      "dimensions": "Size 2.6 · set of 6",
+      "care": "Store each piece separately in its soft pouch. Put jewellery on after perfume and lotions. Wipe gently with a dry cloth; keep set stones and pearls away from water and chemicals.",
+      "matching": [
+        "nk-gajalakshmi",
+        "er-gopuram-jhumka",
+        "rg-navaratna",
+        "bd-gajalakshmi",
+        "nk-kamala-pendant",
+        "nk-lakshmi-emerald",
+        "er-kamala-jhumka"
+      ],
+      "slots": [
+        "bangleLeft",
+        "bangleRight"
+      ],
+      "overlay": "images/looks/maroon-temple.webp",
+      "poses": [
+        "maroon-temple"
+      ],
+      "look": "maroon-temple",
+      "box": {
+        "x": 0.345,
+        "y": 0.845,
+        "w": 0.11,
+        "h": 0.125
+      }
+    },
+    {
+      "id": "bg-kanaka-stack",
+      "name": "Kanaka Gold Bangle Stack",
+      "category": "bangles",
+      "description": "Four engraved gold bangles, two broad and two slim, for every day and every saree.",
+      "price": 98000,
+      "currency": "INR",
+      "images": [
+        "images/products/bg-kanaka-stack.webp",
+        "images/products/bg-kanaka-stack-detail.webp"
+      ],
+      "cutout": "images/products/bg-kanaka-stack-cut.webp",
+      "thumb": "images/products/bg-kanaka-stack-sm.webp",
+      "stock": "in_stock",
+      "featured": false,
+      "newArrival": false,
+      "modelImage": "images/looks/plum-kundan.webp",
+      "model3d": null,
+      "metal": "Yellow gold",
+      "stone": "",
+      "sku": "AI-BG-0217",
+      "collection": "Everyday Gold",
+      "material": "22K gold",
+      "colour": "Yellow gold",
+      "style": "traditional",
+      "occasion": "daily",
+      "originalPrice": null,
+      "stockQty": 7,
+      "dimensions": "Size 2.6 · set of 4",
+      "care": "Store each piece separately in its soft pouch. Put jewellery on after perfume and lotions. Wipe gently with a dry cloth; keep set stones and pearls away from water and chemicals.",
+      "matching": [
+        "nk-rani-kundan",
+        "er-rani-kundan",
+        "rg-sona-twin",
+        "nk-malli-ruby",
+        "nk-sundari-choker",
+        "bg-sundari-beads"
+      ],
+      "slots": [
+        "bangleLeft",
+        "bangleRight"
+      ],
+      "overlay": "images/looks/plum-kundan.webp",
+      "poses": [
+        "plum-kundan"
+      ],
+      "look": "plum-kundan",
+      "box": {
+        "x": 0.555,
+        "y": 0.67,
+        "w": 0.09,
+        "h": 0.12
+      }
+    },
+    {
+      "id": "bg-sundari-beads",
+      "name": "Sundari Bead Bangles",
+      "category": "bangles",
+      "description": "Bead-textured gold bangles stacked three deep.",
+      "price": 76000,
+      "currency": "INR",
+      "images": [
+        "images/products/bg-sundari-beads.webp",
+        "images/products/bg-sundari-beads-detail.webp"
+      ],
+      "cutout": "images/products/bg-sundari-beads-cut.webp",
+      "thumb": "images/products/bg-sundari-beads-sm.webp",
+      "stock": "low_stock",
+      "featured": false,
+      "newArrival": false,
+      "modelImage": "images/looks/ivory-showroom.webp",
+      "model3d": null,
+      "metal": "Yellow gold",
+      "stone": "",
+      "sku": "AI-BG-0218",
+      "collection": "Everyday Gold",
+      "material": "22K gold",
+      "colour": "Yellow gold",
+      "style": "traditional",
+      "occasion": "festive",
+      "originalPrice": 83500,
+      "stockQty": 2,
+      "dimensions": "Size 2.6 · set of 3",
+      "care": "Store each piece separately in its soft pouch. Put jewellery on after perfume and lotions. Wipe gently with a dry cloth; keep set stones and pearls away from water and chemicals.",
+      "matching": [
+        "nk-sundari-choker",
+        "nk-malli-ruby",
+        "bg-kanaka-stack",
+        "rg-sona-twin"
+      ],
+      "slots": [
+        "bangleLeft",
+        "bangleRight"
+      ],
+      "overlay": "images/looks/ivory-showroom.webp",
+      "poses": [
+        "ivory-showroom"
+      ],
+      "look": "ivory-showroom",
+      "box": {
+        "x": 0.38,
+        "y": 0.39,
+        "w": 0.06,
+        "h": 0.065
+      }
+    },
+    {
+      "id": "bg-maharani",
+      "name": "Maharani Bridal Bangles",
+      "category": "bangles",
+      "description": "A full stack of textured gold bridal bangles to go with the Maharani set.",
+      "price": 154000,
+      "currency": "INR",
+      "images": [
+        "images/products/bg-maharani.webp",
+        "images/products/bg-maharani-detail.webp"
+      ],
+      "cutout": "images/products/bg-maharani-cut.webp",
+      "thumb": "images/products/bg-maharani-sm.webp",
+      "stock": "made_to_order",
+      "featured": false,
+      "newArrival": false,
+      "modelImage": "images/looks/emerald-bridal.webp",
+      "model3d": null,
+      "metal": "Yellow gold",
+      "stone": "",
+      "sku": "AI-BG-0219",
+      "collection": "Bridal Heirloom",
+      "material": "22K gold",
+      "colour": "Yellow gold",
+      "style": "bridal",
+      "occasion": "wedding",
+      "originalPrice": null,
+      "stockQty": 0,
+      "dimensions": "Size 2.6 · set of 6",
+      "care": "Store each piece separately in its soft pouch. Put jewellery on after perfume and lotions. Wipe gently with a dry cloth; keep set stones and pearls away from water and chemicals.",
+      "matching": [
+        "bd-maharani-emerald",
+        "bd-gajalakshmi",
+        "bd-kamala"
+      ],
+      "slots": [
+        "bangleLeft",
+        "bangleRight"
+      ],
+      "overlay": "images/looks/emerald-bridal.webp",
+      "poses": [
+        "emerald-bridal"
+      ],
+      "look": "emerald-bridal",
+      "box": {
+        "x": 0.415,
+        "y": 0.35,
+        "w": 0.055,
+        "h": 0.06
+      }
+    },
+    {
+      "id": "rg-navaratna",
+      "name": "Navaratna Cocktail Ring",
+      "category": "rings",
+      "description": "A flower-shaped cocktail ring set with a ruby centre and green petals.",
+      "price": 38500,
+      "currency": "INR",
+      "images": [
+        "images/products/rg-navaratna.webp",
+        "images/products/rg-navaratna-detail.webp"
+      ],
+      "cutout": "images/products/rg-navaratna-cut.webp",
+      "thumb": "images/products/rg-navaratna-sm.webp",
+      "stock": "in_stock",
+      "featured": false,
+      "newArrival": false,
+      "modelImage": "images/looks/maroon-temple.webp",
+      "model3d": null,
+      "metal": "Yellow gold",
+      "stone": "Red & green",
+      "sku": "AI-RG-0220",
+      "collection": "Temple Heritage",
+      "material": "22K gold with rubies and emeralds",
+      "colour": "Yellow gold · Red & green",
+      "style": "temple",
+      "occasion": "festive",
+      "originalPrice": null,
+      "stockQty": 10,
+      "dimensions": "Face 18 × 14 mm",
+      "care": "Store each piece separately in its soft pouch. Put jewellery on after perfume and lotions. Wipe gently with a dry cloth; keep set stones and pearls away from water and chemicals.",
+      "matching": [
+        "nk-gajalakshmi",
+        "er-gopuram-jhumka",
+        "bg-navaratna",
+        "bd-gajalakshmi",
+        "nk-kamala-pendant",
+        "nk-lakshmi-emerald",
+        "er-kamala-jhumka"
+      ],
+      "slots": [
+        "ring"
+      ],
+      "overlay": "images/looks/maroon-temple.webp",
+      "poses": [
+        "maroon-temple"
+      ],
+      "look": "maroon-temple",
+      "box": {
+        "x": 0.495,
+        "y": 0.79,
+        "w": 0.085,
+        "h": 0.085
+      }
+    },
+    {
+      "id": "rg-sona-twin",
+      "name": "Sona Twin Band Rings",
+      "category": "rings",
+      "description": "Two fine gold bands, one with a tiny stone, made to be worn on neighbouring fingers.",
+      "price": 21500,
+      "currency": "INR",
+      "images": [
+        "images/products/rg-sona-twin.webp",
+        "images/products/rg-sona-twin-detail.webp"
+      ],
+      "cutout": "images/products/rg-sona-twin-cut.webp",
+      "thumb": "images/products/rg-sona-twin-sm.webp",
+      "stock": "in_stock",
+      "featured": false,
+      "newArrival": true,
+      "modelImage": "images/looks/plum-kundan.webp",
+      "model3d": null,
+      "metal": "Yellow gold",
+      "stone": "",
+      "sku": "AI-RG-0221",
+      "collection": "Everyday Gold",
+      "material": "22K gold with small white stones",
+      "colour": "Yellow gold",
+      "style": "traditional",
+      "occasion": "daily",
+      "originalPrice": null,
+      "stockQty": 6,
+      "dimensions": "Bands 1.6 mm",
+      "care": "Store each piece separately in its soft pouch. Put jewellery on after perfume and lotions. Wipe gently with a dry cloth; keep set stones and pearls away from water and chemicals.",
+      "matching": [
+        "nk-rani-kundan",
+        "er-rani-kundan",
+        "bg-kanaka-stack",
+        "nk-malli-ruby",
+        "nk-sundari-choker",
+        "bg-sundari-beads"
+      ],
+      "slots": [
+        "ring"
+      ],
+      "overlay": "images/looks/plum-kundan.webp",
+      "poses": [
+        "plum-kundan"
+      ],
+      "look": "plum-kundan",
+      "box": {
+        "x": 0.84,
+        "y": 0.69,
+        "w": 0.08,
+        "h": 0.07
+      }
+    },
+    {
+      "id": "rg-tara-solitaire",
+      "name": "Tara Diamond Ring",
+      "category": "rings",
+      "description": "A slim white gold band with a small diamond cluster, part of the Tara set.",
+      "price": 92000,
+      "currency": "INR",
+      "images": [
+        "images/products/rg-tara-solitaire.webp",
+        "images/products/rg-tara-solitaire-detail.webp"
+      ],
+      "cutout": "images/products/rg-tara-solitaire-cut.webp",
+      "thumb": "images/products/rg-tara-solitaire-sm.webp",
+      "stock": "in_stock",
+      "featured": false,
+      "newArrival": false,
+      "modelImage": "images/looks/champagne-diamond.webp",
+      "model3d": null,
+      "metal": "White gold",
+      "stone": "White",
+      "sku": "AI-RG-0222",
+      "collection": "Diamond Atelier",
+      "material": "18K white gold with diamonds",
+      "colour": "White gold · White",
+      "style": "diamond",
+      "occasion": "party",
+      "originalPrice": null,
+      "stockQty": 7,
+      "dimensions": "Face 8 mm",
+      "care": "Store each piece separately in its soft pouch. Put jewellery on after perfume and lotions. Wipe gently with a dry cloth; keep set stones and pearls away from water and chemicals.",
+      "matching": [
+        "nk-tara-riviera",
+        "er-tara-drops",
+        "bc-tara-tennis"
+      ],
+      "slots": [
+        "ring"
+      ],
+      "overlay": "images/looks/champagne-diamond.webp",
+      "poses": [
+        "champagne-diamond"
+      ],
+      "look": "champagne-diamond",
+      "box": {
+        "x": 0.565,
+        "y": 0.37,
+        "w": 0.04,
+        "h": 0.035
+      }
+    },
+    {
+      "id": "bc-tara-tennis",
+      "name": "Tara Diamond Tennis Bracelet",
+      "category": "bracelets",
+      "description": "Pear-shaped diamonds set end to end in a flexible white gold line.",
+      "price": 136000,
+      "currency": "INR",
+      "images": [
+        "images/products/bc-tara-tennis.webp",
+        "images/products/bc-tara-tennis-detail.webp"
+      ],
+      "cutout": "images/products/bc-tara-tennis-cut.webp",
+      "thumb": "images/products/bc-tara-tennis-sm.webp",
+      "stock": "in_stock",
+      "featured": true,
+      "newArrival": false,
+      "modelImage": "images/looks/champagne-diamond.webp",
+      "model3d": null,
+      "metal": "White gold",
+      "stone": "White",
+      "sku": "AI-BR-0223",
+      "collection": "Diamond Atelier",
+      "material": "18K white gold with pear diamonds",
+      "colour": "White gold · White",
+      "style": "diamond",
+      "occasion": "party",
+      "originalPrice": 149500,
+      "stockQty": 8,
+      "dimensions": "Length 17.5 cm",
+      "care": "Store each piece separately in its soft pouch. Put jewellery on after perfume and lotions. Wipe gently with a dry cloth; keep set stones and pearls away from water and chemicals.",
+      "matching": [
+        "nk-tara-riviera",
+        "er-tara-drops",
+        "rg-tara-solitaire"
+      ],
+      "slots": [
+        "bracelet"
+      ],
+      "overlay": "images/looks/champagne-diamond.webp",
+      "poses": [
+        "champagne-diamond"
+      ],
+      "look": "champagne-diamond",
+      "box": {
+        "x": 0.66,
+        "y": 0.58,
+        "w": 0.15,
+        "h": 0.08
+      }
+    },
+    {
+      "id": "bd-maharani-emerald",
+      "name": "Maharani Emerald Bridal Set",
+      "category": "bridal",
+      "description": "An emerald choker, a long layered haram with an emerald pendant, and matching jhumkas.",
+      "price": 685000,
+      "currency": "INR",
+      "images": [
+        "images/products/bd-maharani-emerald.webp",
+        "images/products/bd-maharani-emerald-detail.webp"
+      ],
+      "cutout": "images/products/bd-maharani-emerald-cut.webp",
+      "thumb": "images/products/bd-maharani-emerald-sm.webp",
+      "stock": "made_to_order",
+      "featured": true,
+      "newArrival": false,
+      "modelImage": "images/looks/emerald-bridal.webp",
+      "model3d": null,
+      "metal": "Yellow gold",
+      "stone": "Green",
+      "sku": "AI-BD-0224",
+      "collection": "Bridal Heirloom",
+      "material": "22K gold with emeralds",
+      "colour": "Yellow gold · Green",
+      "style": "bridal",
+      "occasion": "wedding",
+      "originalPrice": null,
+      "stockQty": 0,
+      "dimensions": "Choker 36 cm · haram 76 cm · jhumkas 45 mm",
+      "care": "Store each piece separately in its soft pouch. Put jewellery on after perfume and lotions. Wipe gently with a dry cloth; keep set stones and pearls away from water and chemicals.",
+      "matching": [
+        "bg-maharani",
+        "bd-gajalakshmi",
+        "bd-kamala"
+      ],
+      "slots": [
+        "necklace",
+        "earrings"
+      ],
+      "overlay": "images/looks/emerald-bridal.webp",
+      "poses": [
+        "emerald-bridal"
+      ],
+      "look": "emerald-bridal",
+      "box": {
+        "x": 0.39,
+        "y": 0.07,
+        "w": 0.18,
+        "h": 0.24
+      }
+    },
+    {
+      "id": "bd-gajalakshmi",
+      "name": "Gajalakshmi Bridal Set",
+      "category": "bridal",
+      "description": "The Gajalakshmi necklace with the Gopuram jhumkas, priced together as a set.",
+      "price": 268000,
+      "currency": "INR",
+      "images": [
+        "images/products/bd-gajalakshmi.webp",
+        "images/products/bd-gajalakshmi-detail.webp"
+      ],
+      "cutout": "images/products/bd-gajalakshmi-cut.webp",
+      "thumb": "images/products/bd-gajalakshmi-sm.webp",
+      "stock": "low_stock",
+      "featured": false,
+      "newArrival": false,
+      "modelImage": "images/looks/maroon-temple.webp",
+      "model3d": null,
+      "metal": "Antique gold",
+      "stone": "Red & green",
+      "sku": "AI-BD-0225",
+      "collection": "Bridal Heirloom",
+      "material": "22K antique gold with kemp stones and pearls",
+      "colour": "Antique gold · Red & green",
+      "style": "bridal",
+      "occasion": "wedding",
+      "originalPrice": null,
+      "stockQty": 2,
+      "dimensions": "Necklace 44 cm · jhumkas 50 mm",
+      "care": "Store each piece separately in its soft pouch. Put jewellery on after perfume and lotions. Wipe gently with a dry cloth; keep set stones and pearls away from water and chemicals.",
+      "matching": [
+        "nk-gajalakshmi",
+        "er-gopuram-jhumka",
+        "bg-navaratna",
+        "rg-navaratna",
+        "bg-maharani",
+        "bd-maharani-emerald",
+        "bd-kamala"
+      ],
+      "slots": [
+        "necklace",
+        "earrings"
+      ],
+      "overlay": "images/looks/maroon-temple.webp",
+      "poses": [
+        "maroon-temple"
+      ],
+      "look": "maroon-temple",
+      "box": {
+        "x": 0.27,
+        "y": 0.2,
+        "w": 0.33,
+        "h": 0.37
+      }
+    },
+    {
+      "id": "bd-kamala",
+      "name": "Kamala Temple Set",
+      "category": "bridal",
+      "description": "The Kamala pendant necklace with its ruby jhumkas, priced together as a set.",
+      "price": 189000,
+      "currency": "INR",
+      "images": [
+        "images/products/bd-kamala.webp",
+        "images/products/bd-kamala-detail.webp"
+      ],
+      "cutout": "images/products/bd-kamala-cut.webp",
+      "thumb": "images/products/bd-kamala-sm.webp",
+      "stock": "in_stock",
+      "featured": false,
+      "newArrival": true,
+      "modelImage": "images/looks/ivory-temple.webp",
+      "model3d": null,
+      "metal": "Yellow gold",
+      "stone": "Red & green",
+      "sku": "AI-BD-0226",
+      "collection": "Bridal Heirloom",
+      "material": "22K gold with kemp stones and pearls",
+      "colour": "Yellow gold · Red & green",
+      "style": "bridal",
+      "occasion": "wedding",
+      "originalPrice": null,
+      "stockQty": 6,
+      "dimensions": "Necklace 42 cm · jhumkas 52 mm",
+      "care": "Store each piece separately in its soft pouch. Put jewellery on after perfume and lotions. Wipe gently with a dry cloth; keep set stones and pearls away from water and chemicals.",
+      "matching": [
+        "nk-kamala-pendant",
+        "er-kamala-jhumka",
+        "bg-maharani",
+        "bd-maharani-emerald",
+        "bd-gajalakshmi"
+      ],
+      "slots": [
+        "necklace",
+        "earrings"
+      ],
+      "overlay": "images/looks/ivory-temple.webp",
+      "poses": [
+        "ivory-temple"
+      ],
+      "look": "ivory-temple",
+      "box": {
+        "x": 0.28,
+        "y": 0.25,
+        "w": 0.32,
+        "h": 0.4
+      }
+    }
+  ]
+}

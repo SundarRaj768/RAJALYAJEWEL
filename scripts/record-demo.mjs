@@ -1,0 +1,42 @@
+// Records the studio demo flow (real look photographs). Start `npm run preview` first, then: node scripts/record-demo.mjs
+// Needs Chrome (PW_CHROME_PATH) and ffmpeg; the .webm is written to /tmp/rec.
+import { chromium } from '@playwright/test';
+const b = await chromium.launch({ executablePath: process.env.PW_CHROME_PATH || undefined });
+const ctx = await b.newContext({ viewport: { width: 1440, height: 900 }, recordVideo: { dir: '/tmp/rec', size: { width: 1440, height: 900 } } });
+await ctx.addInitScript(() => { if (!sessionStorage.getItem('__f')) { localStorage.clear(); sessionStorage.setItem('__f', '1'); } });
+const p = await ctx.newPage();
+const w = (ms) => p.waitForTimeout(ms);
+await p.goto(process.env.URL || 'http://localhost:4173/', { waitUntil: 'networkidle' });
+await w(4600); // intro
+const sr = (name) => p.locator('nav[aria-label="Showroom collections"]').getByRole('button', { name, exact: true }).click();
+await sr('Necklaces'); await w(2200);
+await p.locator('#showroom').getByRole('button', { name: 'Next piece' }).click(); await w(1400);
+await p.locator('#showroom').getByRole('button', { name: /see it on the model/i }).click(); await w(2600);
+await sr('Overview'); await w(1600);
+await p.evaluate(() => document.getElementById('studio').scrollIntoView({ behavior: 'smooth' })); await w(2500);
+const nav = p.locator('nav[aria-label="Studio collections"]').first();
+const pick = async (cat, name) => { await nav.getByRole('button', { name: cat, exact: true }).click(); await w(700); await p.getByTestId('studio-gallery').getByRole('button', { name: new RegExp('^' + name) }).click(); await w(1900); };
+await p.getByTestId('look-summary').getByRole('button', { name: /reset look/i }).click(); await w(900);
+await p.getByTestId('studio-model').locator('[data-hotspot="nk-kamala-pendant"]').click(); await w(2000);
+await pick('Earrings', 'Mayil Grand Jhumkas');
+await pick('Necklaces', 'Rani Kundan Choker');
+await pick('Bangles', 'Navaratna Kemp Bangles');
+await pick('Bracelets', 'Tara Diamond Tennis Bracelet');
+await pick('Rings', 'Sona Twin Band Rings');
+await nav.getByRole('button', { name: 'Looks', exact: true }).click(); await w(1200);
+await p.getByTestId('studio-gallery').getByRole('button', { name: /^Look 8:/ }).click(); await w(2200);
+await p.getByTestId('studio-gallery').getByRole('button', { name: /^Look 5:/ }).click(); await w(2200);
+await nav.getByRole('button', { name: 'Necklaces', exact: true }).click(); await w(1600);
+const sum = p.getByTestId('look-summary');
+await sum.getByRole('button', { name: /save look/i }).click(); await w(500);
+await sum.getByLabel('Name this look').pressSequentially('Temple evening', { delay: 60 }); await w(300);
+await sum.getByRole('button', { name: 'Save', exact: true }).click(); await w(1500);
+await sum.getByRole('button', { name: /add complete look to bag/i }).click(); await w(2600);
+await p.keyboard.press('Escape'); await w(900);
+await p.getByTestId('wishlist-button').click(); await w(800);
+await p.getByTestId('saved-drawer').getByRole('tab', { name: /saved looks/i }).click(); await w(2200);
+await p.keyboard.press('Escape'); await w(800);
+await p.getByTestId('studio-info').getByRole('button', { name: /view details/i }).click(); await w(2200);
+await p.getByTestId('product-detail').getByRole('button', { name: 'On the model' }).click(); await w(2200);
+await p.keyboard.press('Escape'); await w(1200);
+await ctx.close(); await b.close();

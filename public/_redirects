@@ -1,0 +1,2 @@
+# The admin portal lives in the same page; /admin opens it.
+/admin  /index.html  200

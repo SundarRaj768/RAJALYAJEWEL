@@ -1,0 +1,294 @@
+{
+  "version": 1,
+  "image": "images/preview/base.webp",
+  "medium": "images/preview/base-md.webp",
+  "thumb": "images/preview/base-thumb.webp",
+  "blur": "images/preview/base-blur.webp",
+  "width": 1122,
+  "height": 1402,
+  "layers": {
+    "nk-kamala-pendant": [
+      {
+        "slot": "necklace",
+        "src": "images/preview/p6_nk.webp",
+        "x": 0.2415,
+        "y": 0.4244,
+        "w": 0.2879,
+        "h": 0.2603,
+        "z": 20
+      }
+    ],
+    "nk-lakshmi-emerald": [
+      {
+        "slot": "necklace",
+        "src": "images/preview/p1_nk.webp",
+        "x": 0.2638,
+        "y": 0.4301,
+        "w": 0.2674,
+        "h": 0.1819,
+        "z": 20
+      }
+    ],
+    "nk-rani-kundan": [
+      {
+        "slot": "necklace",
+        "src": "images/preview/p3_nk.webp",
+        "x": 0.262,
+        "y": 0.4215,
+        "w": 0.2656,
+        "h": 0.1904,
+        "z": 20
+      }
+    ],
+    "nk-neela-sapphire": [
+      {
+        "slot": "necklace",
+        "src": "images/preview/p4_nk.webp",
+        "x": 0.2665,
+        "y": 0.4251,
+        "w": 0.2513,
+        "h": 0.1869,
+        "z": 20
+      }
+    ],
+    "nk-malli-ruby": [
+      {
+        "slot": "necklace",
+        "src": "images/preview/p7_nk.webp",
+        "x": 0.254,
+        "y": 0.4272,
+        "w": 0.262,
+        "h": 0.1591,
+        "z": 20
+      }
+    ],
+    "nk-tara-riviera": [
+      {
+        "slot": "necklace",
+        "src": "images/preview/p9_nk.webp",
+        "x": 0.2914,
+        "y": 0.4137,
+        "w": 0.2344,
+        "h": 0.1569,
+        "z": 20
+      }
+    ],
+    "er-kamala-jhumka": [
+      {
+        "slot": "earrings",
+        "src": "images/preview/p6_er.webp",
+        "x": 0.2665,
+        "y": 0.2732,
+        "w": 0.0811,
+        "h": 0.1227,
+        "z": 30
+      }
+    ],
+    "er-lakshmi-pearl": [
+      {
+        "slot": "earrings",
+        "src": "images/preview/p1_er.webp",
+        "x": 0.2665,
+        "y": 0.2753,
+        "w": 0.0722,
+        "h": 0.1177,
+        "z": 30
+      }
+    ],
+    "er-gopuram-jhumka": [
+      {
+        "slot": "earrings",
+        "src": "images/preview/p5_er.webp",
+        "x": 0.2585,
+        "y": 0.2775,
+        "w": 0.0971,
+        "h": 0.1205,
+        "z": 30
+      }
+    ],
+    "er-rani-kundan": [
+      {
+        "slot": "earrings",
+        "src": "images/preview/p3_er.webp",
+        "x": 0.2736,
+        "y": 0.266,
+        "w": 0.0633,
+        "h": 0.1284,
+        "z": 30
+      }
+    ],
+    "er-neela-chandelier": [
+      {
+        "slot": "earrings",
+        "src": "images/preview/p4_er.webp",
+        "x": 0.2781,
+        "y": 0.2739,
+        "w": 0.0668,
+        "h": 0.1134,
+        "z": 30
+      }
+    ],
+    "er-mayil-jhumka": [
+      {
+        "slot": "earrings",
+        "src": "images/preview/p7_er.webp",
+        "x": 0.2433,
+        "y": 0.2639,
+        "w": 0.0882,
+        "h": 0.1213,
+        "z": 30
+      }
+    ],
+    "er-tara-drops": [
+      {
+        "slot": "earrings",
+        "src": "images/preview/p9_er.webp",
+        "x": 0.3004,
+        "y": 0.2775,
+        "w": 0.0383,
+        "h": 0.0621,
+        "z": 30
+      }
+    ],
+    "bc-tara-tennis": [
+      {
+        "slot": "bracelet",
+        "src": "images/preview/p9_bc.webp",
+        "x": 0.6622,
+        "y": 0.5877,
+        "w": 0.1444,
+        "h": 0.0763,
+        "z": 25
+      }
+    ],
+    "rg-tara-solitaire": [
+      {
+        "slot": "ring",
+        "src": "images/preview/p9_rg.webp",
+        "x": 0.5766,
+        "y": 0.3766,
+        "w": 0.0285,
+        "h": 0.0321,
+        "z": 26
+      }
+    ],
+    "bd-kamala": [
+      {
+        "slot": "necklace",
+        "src": "images/preview/p6_nk.webp",
+        "x": 0.2415,
+        "y": 0.4244,
+        "w": 0.2879,
+        "h": 0.2603,
+        "z": 20
+      },
+      {
+        "slot": "earrings",
+        "src": "images/preview/p6_er.webp",
+        "x": 0.2665,
+        "y": 0.2732,
+        "w": 0.0811,
+        "h": 0.1227,
+        "z": 30
+      }
+    ]
+  },
+  "boxes": {
+    "nk-kamala-pendant": {
+      "x": 0.2487,
+      "y": 0.4272,
+      "w": 0.2754,
+      "h": 0.2482
+    },
+    "nk-lakshmi-emerald": {
+      "x": 0.2701,
+      "y": 0.433,
+      "w": 0.254,
+      "h": 0.1698
+    },
+    "nk-rani-kundan": {
+      "x": 0.2683,
+      "y": 0.4244,
+      "w": 0.2531,
+      "h": 0.1783
+    },
+    "nk-neela-sapphire": {
+      "x": 0.2736,
+      "y": 0.4272,
+      "w": 0.2371,
+      "h": 0.1755
+    },
+    "nk-malli-ruby": {
+      "x": 0.2611,
+      "y": 0.4294,
+      "w": 0.2478,
+      "h": 0.1476
+    },
+    "nk-tara-riviera": {
+      "x": 0.2986,
+      "y": 0.4158,
+      "w": 0.221,
+      "h": 0.1455
+    },
+    "er-kamala-jhumka": {
+      "x": 0.2727,
+      "y": 0.276,
+      "w": 0.0668,
+      "h": 0.1106
+    },
+    "er-lakshmi-pearl": {
+      "x": 0.2727,
+      "y": 0.2775,
+      "w": 0.0588,
+      "h": 0.1063
+    },
+    "er-gopuram-jhumka": {
+      "x": 0.2656,
+      "y": 0.2803,
+      "w": 0.082,
+      "h": 0.1084
+    },
+    "er-rani-kundan": {
+      "x": 0.2807,
+      "y": 0.2682,
+      "w": 0.049,
+      "h": 0.117
+    },
+    "er-neela-chandelier": {
+      "x": 0.2852,
+      "y": 0.276,
+      "w": 0.0526,
+      "h": 0.1027
+    },
+    "er-mayil-jhumka": {
+      "x": 0.2496,
+      "y": 0.266,
+      "w": 0.074,
+      "h": 0.1106
+    },
+    "er-tara-drops": {
+      "x": 0.3075,
+      "y": 0.2796,
+      "w": 0.0241,
+      "h": 0.0514
+    },
+    "bc-tara-tennis": {
+      "x": 0.6693,
+      "y": 0.5899,
+      "w": 0.1292,
+      "h": 0.0663
+    },
+    "rg-tara-solitaire": {
+      "x": 0.5838,
+      "y": 0.3787,
+      "w": 0.0143,
+      "h": 0.0214
+    },
+    "bd-kamala": {
+      "x": 0.2487,
+      "y": 0.276,
+      "w": 0.2754,
+      "h": 0.3994
+    }
+  }
+}

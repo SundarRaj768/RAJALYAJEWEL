@@ -1,0 +1,830 @@
+/**
+ * Demo backend: a small database kept in this browser's localStorage, seeded
+ * from the current catalogue. It applies the same rules as the real database
+ * (roles, validation, no negative stock, audit log) so the admin can be tried
+ * before a Supabase project is connected. Nothing here is shared with other
+ * people or devices.
+ */
+import seedRaw from '../data/seed.json';
+import previewRaw from '../placement/preview.json';
+import { applyStock, can, discountPercent, promoActive, stockStatus, StockError, validateProduct } from '../domain/rules';
+import type { Capability, ProductInput, ProductStatus, Role, StockTxnType } from '../domain/rules';
+import { DEFAULT_THEME, sanitizeTheme } from '../theme/presets';
+import { brand as defaults } from '../config/brand';
+import { ApiError } from './types';
+import type {
+  AdminCategory, AdminCollection, AdminProduct, AuditEntry, Backend, BrandModel, BrandSettings, ContentEntry, DashboardMetrics,
+  MediaAsset, MediaKind, ModelPose, Page, Placement, PlacementInput, ProductQuery, PublicCatalogue, ShowroomSettings, StaffUser, StockTxn, UploadMeta,
+} from './types';
+
+export const DEMO_DB_KEY = 'ai-demo-db-v1';
+const SESSION_KEY = 'ai-demo-session';
+
+interface Row { id: string }
+interface DCategory extends Row { slug: string; name: string; description: string; icon: string | null; image_url: string | null; display_order: number; is_active: boolean; deleted_at: string | null }
+interface DCollection extends Row { slug: string; name: string; description: string; image_url: string | null; display_order: number; is_published: boolean; deleted_at: string | null; product_ids: string[] }
+interface DProduct extends Row, Omit<ProductInput, 'collection_ids'> {
+  legacy_id: string | null;
+  model_look: string | null;
+  model_box: { x: number; y: number; w: number; h: number } | null;
+  related: string[];
+  created_at: string;
+  updated_at: string;
+  published_at: string | null;
+  deleted_at: string | null;
+}
+interface DUser extends StaffUser { password: string }
+interface DB {
+  version: 1;
+  categories: DCategory[];
+  collections: DCollection[];
+  products: DProduct[];
+  inventory: Record<string, { on_hand: number; reserved: number; damaged: number }>;
+  transactions: Omit<StockTxn, 'product_name' | 'performed_by_email'>[] & { performed_by?: string }[];
+  audit: AuditEntry[];
+  users: DUser[];
+  brand: BrandSettings;
+  // Part B (added on first load for older demo data)
+  media?: (MediaAsset & { deleted_at: string | null })[];
+  models?: Omit<BrandModel, 'poses'>[];
+  poses?: ModelPose[];
+  placements?: Placement[];
+  content?: ContentEntry[];
+  showroom?: ShowroomSettings;
+}
+type PartB = Required<Pick<DB, 'media' | 'models' | 'poses' | 'placements' | 'content' | 'showroom'>>;
+
+const STUDIO_MODEL = 'a0000000-0000-4000-8000-000000000001';
+const STUDIO_POSE = 'a0000000-0000-4000-8000-000000000002';
+const CONTENT_KEYS: [string, string][] = [
+  ['announcement', 'Announcement bar'], ['story.title', 'Our Story heading'], ['story.body', 'Our Story text'],
+  ['contact.address', 'Store address'], ['contact.phone', 'Phone'], ['contact.email', 'Email'], ['contact.hours', 'Opening hours'],
+  ['contact.whatsapp', 'WhatsApp number'],
+];
+/** Demo uploads live inside this browser's storage, so keep them small. */
+const DEMO_MEDIA_BUDGET = 3_000_000;
+
+/** Part B demo data: the studio model, its clean pose and the placements the site already shows (same as supabase/seed_studio.sql). */
+function partB(db: DB): DB & PartB {
+  if (db.media && db.models && db.poses && db.placements && db.content && db.showroom) return db as DB & PartB;
+  const t = now();
+  const pv = previewRaw as { image: string; medium: string; thumb: string; width: number; height: number; layers: Record<string, { slot: Placement['slot']; src: string; x: number; y: number; w: number; h: number; z: number }[]> };
+  const byLegacy = new Map(db.products.map((p) => [p.legacy_id, p.id]));
+  const srcs = [...new Set(Object.values(pv.layers).flat().map((l) => l.src))];
+  db.media ??= [pv.image, ...srcs].map((url, i) => ({ id: uid(), url, name: url.split('/').pop() ?? url, kind: (i === 0 ? 'model' : 'jewellery') as MediaKind, alt: '', width: null, height: null, bytes: null, created_at: t, deleted_at: null }));
+  db.models ??= [{ id: STUDIO_MODEL, name: 'Studio model', description: 'Base photo with her own jewellery removed; real jewellery cut-outs are placed on it.', is_active: true, is_default: true, usage_permission_confirmed: false }];
+  db.poses ??= [{ id: STUDIO_POSE, model_id: STUDIO_MODEL, slug: 'front', label: 'Front, half body', kind: 'clean', image_url: pv.image, medium_url: pv.medium, thumb_url: pv.thumb, width: pv.width, height: pv.height, status: 'draft' }];
+  db.placements ??= Object.entries(pv.layers).flatMap(([legacy, ls]) =>
+    byLegacy.has(legacy)
+      ? ls.map((l, i) => ({
+          id: uid(), product_id: byLegacy.get(legacy)!, pose_id: STUDIO_POSE, slot: l.slot,
+          side: (l.slot === 'earrings' && ls.filter((x) => x.slot === 'earrings').length > 1 ? (i === 0 ? 'left' : 'right') : null) as Placement['side'],
+          src: l.src, x: l.x, y: l.y, w: l.w, h: l.h, rotation: 0, opacity: 1, z: l.z, flip_x: false, status: 'published' as const, version: 1, updated_at: t,
+        }))
+      : [],
+  );
+  db.content ??= CONTENT_KEYS.map(([key, title]) => ({ key, title, body: '', status: 'draft' as const, updated_at: t }));
+  db.showroom ??= { config: { category_order: [], hidden: [] }, intro_enabled: true, intro_duration_ms: 4200 };
+  return db as DB & PartB;
+}
+const UNSAFE_TEXT = /<\s*(script|iframe|object|embed|style|link)|javascript:/i;
+const readAsDataURL = (b: Blob) =>
+  new Promise<string>((res, rej) => {
+    const r = new FileReader();
+    r.onload = () => res(String(r.result));
+    r.onerror = () => rej(new ApiError('Could not read the file', 'invalid'));
+    r.readAsDataURL(b);
+  });
+
+/** Demo staff accounts (demo mode only; shown on the sign-in page). */
+export const DEMO_ACCOUNTS: { email: string; password: string; role: Role; full_name: string }[] = [
+  { email: 'owner@demo.aurum', password: 'Owner#2026', role: 'owner', full_name: 'Demo Owner' },
+  { email: 'products@demo.aurum', password: 'Products#2026', role: 'product_manager', full_name: 'Demo Product Manager' },
+  { email: 'stock@demo.aurum', password: 'Stock#2026', role: 'inventory_manager', full_name: 'Demo Inventory Manager' },
+  { email: 'viewer@demo.aurum', password: 'Viewer#2026', role: 'viewer', full_name: 'Demo Viewer' },
+];
+
+type Seed = typeof seedRaw;
+const now = () => new Date().toISOString();
+const uid = () => (crypto.randomUUID ? crypto.randomUUID() : `${Date.now().toString(16)}-${Math.random().toString(16).slice(2)}`);
+const clone = <T,>(v: T): T => JSON.parse(JSON.stringify(v));
+
+function seedDb(): DB {
+  const s = seedRaw as Seed;
+  const t = now();
+  const db: DB = {
+    version: 1,
+    categories: s.categories.map((c) => ({ ...c, deleted_at: null })),
+    collections: s.collections.map((c) => ({ ...c, deleted_at: null })),
+    products: s.products.map((p) => ({
+      id: p.id, legacy_id: p.legacy_id, name: p.name, sku: p.sku, slug: p.slug, category_id: p.category_id,
+      description: p.description, material: p.material, plating: p.plating, colour: p.colour, stone_type: p.stone_type,
+      design_style: p.design_style, occasion: p.occasion, weight_grams: null, dimensions: p.dimensions, size: '', care: p.care,
+      price_minor: p.price_minor, mrp_minor: p.mrp_minor, promo_price_minor: null, promo_starts_at: null, promo_ends_at: null,
+      tax_rate_bp: p.tax_rate_bp, purchase_cost_minor: null, low_stock_threshold: p.low_stock_threshold, made_to_order: p.made_to_order,
+      video_url: null, is_featured: p.is_featured, is_new_arrival: p.is_new_arrival, is_bestseller: p.is_bestseller,
+      status: p.status as ProductStatus, images: p.images as ProductInput['images'], model_look: p.model_look,
+      model_box: p.model_box, related: p.related, created_at: t, updated_at: t, published_at: t, deleted_at: null,
+    })),
+    inventory: Object.fromEntries(s.products.map((p) => [p.id, { on_hand: p.stock, reserved: 0, damaged: 0 }])),
+    transactions: s.products.filter((p) => p.stock > 0).map((p) => ({
+      id: uid(), product_id: p.id, txn_type: 'opening' as StockTxnType, quantity: p.stock, on_hand_after: p.stock, reserved_after: 0, reason: 'Opening stock (demo)', created_at: t,
+    })),
+    audit: [],
+    users: DEMO_ACCOUNTS.map((a, i) => ({ id: `demo-user-${i + 1}`, email: a.email, full_name: a.full_name, role: a.role, is_active: true, password: a.password })),
+    brand: { business_name: defaults.name, tagline: defaults.tagline, theme: DEFAULT_THEME },
+  };
+  return db;
+}
+
+function storage(): Storage | null {
+  try {
+    return window.localStorage;
+  } catch {
+    return null;
+  }
+}
+let memory: DB | null = null;
+function load(): DB {
+  const s = storage();
+  if (s) {
+    try {
+      const raw = s.getItem(DEMO_DB_KEY);
+      if (raw) {
+        const db = JSON.parse(raw) as DB;
+        if (db && db.version === 1 && Array.isArray(db.products)) return db;
+      }
+    } catch {
+      /* corrupt data: start again from the seed */
+    }
+  }
+  return memory ?? (memory = seedDb());
+}
+function save(db: DB) {
+  memory = db;
+  try {
+    storage()?.setItem(DEMO_DB_KEY, JSON.stringify(db));
+  } catch {
+    /* storage full or blocked: keep in memory */
+  }
+}
+export function resetDemoData() {
+  memory = null;
+  storage()?.removeItem(DEMO_DB_KEY);
+}
+
+const delay = <T,>(v: T) => new Promise<T>((r) => setTimeout(() => r(v), 60));
+
+export class DemoBackend implements Backend {
+  readonly mode = 'demo' as const;
+  private listeners = new Set<(u: StaffUser | null) => void>();
+
+  // ---------------------------------------------------------------- helpers
+  private me(db: DB): DUser | null {
+    let id: string | null = null;
+    try {
+      id = sessionStorage.getItem(SESSION_KEY);
+    } catch {
+      id = null;
+    }
+    const u = db.users.find((x) => x.id === id);
+    return u && u.is_active ? u : null;
+  }
+  private require(db: DB, cap: Capability): DUser {
+    const u = this.me(db);
+    if (!u) throw new ApiError('Please sign in again', 'auth');
+    if (!can(u.role, cap)) throw new ApiError('Your role does not allow this', 'forbidden');
+    return u;
+  }
+  private audit(db: DB, actor: DUser | null, action: string, entity: string, entityId: string | null, oldValue: unknown, newValue: unknown) {
+    db.audit.unshift({ id: uid(), actor_email: actor?.email ?? null, action, entity, entity_id: entityId, old_value: oldValue ?? null, new_value: newValue ?? null, created_at: now() });
+    if (db.audit.length > 2000) db.audit.length = 2000;
+  }
+  private publicUser(u: DUser): StaffUser {
+    return { id: u.id, email: u.email, full_name: u.full_name, role: u.role, is_active: u.is_active };
+  }
+  private adminProduct(db: DB, p: DProduct, withCost: boolean): AdminProduct {
+    const inv = db.inventory[p.id] ?? { on_hand: 0, reserved: 0, damaged: 0 };
+    const cat = db.categories.find((c) => c.id === p.category_id);
+    return {
+      ...clone(p),
+      purchase_cost_minor: withCost ? p.purchase_cost_minor : null,
+      collection_ids: db.collections.filter((c) => c.product_ids.includes(p.id)).map((c) => c.id),
+      category_name: cat?.name ?? '—',
+      discount_percent: discountPercent(p.price_minor, p.mrp_minor),
+      on_hand: inv.on_hand, reserved: inv.reserved, damaged: inv.damaged, available: inv.on_hand - inv.reserved,
+      has_model_preview: !!p.model_look,
+    };
+  }
+  private live(db: DB) {
+    return db.products.filter((p) => !p.deleted_at);
+  }
+
+  // ---------------------------------------------------------------- public
+  async loadCatalogue(): Promise<PublicCatalogue> {
+    const db = load();
+    const b = partB(db);
+    const cats = db.categories.filter((c) => c.is_active && !c.deleted_at);
+    const catById = new Map(cats.map((c) => [c.id, c]));
+    const visible = this.live(db).filter((p) => p.status === 'active' && catById.has(p.category_id));
+    const ids = new Set(visible.map((p) => p.id));
+    return delay({
+      categories: cats.sort((a, b) => a.display_order - b.display_order).map(({ id, slug, name, description, icon, image_url, display_order }) => ({ id, slug, name, description, icon, image_url, display_order })),
+      collections: db.collections.filter((c) => c.is_published && !c.deleted_at).map(({ id, slug, name, description, image_url, display_order, product_ids }) => ({ id, slug, name, description, image_url, display_order, product_ids: product_ids.filter((i) => ids.has(i)) })),
+      products: visible.map((p) => {
+        const inv = db.inventory[p.id] ?? { on_hand: 0, reserved: 0, damaged: 0 };
+        const available = inv.on_hand - inv.reserved;
+        const cat = catById.get(p.category_id)!;
+        return {
+          id: p.id, legacy_id: p.legacy_id, sku: p.sku, slug: p.slug, name: p.name, category_slug: cat.slug, category_name: cat.name,
+          description: p.description, material: p.material, plating: p.plating, colour: p.colour, stone_type: p.stone_type,
+          design_style: p.design_style, occasion: p.occasion, weight_grams: p.weight_grams, dimensions: p.dimensions, size: p.size, care: p.care,
+          price_minor: p.price_minor, mrp_minor: p.mrp_minor, effective_price_minor: promoActive(p) ? p.promo_price_minor! : p.price_minor,
+          discount_percent: discountPercent(p.price_minor, p.mrp_minor), tax_rate_bp: p.tax_rate_bp, video_url: p.video_url,
+          is_featured: p.is_featured, is_new_arrival: p.is_new_arrival, is_bestseller: p.is_bestseller, made_to_order: p.made_to_order,
+          model_look: p.model_look, model_box: p.model_box, available,
+          stock_status: stockStatus(available, p.low_stock_threshold, p.made_to_order),
+          images: p.images.map((im, i) => ({ ...im, display_order: i })),
+          related_ids: p.related.filter((r) => ids.has(r)),
+        };
+      }),
+      settings: {
+        business_name: db.brand.business_name, tagline: db.brand.tagline, logo_url: null, theme: sanitizeTheme(db.brand.theme),
+        contact: {}, social: {}, intro_enabled: b.showroom.intro_enabled, intro_duration_ms: b.showroom.intro_duration_ms,
+      },
+      studio: (() => {
+        const model = b.models.find((m) => m.is_default && m.is_active && m.usage_permission_confirmed);
+        const pose = model && b.poses.find((p) => p.model_id === model.id && p.kind === 'clean' && p.status === 'published' && p.image_url);
+        if (!pose) return null;
+        return {
+          pose: { image_url: pose.image_url!, medium_url: pose.medium_url, thumb_url: pose.thumb_url, width: pose.width, height: pose.height, face: null },
+          placements: b.placements
+            .filter((pl) => pl.pose_id === pose.id && pl.status === 'published' && pl.src && ids.has(pl.product_id))
+            .map((pl) => {
+              const prod = visible.find((x) => x.id === pl.product_id)!;
+              return { product_id: pl.product_id, legacy_id: prod.legacy_id, product_slug: prod.slug, slot: pl.slot, side: pl.side, src: pl.src, x: pl.x, y: pl.y, w: pl.w, h: pl.h, rotation: pl.rotation, opacity: pl.opacity, z: pl.z, flip_x: pl.flip_x };
+            }),
+        };
+      })(),
+      content: Object.fromEntries(b.content.filter((c) => c.status === 'published' && c.body).map((c) => [c.key, c.body])),
+      showroom: b.showroom.config,
+      fetchedAt: now(),
+    });
+  }
+
+  // ---------------------------------------------------------------- auth
+  async signIn(email: string, password: string) {
+    const db = load();
+    const u = db.users.find((x) => x.email.toLowerCase() === email.trim().toLowerCase());
+    if (!u || u.password !== password) throw new ApiError('Email or password is incorrect', 'auth');
+    if (!u.is_active) throw new ApiError('This account is switched off. Ask the owner.', 'auth');
+    sessionStorage.setItem(SESSION_KEY, u.id);
+    this.listeners.forEach((l) => l(this.publicUser(u)));
+    return delay(this.publicUser(u));
+  }
+  async signOut() {
+    sessionStorage.removeItem(SESSION_KEY);
+    this.listeners.forEach((l) => l(null));
+  }
+  async currentUser() {
+    const u = this.me(load());
+    return u ? this.publicUser(u) : null;
+  }
+  async requestPasswordReset(email: string) {
+    if (!/^\S+@\S+\.\S+$/.test(email)) throw new ApiError('Enter a valid email', 'invalid');
+    await delay(null); // demo: no email is sent
+  }
+  async updatePassword(password: string) {
+    const db = load();
+    const u = this.me(db);
+    if (!u) throw new ApiError('Sign in first', 'auth');
+    if (password.length < 10) throw new ApiError('Use at least 10 characters', 'invalid');
+    u.password = password;
+    this.audit(db, u, 'user.password_change', 'profiles', u.id, null, null);
+    save(db);
+    await delay(null);
+  }
+
+  onAuthChange(cb: (u: StaffUser | null) => void) {
+    this.listeners.add(cb);
+    return () => this.listeners.delete(cb);
+  }
+
+  // ---------------------------------------------------------------- dashboard
+  async dashboard(): Promise<DashboardMetrics> {
+    const db = load();
+    this.require(db, 'catalogue.read');
+    const ps = this.live(db);
+    const avail = (p: DProduct) => (db.inventory[p.id]?.on_hand ?? 0) - (db.inventory[p.id]?.reserved ?? 0);
+    const sellable = ps.filter((p) => p.status === 'active');
+    return delay({
+      totalProducts: ps.length,
+      active: ps.filter((p) => p.status === 'active').length,
+      draft: ps.filter((p) => p.status === 'draft').length,
+      inactive: ps.filter((p) => p.status === 'inactive').length,
+      archived: ps.filter((p) => p.status === 'archived').length,
+      categories: db.categories.filter((c) => !c.deleted_at).length,
+      collections: db.collections.filter((c) => !c.deleted_at).length,
+      availableStock: sellable.reduce((t, p) => t + Math.max(0, avail(p)), 0),
+      lowStock: sellable.filter((p) => stockStatus(avail(p), p.low_stock_threshold, p.made_to_order) === 'low_stock').length,
+      outOfStock: sellable.filter((p) => stockStatus(avail(p), p.low_stock_threshold, p.made_to_order) === 'out_of_stock').length,
+      featured: sellable.filter((p) => p.is_featured).length,
+      missingImages: ps.filter((p) => !p.images.some((i) => i.kind === 'main')).length,
+      withoutModelPreview: ps.filter((p) => !p.model_look).length,
+      byCategory: db.categories.filter((c) => !c.deleted_at).map((c) => ({ name: c.name, count: ps.filter((p) => p.category_id === c.id).length })),
+      recentProducts: [...ps].sort((a, b) => b.updated_at.localeCompare(a.updated_at)).slice(0, 6).map((p) => ({ id: p.id, name: p.name, status: p.status, updated_at: p.updated_at })),
+      recentTransactions: await this.listTransactions(undefined, 6),
+    });
+  }
+
+  // ---------------------------------------------------------------- products
+  async listProducts(q: ProductQuery): Promise<Page<AdminProduct>> {
+    const db = load();
+    const u = this.require(db, 'catalogue.read');
+    const withCost = can(u.role, 'cost.read');
+    let rows = this.live(db).map((p) => this.adminProduct(db, p, withCost));
+    const s = q.search?.trim().toLowerCase();
+    if (s) rows = rows.filter((p) => p.name.toLowerCase().includes(s) || p.sku.toLowerCase().includes(s));
+    if (q.status && q.status !== 'all') rows = rows.filter((p) => p.status === q.status);
+    if (q.category_id && q.category_id !== 'all') rows = rows.filter((p) => p.category_id === q.category_id);
+    if (q.stock === 'low') rows = rows.filter((p) => p.available > 0 && p.available <= p.low_stock_threshold);
+    if (q.stock === 'out') rows = rows.filter((p) => p.available <= 0);
+    const dir = q.dir === 'asc' ? 1 : -1;
+    const key = q.sort ?? 'updated';
+    rows.sort((a, b) => {
+      const v = key === 'name' ? a.name.localeCompare(b.name) : key === 'price' ? a.price_minor - b.price_minor : key === 'stock' ? a.available - b.available : a.updated_at.localeCompare(b.updated_at);
+      return v * dir || a.name.localeCompare(b.name);
+    });
+    const size = q.pageSize ?? 20, page = Math.max(1, q.page ?? 1);
+    return delay({ rows: rows.slice((page - 1) * size, page * size), total: rows.length });
+  }
+
+  async getProduct(id: string) {
+    const db = load();
+    const u = this.require(db, 'catalogue.read');
+    const p = this.live(db).find((x) => x.id === id);
+    if (!p) throw new ApiError('Product not found', 'not_found');
+    return delay(this.adminProduct(db, p, can(u.role, 'cost.read')));
+  }
+
+  async saveProduct(input: ProductInput, id?: string) {
+    const db = load();
+    const u = this.require(db, 'catalogue.write');
+    const errors = validateProduct(input);
+    if (Object.keys(errors).length) throw new ApiError('Please correct the highlighted fields', 'invalid', errors as Record<string, string>);
+    if (this.live(db).some((p) => p.sku === input.sku && p.id !== id) || db.products.some((p) => p.sku === input.sku && p.id !== id)) {
+      throw new ApiError('Another product already uses this SKU', 'conflict', { sku: 'This SKU is already used' });
+    }
+    if (db.products.some((p) => p.slug === input.slug && p.id !== id)) throw new ApiError('Another product already uses this URL slug', 'conflict', { slug: 'This slug is already used' });
+    const t = now();
+    const { collection_ids, purchase_cost_minor, ...fields } = input;
+    let row: DProduct;
+    if (id) {
+      const i = db.products.findIndex((p) => p.id === id && !p.deleted_at);
+      if (i < 0) throw new ApiError('Product not found', 'not_found');
+      const before = db.products[i];
+      row = { ...before, ...fields, purchase_cost_minor: can(u.role, 'cost.write') ? purchase_cost_minor : before.purchase_cost_minor, updated_at: t };
+      if (row.status === 'active' && before.status !== 'active') row.published_at = t;
+      if (row.status === 'draft' || row.status === 'archived') row.published_at = null;
+      db.products[i] = row;
+      const priceKeys = ['price_minor', 'mrp_minor', 'promo_price_minor', 'promo_starts_at', 'promo_ends_at', 'tax_rate_bp'] as const;
+      const action = before.status !== row.status
+        ? row.status === 'active' ? 'product.publish' : row.status === 'archived' ? 'product.archive' : 'product.status'
+        : priceKeys.some((k) => before[k] !== row[k]) ? 'product.price_change' : 'product.update';
+      this.audit(db, u, action, 'products', id, this.auditView(before), this.auditView(row));
+      if (before.purchase_cost_minor !== row.purchase_cost_minor) this.audit(db, u, 'product.cost_change', 'product_costs', id, { purchase_cost_minor: before.purchase_cost_minor }, { purchase_cost_minor: row.purchase_cost_minor });
+    } else {
+      row = { id: uid(), legacy_id: null, ...fields, purchase_cost_minor: can(u.role, 'cost.write') ? purchase_cost_minor : null, model_look: null, model_box: null, related: [], created_at: t, updated_at: t, published_at: fields.status === 'active' ? t : null, deleted_at: null };
+      db.products.push(row);
+      db.inventory[row.id] = { on_hand: 0, reserved: 0, damaged: 0 };
+      this.audit(db, u, 'product.create', 'products', row.id, null, this.auditView(row));
+    }
+    for (const c of db.collections) {
+      const has = c.product_ids.includes(row.id);
+      if (collection_ids.includes(c.id) && !has) c.product_ids.push(row.id);
+      if (!collection_ids.includes(c.id) && has) c.product_ids = c.product_ids.filter((x) => x !== row.id);
+    }
+    save(db);
+    return delay(this.adminProduct(db, row, can(u.role, 'cost.read')));
+  }
+
+  private auditView(p: DProduct) {
+    // the cost has its own audit entry; keep it out of product entries
+    const { purchase_cost_minor: _cost, ...rest } = p;
+    void _cost;
+    return rest;
+  }
+
+  async duplicateProduct(id: string) {
+    const p = await this.getProduct(id);
+    const db = load();
+    let n = 2;
+    const base = p.sku.replace(/-COPY\d*$/, '');
+    while (db.products.some((x) => x.sku === `${base}-COPY${n}`)) n++;
+    const { id: _id, legacy_id: _l, category_name: _c, discount_percent: _d, published_at: _p, updated_at: _u, created_at: _cr, on_hand: _o, reserved: _r, damaged: _dm, available: _a, has_model_preview: _h, ...input } = p;
+    void [_id, _l, _c, _d, _p, _u, _cr, _o, _r, _dm, _a, _h];
+    return this.saveProduct({ ...input, name: `${p.name} (copy)`, sku: `${base}-COPY${n}`.slice(0, 40), slug: `${p.slug}-copy-${n}`.slice(0, 80), status: 'draft', is_featured: false });
+  }
+
+  async setStatus(ids: string[], status: ProductStatus) {
+    for (const id of ids) {
+      const p = await this.getProduct(id);
+      if (status === 'active' && !p.images.some((i) => i.kind === 'main')) throw new ApiError(`${p.name} needs a main photo before publishing`, 'invalid');
+      await this.saveProduct({ ...p, status }, id);
+    }
+  }
+  async setCategory(ids: string[], categoryId: string) {
+    for (const id of ids) {
+      const p = await this.getProduct(id);
+      await this.saveProduct({ ...p, category_id: categoryId }, id);
+    }
+  }
+
+  // ---------------------------------------------------------------- categories & collections
+  async listCategories(): Promise<AdminCategory[]> {
+    const db = load();
+    this.require(db, 'catalogue.read');
+    return delay(db.categories.filter((c) => !c.deleted_at).sort((a, b) => a.display_order - b.display_order).map((c) => ({
+      id: c.id, slug: c.slug, name: c.name, description: c.description, icon: c.icon, image_url: c.image_url, display_order: c.display_order, is_active: c.is_active,
+      product_count: this.live(db).filter((p) => p.category_id === c.id).length,
+    })));
+  }
+  async saveCategory(c: Omit<AdminCategory, 'id' | 'product_count'>, id?: string) {
+    const db = load();
+    const u = this.require(db, 'catalogue.write');
+    if (!c.name.trim()) throw new ApiError('Enter a name', 'invalid', { name: 'Enter a name' });
+    if (!/^[a-z0-9]+(-[a-z0-9]+)*$/.test(c.slug)) throw new ApiError('Use lowercase words joined by dashes', 'invalid', { slug: 'Use lowercase words joined by dashes' });
+    if (db.categories.some((x) => x.slug === c.slug && x.id !== id)) throw new ApiError('Another category uses this slug', 'conflict', { slug: 'Already used' });
+    if (id) {
+      const i = db.categories.findIndex((x) => x.id === id);
+      const before = db.categories[i];
+      db.categories[i] = { ...before, ...c };
+      this.audit(db, u, 'product_categories.update', 'product_categories', id, before, db.categories[i]);
+    } else {
+      const row = { id: uid(), ...c, deleted_at: null };
+      db.categories.push(row);
+      this.audit(db, u, 'product_categories.insert', 'product_categories', row.id, null, row);
+    }
+    save(db);
+  }
+  async deleteCategory(id: string) {
+    const db = load();
+    const u = this.require(db, 'catalogue.delete');
+    if (this.live(db).some((p) => p.category_id === id)) throw new ApiError('Move its products to another category first', 'conflict');
+    const c = db.categories.find((x) => x.id === id);
+    if (c) {
+      c.deleted_at = now();
+      this.audit(db, u, 'product_categories.delete', 'product_categories', id, c, null);
+    }
+    save(db);
+  }
+  async listCollections(): Promise<AdminCollection[]> {
+    const db = load();
+    this.require(db, 'catalogue.read');
+    return delay(db.collections.filter((c) => !c.deleted_at).sort((a, b) => a.display_order - b.display_order).map(({ deleted_at: _d, ...c }) => (void _d, clone(c))));
+  }
+  async saveCollection(c: Omit<AdminCollection, 'id'>, id?: string) {
+    const db = load();
+    const u = this.require(db, 'catalogue.write');
+    if (!c.name.trim()) throw new ApiError('Enter a name', 'invalid', { name: 'Enter a name' });
+    if (!/^[a-z0-9]+(-[a-z0-9]+)*$/.test(c.slug)) throw new ApiError('Use lowercase words joined by dashes', 'invalid', { slug: 'Use lowercase words joined by dashes' });
+    if (db.collections.some((x) => x.slug === c.slug && x.id !== id && !x.deleted_at)) throw new ApiError('Another collection uses this slug', 'conflict', { slug: 'Already used' });
+    if (id) {
+      const i = db.collections.findIndex((x) => x.id === id);
+      const before = db.collections[i];
+      db.collections[i] = { ...before, ...c };
+      this.audit(db, u, 'collections.update', 'collections', id, before, db.collections[i]);
+    } else {
+      const row = { id: uid(), ...c, deleted_at: null };
+      db.collections.push(row);
+      this.audit(db, u, 'collections.insert', 'collections', row.id, null, row);
+    }
+    save(db);
+  }
+  async deleteCollection(id: string) {
+    const db = load();
+    const u = this.require(db, 'catalogue.delete');
+    const c = db.collections.find((x) => x.id === id);
+    if (c) {
+      c.deleted_at = now();
+      this.audit(db, u, 'collections.delete', 'collections', id, c, null);
+    }
+    save(db);
+  }
+
+  // ---------------------------------------------------------------- inventory
+  async adjustStock(productId: string, type: StockTxnType, quantity: number, reason: string) {
+    const db = load();
+    const u = this.require(db, 'stock.adjust');
+    if (!this.live(db).some((p) => p.id === productId)) throw new ApiError('Product not found', 'not_found');
+    const before = db.inventory[productId] ?? { on_hand: 0, reserved: 0, damaged: 0 };
+    let next;
+    try {
+      next = applyStock(before, type, quantity, reason);
+    } catch (e) {
+      throw new ApiError((e as StockError).message, 'invalid');
+    }
+    db.inventory[productId] = { on_hand: next.on_hand, reserved: next.reserved, damaged: next.damaged };
+    db.transactions.unshift({ id: uid(), product_id: productId, txn_type: type, quantity: next.signed, on_hand_after: next.on_hand, reserved_after: next.reserved, reason, created_at: now(), performed_by: u.id } as DB['transactions'][number]);
+    this.audit(db, u, `inventory.${type}`, 'inventory', productId, before, db.inventory[productId]);
+    save(db);
+    await delay(null);
+  }
+  async listTransactions(productId?: string, limit = 50): Promise<StockTxn[]> {
+    const db = load();
+    this.require(db, 'catalogue.read');
+    return db.transactions
+      .filter((t) => !productId || t.product_id === productId)
+      .slice(0, limit)
+      .map((t) => ({
+        ...(t as StockTxn),
+        product_name: db.products.find((p) => p.id === t.product_id)?.name ?? '—',
+        performed_by_email: db.users.find((x) => x.id === (t as { performed_by?: string }).performed_by)?.email ?? null,
+      }));
+  }
+
+  // ---------------------------------------------------------------- users
+  async listUsers() {
+    const db = load();
+    this.require(db, 'users.manage');
+    return delay(db.users.map((u) => this.publicUser(u)));
+  }
+  async setUserRole(userId: string, role: Role) {
+    const db = load();
+    const me = this.require(db, 'users.manage');
+    const u = db.users.find((x) => x.id === userId);
+    if (!u) throw new ApiError('User not found', 'not_found');
+    if (u.role === 'owner' && role !== 'owner' && db.users.filter((x) => x.role === 'owner' && x.is_active).length <= 1) throw new ApiError('At least one owner is required', 'conflict');
+    const before = u.role;
+    u.role = role;
+    this.audit(db, me, 'user.role_update', 'user_roles', userId, { role: before }, { role });
+    save(db);
+  }
+  async setUserActive(userId: string, active: boolean) {
+    const db = load();
+    const me = this.require(db, 'users.manage');
+    const u = db.users.find((x) => x.id === userId);
+    if (!u) throw new ApiError('User not found', 'not_found');
+    if (!active && u.role === 'owner' && db.users.filter((x) => x.role === 'owner' && x.is_active).length <= 1) throw new ApiError('At least one active owner is required', 'conflict');
+    u.is_active = active;
+    this.audit(db, me, active ? 'user.activate' : 'user.deactivate', 'profiles', userId, null, { is_active: active });
+    save(db);
+  }
+  async inviteUser(email: string, fullName: string, role: Role) {
+    const db = load();
+    const me = this.require(db, 'users.manage');
+    if (!/^\S+@\S+\.\S+$/.test(email)) throw new ApiError('Enter a valid email', 'invalid', { email: 'Enter a valid email' });
+    if (db.users.some((u) => u.email.toLowerCase() === email.toLowerCase())) throw new ApiError('This person already has an account', 'conflict');
+    const row: DUser = { id: uid(), email, full_name: fullName, role, is_active: true, password: 'Welcome#2026' };
+    db.users.push(row);
+    this.audit(db, me, 'user.invite', 'profiles', row.id, null, { email, role });
+    save(db);
+  }
+
+  // ---------------------------------------------------------------- audit & settings
+  async listAudit(page: number, pageSize: number, filter?: { action?: string }): Promise<Page<AuditEntry>> {
+    const db = load();
+    this.require(db, 'audit.read');
+    const rows = db.audit.filter((a) => !filter?.action || a.action.startsWith(filter.action));
+    return delay({ rows: rows.slice((page - 1) * pageSize, page * pageSize), total: rows.length });
+  }
+  async getBrand() {
+    const db = load();
+    this.require(db, 'catalogue.read');
+    return delay(clone(db.brand));
+  }
+  async saveBrand(b: BrandSettings) {
+    const db = load();
+    const u = this.require(db, 'settings.write');
+    if (!b.business_name.trim()) throw new ApiError('Enter the business name', 'invalid', { business_name: 'Enter the business name' });
+    const before = db.brand;
+    db.brand = { business_name: b.business_name.trim().slice(0, 80), tagline: b.tagline.trim().slice(0, 160), theme: sanitizeTheme(b.theme) };
+    this.audit(db, u, 'settings.brand', 'brand_settings', '1', before, db.brand);
+    save(db);
+  }
+  // ---------------------------------------------------------------- Part B: media
+  async listMedia(kind?: MediaKind) {
+    const db = partB(load());
+    this.require(db, 'catalogue.read');
+    return delay(db.media.filter((m) => !m.deleted_at && (!kind || m.kind === kind)).map(({ deleted_at: _d, ...m }) => { void _d; return m; }).reverse());
+  }
+  async uploadMedia(file: Blob, meta: UploadMeta) {
+    const db = partB(load());
+    const u = this.require(db, 'catalogue.write');
+    if (!['image/webp', 'image/jpeg', 'image/png'].includes(file.type)) throw new ApiError('Use a WebP, JPEG or PNG image', 'invalid');
+    if (file.size > 5 * 1024 * 1024) throw new ApiError('Images must be under 5 MB', 'invalid');
+    const url = await readAsDataURL(file);
+    const used = db.media.filter((m) => !m.deleted_at && m.url.startsWith('data:')).reduce((n, m) => n + m.url.length, 0);
+    if (used + url.length > DEMO_MEDIA_BUDGET) throw new ApiError('Demo storage in this browser is full. Delete a few uploads (the real media library holds 1 GB).', 'conflict');
+    const row = { id: uid(), url, name: meta.name.slice(0, 160), kind: meta.kind, alt: meta.alt.slice(0, 200), width: meta.width, height: meta.height, bytes: file.size, created_at: now(), deleted_at: null };
+    db.media.push(row);
+    this.audit(db, u, 'media_assets.insert', 'media_assets', row.id, null, { name: row.name, kind: row.kind, bytes: row.bytes });
+    save(db);
+    const { deleted_at: _d, ...out } = row;
+    void _d;
+    return delay(out);
+  }
+  async updateMedia(id: string, patch: { name?: string; alt?: string; kind?: MediaKind }) {
+    const db = partB(load());
+    const u = this.require(db, 'catalogue.write');
+    const m = db.media.find((x) => x.id === id && !x.deleted_at);
+    if (!m) throw new ApiError('Photo not found', 'not_found');
+    if ((patch.alt && UNSAFE_TEXT.test(patch.alt)) || (patch.name && UNSAFE_TEXT.test(patch.name))) throw new ApiError('Remove HTML or script code', 'invalid');
+    Object.assign(m, patch);
+    this.audit(db, u, 'media_assets.update', 'media_assets', id, null, patch);
+    save(db);
+  }
+  async deleteMedia(id: string) {
+    const db = partB(load());
+    const u = this.require(db, 'catalogue.delete');
+    const m = db.media.find((x) => x.id === id && !x.deleted_at);
+    if (!m) throw new ApiError('Photo not found', 'not_found');
+    const inUse = this.live(db).some((p) => p.images.some((i) => i.url === m.url)) || db.placements.some((pl) => pl.src === m.url) || db.poses.some((p) => p.image_url === m.url);
+    if (inUse) throw new ApiError('This photo is in use by a product, pose or placement. Remove it there first.', 'conflict');
+    m.deleted_at = now();
+    this.audit(db, u, 'media_assets.delete', 'media_assets', id, { name: m.name }, null);
+    save(db);
+  }
+
+  // ---------------------------------------------------------------- Part B: models and placements
+  async listModels() {
+    const db = partB(load());
+    this.require(db, 'catalogue.read');
+    return delay(db.models.map((m) => ({ ...m, poses: db.poses.filter((p) => p.model_id === m.id) })));
+  }
+  async saveModel(m: Omit<BrandModel, 'id' | 'poses'>, id?: string) {
+    const db = partB(load());
+    const u = this.require(db, 'catalogue.write');
+    if (!m.name.trim()) throw new ApiError('Enter a name', 'invalid', { name: 'Enter a name' });
+    if (m.is_default) db.models.forEach((x) => (x.is_default = x.id === id));
+    if (id) {
+      const i = db.models.findIndex((x) => x.id === id);
+      if (i < 0) throw new ApiError('Model not found', 'not_found');
+      const before = db.models[i];
+      db.models[i] = { ...before, ...m, id };
+      if (!m.usage_permission_confirmed) db.poses.filter((p) => p.model_id === id).forEach((p) => (p.status = 'draft'));
+      this.audit(db, u, 'virtual_models.update', 'virtual_models', id, before, db.models[i]);
+    } else {
+      id = uid();
+      db.models.push({ ...m, id });
+      this.audit(db, u, 'virtual_models.insert', 'virtual_models', id, null, m);
+    }
+    save(db);
+    return delay(id);
+  }
+  async savePose(p: Omit<ModelPose, 'id' | 'status'>, id?: string) {
+    const db = partB(load());
+    const u = this.require(db, 'catalogue.write');
+    if (!/^[a-z0-9-]{1,60}$/.test(p.slug)) throw new ApiError('Use lowercase letters, numbers and dashes for the pose name', 'invalid', { slug: 'Lowercase letters, numbers and dashes' });
+    if (!db.models.some((m) => m.id === p.model_id)) throw new ApiError('Model not found', 'not_found');
+    if (id) {
+      const i = db.poses.findIndex((x) => x.id === id);
+      if (i < 0) throw new ApiError('Pose not found', 'not_found');
+      if (p.kind === 'look' && db.placements.some((pl) => pl.pose_id === id)) throw new ApiError('This pose has placements; a photo already wearing jewellery cannot hold them', 'conflict');
+      db.poses[i] = { ...db.poses[i], ...p, id };
+    } else {
+      id = uid();
+      db.poses.push({ ...p, id, status: 'draft' });
+    }
+    this.audit(db, u, 'model_poses.save', 'model_poses', id, null, { slug: p.slug, kind: p.kind });
+    save(db);
+    return delay(id);
+  }
+  async setPoseStatus(id: string, status: 'draft' | 'published') {
+    const db = partB(load());
+    const u = this.require(db, 'catalogue.write');
+    const p = db.poses.find((x) => x.id === id);
+    if (!p) throw new ApiError('Pose not found', 'not_found');
+    const m = db.models.find((x) => x.id === p.model_id);
+    if (status === 'published' && !m?.usage_permission_confirmed) throw new ApiError("Confirm the model's permission for commercial use before publishing", 'invalid');
+    if (status === 'published' && !p.image_url) throw new ApiError('Add the pose photo before publishing', 'invalid');
+    p.status = status;
+    this.audit(db, u, `model_poses.${status === 'published' ? 'publish' : 'unpublish'}`, 'model_poses', id, null, { status });
+    save(db);
+  }
+  async listPlacements(poseId: string) {
+    const db = partB(load());
+    this.require(db, 'catalogue.read');
+    return delay(db.placements.filter((p) => p.pose_id === poseId));
+  }
+  private checkPlacement(db: DB & PartB, p: PlacementInput) {
+    const pose = db.poses.find((x) => x.id === p.pose_id);
+    if (!pose) throw new ApiError('Pose not found', 'not_found');
+    if (pose.kind !== 'clean') throw new ApiError('Jewellery can only be placed on a clean model photo, not on a photo that already shows jewellery', 'invalid');
+    if (!this.live(db).some((x) => x.id === p.product_id)) throw new ApiError('Product not found', 'not_found');
+    const nums = [p.x, p.y, p.w, p.h, p.rotation, p.opacity, p.z];
+    if (nums.some((n) => !Number.isFinite(n)) || p.w <= 0 || p.h <= 0 || p.w > 3 || p.h > 3 || p.opacity < 0 || p.opacity > 1 || Math.abs(p.rotation) > 360)
+      throw new ApiError('Placement values are out of range', 'invalid');
+  }
+  async savePlacement(p: PlacementInput, id?: string) {
+    const db = partB(load());
+    const u = this.require(db, 'catalogue.write');
+    this.checkPlacement(db, p);
+    const t = now();
+    if (id) {
+      const i = db.placements.findIndex((x) => x.id === id);
+      if (i < 0) throw new ApiError('Placement not found', 'not_found');
+      const before = db.placements[i];
+      // editing a published placement keeps the live one and saves a new draft
+      if (before.status === 'published') {
+        const draft = { ...before, ...p, id: uid(), status: 'draft' as const, updated_at: t };
+        db.placements.push(draft);
+        id = draft.id;
+      } else db.placements[i] = { ...before, ...p, id, updated_at: t };
+    } else {
+      id = uid();
+      db.placements.push({ ...p, id, status: 'draft', version: 0, updated_at: t });
+    }
+    this.audit(db, u, 'jewellery_placements.save', 'jewellery_placements', id, null, p);
+    save(db);
+    return delay(id);
+  }
+  async publishPlacement(id: string) {
+    const db = partB(load());
+    const u = this.require(db, 'catalogue.write');
+    const pl = db.placements.find((x) => x.id === id);
+    if (!pl) throw new ApiError('Placement not found', 'not_found');
+    if (!pl.src) throw new ApiError('Choose a jewellery cut-out before publishing', 'invalid');
+    for (const o of db.placements) if (o.id !== id && o.product_id === pl.product_id && o.pose_id === pl.pose_id && o.slot === pl.slot && (o.side ?? '') === (pl.side ?? '') && o.status === 'published') o.status = 'draft';
+    pl.status = 'published';
+    pl.version += 1;
+    pl.updated_at = now();
+    this.audit(db, u, 'jewellery_placements.publish', 'jewellery_placements', id, null, { version: pl.version });
+    save(db);
+  }
+  async unpublishPlacement(id: string) {
+    const db = partB(load());
+    const u = this.require(db, 'catalogue.write');
+    const pl = db.placements.find((x) => x.id === id);
+    if (!pl) throw new ApiError('Placement not found', 'not_found');
+    pl.status = 'draft';
+    this.audit(db, u, 'jewellery_placements.unpublish', 'jewellery_placements', id, null, null);
+    save(db);
+  }
+  async deletePlacement(id: string) {
+    const db = partB(load());
+    const u = this.require(db, 'catalogue.delete');
+    const pl = db.placements.find((x) => x.id === id);
+    if (!pl) throw new ApiError('Placement not found', 'not_found');
+    db.placements = db.placements.filter((x) => x.id !== id);
+    this.audit(db, u, 'jewellery_placements.delete', 'jewellery_placements', id, pl, null);
+    save(db);
+  }
+
+  // ---------------------------------------------------------------- Part B: content and showroom
+  async listContent() {
+    const db = partB(load());
+    this.require(db, 'catalogue.read');
+    return delay(clone(db.content));
+  }
+  async saveContent(key: string, body: string, status: 'draft' | 'published') {
+    const db = partB(load());
+    const u = this.require(db, 'catalogue.write');
+    const c = db.content.find((x) => x.key === key);
+    if (!c) throw new ApiError('Unknown content', 'not_found');
+    if (UNSAFE_TEXT.test(body) || (key === 'announcement' && /[<>]/.test(body))) throw new ApiError('Plain text only: remove HTML or script code', 'invalid');
+    if (body.length > (key === 'announcement' ? 200 : 20000)) throw new ApiError('This text is too long', 'invalid');
+    const before = { ...c };
+    Object.assign(c, { body, status, updated_at: now() });
+    this.audit(db, u, `website_content.${status === 'published' ? 'publish' : 'save'}`, 'website_content', key, before, c);
+    save(db);
+  }
+  async getShowroom() {
+    const db = partB(load());
+    this.require(db, 'catalogue.read');
+    return delay(clone(db.showroom));
+  }
+  async publishShowroom(next: ShowroomSettings) {
+    const db = partB(load());
+    const u = this.require(db, 'settings.write');
+    if (!Array.isArray(next.config.category_order) || !Array.isArray(next.config.hidden)) throw new ApiError('Invalid showroom configuration', 'invalid');
+    const before = db.showroom;
+    db.showroom = { config: { category_order: next.config.category_order, hidden: next.config.hidden, default_look: next.config.default_look || undefined }, intro_enabled: !!next.intro_enabled, intro_duration_ms: Math.max(0, Math.min(15000, Math.round(next.intro_duration_ms))) };
+    this.audit(db, u, 'showroom.publish', 'showroom_configurations', null, before, db.showroom);
+    save(db);
+  }
+
+  // ---------------------------------------------------------------- Part B: CSV import
+  async importProducts(rows: ProductInput[]) {
+    const db = load();
+    this.require(db, 'catalogue.write');
+    if (rows.length > 2000) throw new ApiError('Send up to 2000 rows', 'invalid');
+    // validate everything first: all rows or none
+    rows.forEach((r, i) => {
+      const e = validateProduct(r);
+      if (Object.keys(e).length) throw new ApiError(`Row ${i + 2}: ${Object.values(e)[0]}`, 'invalid');
+    });
+    const snapshot = JSON.stringify(db);
+    try {
+      for (const r of rows) {
+        const existing = load().products.find((p) => p.sku === r.sku && !p.deleted_at);
+        await this.saveProduct(r, existing?.id);
+      }
+    } catch (e) {
+      save(JSON.parse(snapshot));
+      throw e;
+    }
+    return rows.length;
+  }
+}
+

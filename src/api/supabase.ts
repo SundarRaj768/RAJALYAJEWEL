@@ -1,0 +1,480 @@
+/**
+ * Supabase backend. Uses only the anon key in the browser; every rule is
+ * enforced by Row Level Security and the SQL functions in supabase/migrations.
+ * Loaded on demand, only when VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY are set.
+ */
+import { createClient } from '@supabase/supabase-js';
+import type { SupabaseClient } from '@supabase/supabase-js';
+import { discountPercent } from '../domain/rules';
+import type { ProductInput, ProductStatus, Role, StockTxnType } from '../domain/rules';
+import { sanitizeTheme } from '../theme/presets';
+import { ApiError } from './types';
+import type {
+  AdminCategory, AdminCollection, AdminProduct, AuditEntry, Backend, BrandModel, BrandSettings, ContentEntry, DashboardMetrics,
+  MediaAsset, MediaKind, ModelPose, Page, Placement, PlacementInput, ProductQuery, PublicCatalogue, PublicPlacement, PublicProduct,
+  ShowroomConfig, ShowroomSettings, StaffUser, StockTxn, UploadMeta,
+} from './types';
+
+type Err = { message: string; code?: string; details?: string | null } | null;
+
+/** Turns a PostgREST / Postgres error into a message a shop owner can act on. */
+export function toApiError(e: Err | Error): ApiError {
+  if (!e) return new ApiError('Something went wrong');
+  const code = (e as { code?: string }).code;
+  const msg = e.message ?? 'Something went wrong';
+  if (code === '42501' || /permission denied|row-level security/i.test(msg)) return new ApiError('Your role does not allow this', 'forbidden');
+  if (code === '23505') return new ApiError(/sku/i.test(msg) ? 'Another product already uses this SKU' : /slug/i.test(msg) ? 'This URL slug is already used' : 'This already exists', 'conflict');
+  if (code === '23514' || code === '22023' || code === '23503') return new ApiError(msg.replace(/^.*?: /, ''), 'invalid');
+  if (code === 'P0002' || code === 'PGRST116') return new ApiError('Not found', 'not_found');
+  if (/fetch|network/i.test(msg)) return new ApiError('Cannot reach the server. Check the connection and try again.', 'network');
+  return new ApiError(msg);
+}
+function check<T>(r: { data: T; error: Err }): T {
+  if (r.error) throw toApiError(r.error);
+  return r.data;
+}
+
+const PRODUCT_SELECT =
+  '*, product_categories(name), product_images(url, kind, alt, display_order), inventory(on_hand, reserved, damaged, available, variant_id), collection_products(collection_id), product_costs(purchase_cost_minor)';
+
+interface ProductRow extends Omit<ProductInput, 'collection_ids' | 'images' | 'purchase_cost_minor'> {
+  id: string;
+  legacy_id: string | null;
+  discount_percent: number;
+  published_at: string | null;
+  updated_at: string;
+  created_at: string;
+  model_look: string | null;
+  product_categories: { name: string } | null;
+  product_images: { url: string; kind: ProductInput['images'][number]['kind']; alt: string; display_order: number }[];
+  inventory: { on_hand: number; reserved: number; damaged: number; available: number; variant_id: string | null }[];
+  collection_products: { collection_id: string }[];
+  product_costs: { purchase_cost_minor: number } | { purchase_cost_minor: number }[] | null;
+}
+
+function mapProduct(r: ProductRow): AdminProduct {
+  const inv = r.inventory.find((i) => i.variant_id === null) ?? { on_hand: 0, reserved: 0, damaged: 0, available: 0 };
+  const cost = Array.isArray(r.product_costs) ? r.product_costs[0] : r.product_costs;
+  const { product_categories, product_images, inventory: _i, collection_products, product_costs: _c, ...rest } = r;
+  void _i; void _c;
+  return {
+    ...rest,
+    price_minor: Number(r.price_minor),
+    mrp_minor: r.mrp_minor == null ? null : Number(r.mrp_minor),
+    promo_price_minor: r.promo_price_minor == null ? null : Number(r.promo_price_minor),
+    weight_grams: r.weight_grams == null ? null : Number(r.weight_grams),
+    discount_percent: Number(r.discount_percent),
+    purchase_cost_minor: cost ? Number(cost.purchase_cost_minor) : null,
+    category_name: product_categories?.name ?? '—',
+    images: [...product_images].sort((a, b) => a.display_order - b.display_order).map(({ url, kind, alt }) => ({ url, kind, alt })),
+    collection_ids: collection_products.map((c) => c.collection_id),
+    on_hand: inv.on_hand, reserved: inv.reserved, damaged: inv.damaged, available: inv.available,
+    has_model_preview: !!r.model_look,
+  };
+}
+
+/** PostgREST `or` filters treat commas and parentheses as syntax. */
+const safeSearch = (s: string) => s.replace(/[%,()*\\]/g, ' ').trim().slice(0, 60);
+
+export class SupabaseBackend implements Backend {
+  readonly mode = 'supabase' as const;
+  readonly db: SupabaseClient;
+
+  constructor(url: string, anonKey: string) {
+    this.db = createClient(url, anonKey, { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true, flowType: 'pkce' } });
+  }
+
+  // ---------------------------------------------------------------- public
+  async loadCatalogue(): Promise<PublicCatalogue> {
+    const [cats, cols, prods, imgs, rel, settings, pose, placements, content, showroom] = await Promise.all([
+      this.db.from('public_categories').select('*').order('display_order'),
+      this.db.from('public_collections').select('*').order('display_order'),
+      this.db.from('public_products').select('*').order('published_at', { ascending: false }).range(0, 999),
+      this.db.from('public_product_images').select('product_id, url, kind, alt, display_order').order('display_order').range(0, 4999),
+      this.db.from('public_related_products').select('product_id, related_id').range(0, 4999),
+      this.db.from('public_settings').select('*').single(),
+      // Part B: these are optional, so a missing view never blocks the catalogue
+      this.db.from('public_studio_pose').select('*').maybeSingle(),
+      this.db.from('public_placements').select('*').range(0, 4999),
+      this.db.from('public_content').select('key, body'),
+      this.db.from('public_showroom').select('config').maybeSingle(),
+    ]);
+    const poseRow = pose.error ? null : (pose.data as { image_url: string; medium_url: string | null; thumb_url: string | null; width: number; height: number; face: { x: number; y: number; w: number; h: number } | null } | null);
+    const num = (v: unknown) => Number(v);
+    const images = new Map<string, PublicProduct['images']>();
+    for (const im of check(imgs) as { product_id: string; url: string; kind: string; alt: string; display_order: number }[]) {
+      const list = images.get(im.product_id) ?? [];
+      list.push({ url: im.url, kind: im.kind, alt: im.alt, display_order: im.display_order });
+      images.set(im.product_id, list);
+    }
+    const related = new Map<string, string[]>();
+    for (const r of check(rel) as { product_id: string; related_id: string }[]) related.set(r.product_id, [...(related.get(r.product_id) ?? []), r.related_id]);
+    const s = check(settings) as Record<string, unknown>;
+    return {
+      categories: check(cats) ?? [],
+      collections: check(cols) ?? [],
+      products: (check(prods) as Omit<PublicProduct, 'images' | 'related_ids'>[]).map((p) => ({
+        ...p,
+        price_minor: Number(p.price_minor),
+        mrp_minor: p.mrp_minor == null ? null : Number(p.mrp_minor),
+        effective_price_minor: Number(p.effective_price_minor),
+        discount_percent: Number(p.discount_percent),
+        images: images.get(p.id) ?? [],
+        related_ids: related.get(p.id) ?? [],
+      })),
+      settings: {
+        business_name: String(s.business_name ?? ''),
+        tagline: String(s.tagline ?? ''),
+        logo_url: (s.logo_url as string) ?? null,
+        theme: sanitizeTheme(s.theme),
+        contact: (s.contact as Record<string, string>) ?? {},
+        social: (s.social as Record<string, string>) ?? {},
+        intro_enabled: s.intro_enabled !== false,
+        intro_duration_ms: Number(s.intro_duration_ms ?? 4200),
+      },
+      studio: poseRow && !placements.error
+        ? {
+            pose: poseRow,
+            placements: (placements.data as PublicPlacement[]).map((p) => ({ ...p, x: num(p.x), y: num(p.y), w: num(p.w), h: num(p.h), rotation: num(p.rotation), opacity: num(p.opacity), z: num(p.z) })),
+          }
+        : null,
+      content: content.error ? {} : Object.fromEntries((content.data as { key: string; body: string }[]).map((c) => [c.key, c.body])),
+      showroom: showroom.error || !showroom.data ? null : ((showroom.data as { config: ShowroomConfig }).config ?? null),
+      fetchedAt: new Date().toISOString(),
+    };
+  }
+
+  // ---------------------------------------------------------------- auth
+  private async staff(userId: string, email: string): Promise<StaffUser> {
+    const [profile, role] = await Promise.all([
+      this.db.from('profiles').select('full_name, is_active').eq('id', userId).maybeSingle(),
+      this.db.rpc('current_app_role'),
+    ]);
+    const p = check(profile) as { full_name: string; is_active: boolean } | null;
+    return { id: userId, email, full_name: p?.full_name ?? '', is_active: p?.is_active ?? false, role: (check(role) as Role | null) ?? null };
+  }
+  async signIn(email: string, password: string) {
+    const r = await this.db.auth.signInWithPassword({ email: email.trim(), password });
+    if (r.error || !r.data.user) throw new ApiError('Email or password is incorrect', 'auth');
+    const u = await this.staff(r.data.user.id, r.data.user.email ?? email);
+    if (!u.role || !u.is_active) {
+      await this.db.auth.signOut();
+      throw new ApiError('This account has no admin access. Ask the owner.', 'auth');
+    }
+    return u;
+  }
+  async signOut() {
+    await this.db.auth.signOut();
+  }
+  async currentUser() {
+    const { data } = await this.db.auth.getSession();
+    const user = data.session?.user;
+    if (!user) return null;
+    const u = await this.staff(user.id, user.email ?? '');
+    return u.role && u.is_active ? u : null;
+  }
+  async requestPasswordReset(email: string) {
+    const r = await this.db.auth.resetPasswordForEmail(email.trim(), { redirectTo: `${window.location.origin}/admin?reset=1` });
+    if (r.error) throw toApiError(r.error);
+  }
+  async updatePassword(password: string) {
+    if (password.length < 10) throw new ApiError('Use at least 10 characters', 'invalid');
+    const r = await this.db.auth.updateUser({ password });
+    if (r.error) throw new ApiError(r.error.message, 'invalid');
+  }
+
+  onAuthChange(cb: (u: StaffUser | null) => void) {
+    const { data } = this.db.auth.onAuthStateChange((event, session) => {
+      if (event === 'SIGNED_OUT' || !session?.user) cb(null);
+      else if (event === 'TOKEN_REFRESHED' || event === 'SIGNED_IN') void this.currentUser().then(cb).catch(() => cb(null));
+    });
+    return () => data.subscription.unsubscribe();
+  }
+
+  // ---------------------------------------------------------------- dashboard
+  async dashboard(): Promise<DashboardMetrics> {
+    const [prods, status, cats, cols, imgs] = await Promise.all([
+      this.db.from('products').select('id, name, status, updated_at, is_featured, category_id, model_look').is('deleted_at', null).range(0, 4999),
+      this.db.from('inventory_status').select('product_id, available, stock_status, status').is('variant_id', null).range(0, 4999),
+      this.db.from('product_categories').select('id, name').is('deleted_at', null),
+      this.db.from('collections').select('id', { count: 'exact', head: true }).is('deleted_at', null),
+      this.db.from('product_images').select('product_id').eq('kind', 'main').range(0, 4999),
+    ]);
+    const ps = check(prods) as { id: string; name: string; status: ProductStatus; updated_at: string; is_featured: boolean; category_id: string; model_look: string | null }[];
+    const st = check(status) as { product_id: string; available: number; stock_status: string; status: ProductStatus }[];
+    const withMain = new Set((check(imgs) as { product_id: string }[]).map((i) => i.product_id));
+    const sellable = st.filter((s) => s.status === 'active');
+    const categories = check(cats) as { id: string; name: string }[];
+    return {
+      totalProducts: ps.length,
+      active: ps.filter((p) => p.status === 'active').length,
+      draft: ps.filter((p) => p.status === 'draft').length,
+      inactive: ps.filter((p) => p.status === 'inactive').length,
+      archived: ps.filter((p) => p.status === 'archived').length,
+      categories: categories.length,
+      collections: cols.count ?? 0,
+      availableStock: sellable.reduce((t, s) => t + Math.max(0, s.available), 0),
+      lowStock: sellable.filter((s) => s.stock_status === 'low_stock').length,
+      outOfStock: sellable.filter((s) => s.stock_status === 'out_of_stock').length,
+      featured: ps.filter((p) => p.status === 'active' && p.is_featured).length,
+      missingImages: ps.filter((p) => !withMain.has(p.id)).length,
+      withoutModelPreview: ps.filter((p) => !p.model_look).length,
+      byCategory: categories.map((c) => ({ name: c.name, count: ps.filter((p) => p.category_id === c.id).length })),
+      recentProducts: [...ps].sort((a, b) => b.updated_at.localeCompare(a.updated_at)).slice(0, 6).map(({ id, name, status, updated_at }) => ({ id, name, status, updated_at })),
+      recentTransactions: await this.listTransactions(undefined, 6),
+    };
+  }
+
+  // ---------------------------------------------------------------- products
+  async listProducts(q: ProductQuery): Promise<Page<AdminProduct>> {
+    let ids: string[] | null = null;
+    if (q.stock && q.stock !== 'all') {
+      const r = await this.db.from('inventory_status').select('product_id').is('variant_id', null)
+        .in('stock_status', q.stock === 'low' ? ['low_stock'] : ['out_of_stock', 'made_to_order']);
+      ids = (check(r) as { product_id: string }[]).map((x) => x.product_id);
+    }
+    let query = this.db.from('products').select(PRODUCT_SELECT, { count: 'exact' }).is('deleted_at', null);
+    if (ids) query = query.in('id', ids.length ? ids : ['00000000-0000-0000-0000-000000000000']);
+    if (q.status && q.status !== 'all') query = query.eq('status', q.status);
+    if (q.category_id && q.category_id !== 'all') query = query.eq('category_id', q.category_id);
+    const s = q.search ? safeSearch(q.search) : '';
+    if (s) query = query.or(`name.ilike.%${s}%,sku.ilike.%${s}%`);
+    const size = q.pageSize ?? 20, page = Math.max(1, q.page ?? 1);
+    const asc = q.dir === 'asc';
+    if (q.sort === 'stock') {
+      // stock lives in another table: sort the (small) filtered set here
+      const all = check(await query.range(0, 999)) as unknown as ProductRow[];
+      const rows = all.map(mapProduct).sort((a, b) => (a.available - b.available) * (asc ? 1 : -1) || a.name.localeCompare(b.name));
+      return { rows: rows.slice((page - 1) * size, page * size), total: rows.length };
+    }
+    const col = q.sort === 'name' ? 'name' : q.sort === 'price' ? 'price_minor' : 'updated_at';
+    const r = await query.order(col, { ascending: asc }).order('name').range((page - 1) * size, page * size - 1);
+    return { rows: (check(r) as unknown as ProductRow[]).map(mapProduct), total: r.count ?? 0 };
+  }
+  async getProduct(id: string) {
+    const r = await this.db.from('products').select(PRODUCT_SELECT).eq('id', id).is('deleted_at', null).single();
+    return mapProduct(check(r) as unknown as ProductRow);
+  }
+  async saveProduct(input: ProductInput, id?: string) {
+    const me = await this.currentUser();
+    const payload: Record<string, unknown> = { ...input };
+    // the database ignores cost for roles without access; do not even send it
+    if (!me || (me.role !== 'owner' && me.role !== 'product_manager')) delete payload.purchase_cost_minor;
+    const r = await this.db.rpc('save_product', { p_id: id ?? null, p: payload });
+    return this.getProduct(check(r) as string);
+  }
+  async duplicateProduct(id: string) {
+    const r = await this.db.rpc('duplicate_product', { p_id: id });
+    return this.getProduct(check(r) as string);
+  }
+  async setStatus(ids: string[], status: ProductStatus) {
+    check(await this.db.rpc('set_products_status', { p_ids: ids, p_status: status }));
+  }
+  async setCategory(ids: string[], categoryId: string) {
+    check(await this.db.rpc('set_products_category', { p_ids: ids, p_category: categoryId }));
+  }
+
+  // ---------------------------------------------------------------- categories & collections
+  async listCategories(): Promise<AdminCategory[]> {
+    const [cats, prods] = await Promise.all([
+      this.db.from('product_categories').select('*').is('deleted_at', null).order('display_order'),
+      this.db.from('products').select('category_id').is('deleted_at', null).range(0, 4999),
+    ]);
+    const counts = new Map<string, number>();
+    for (const p of check(prods) as { category_id: string }[]) counts.set(p.category_id, (counts.get(p.category_id) ?? 0) + 1);
+    return (check(cats) as AdminCategory[]).map((c) => ({ ...c, product_count: counts.get(c.id) ?? 0 }));
+  }
+  async saveCategory(c: Omit<AdminCategory, 'id' | 'product_count'>, id?: string) {
+    const row = { name: c.name, slug: c.slug, description: c.description, icon: c.icon, image_url: c.image_url, display_order: c.display_order, is_active: c.is_active };
+    check(id ? await this.db.from('product_categories').update(row).eq('id', id) : await this.db.from('product_categories').insert(row));
+  }
+  async deleteCategory(id: string) {
+    check(await this.db.from('product_categories').update({ deleted_at: new Date().toISOString() }).eq('id', id));
+  }
+  async listCollections(): Promise<AdminCollection[]> {
+    const r = await this.db.from('collections').select('*, collection_products(product_id, display_order)').is('deleted_at', null).order('display_order');
+    return (check(r) as (AdminCollection & { collection_products: { product_id: string; display_order: number }[] })[]).map(({ collection_products, ...c }) => ({
+      ...c,
+      product_ids: [...collection_products].sort((a, b) => a.display_order - b.display_order).map((x) => x.product_id),
+    }));
+  }
+  async saveCollection(c: Omit<AdminCollection, 'id'>, id?: string) {
+    check(await this.db.rpc('save_collection', { p_id: id ?? null, p: c }));
+  }
+  async deleteCollection(id: string) {
+    check(await this.db.from('collections').update({ deleted_at: new Date().toISOString() }).eq('id', id));
+  }
+
+  // ---------------------------------------------------------------- inventory
+  async adjustStock(productId: string, type: StockTxnType, quantity: number, reason: string) {
+    check(await this.db.rpc('adjust_stock', { p_product_id: productId, p_type: type, p_quantity: quantity, p_reason: reason }));
+  }
+  async listTransactions(productId?: string, limit = 50): Promise<StockTxn[]> {
+    let q = this.db.from('inventory_transactions').select('*, products(name), profiles(email)').order('created_at', { ascending: false }).limit(limit);
+    if (productId) q = q.eq('product_id', productId);
+    return (check(await q) as (StockTxn & { products: { name: string } | null; profiles: { email: string } | null })[]).map(({ products, profiles, ...t }) => ({
+      ...t,
+      product_name: products?.name ?? '—',
+      performed_by_email: profiles?.email ?? null,
+    }));
+  }
+
+  // ---------------------------------------------------------------- users
+  async listUsers(): Promise<StaffUser[]> {
+    const r = await this.db.from('profiles').select('id, email, full_name, is_active, user_roles(role)').eq('kind', 'staff').order('email');
+    return (check(r) as { id: string; email: string; full_name: string; is_active: boolean; user_roles: { role: Role } | { role: Role }[] | null }[]).map((u) => {
+      const role = Array.isArray(u.user_roles) ? u.user_roles[0]?.role : u.user_roles?.role;
+      return { id: u.id, email: u.email, full_name: u.full_name, is_active: u.is_active, role: role ?? null };
+    });
+  }
+  async setUserRole(userId: string, role: Role) {
+    check(await this.db.from('user_roles').upsert({ user_id: userId, role }, { onConflict: 'user_id' }));
+  }
+  async setUserActive(userId: string, active: boolean) {
+    check(await this.db.from('profiles').update({ is_active: active }).eq('id', userId));
+  }
+  async inviteUser(email: string, fullName: string, role: Role) {
+    // runs on the server with the service role key (supabase/functions/invite-staff)
+    const r = await this.db.functions.invoke('invite-staff', { body: { email, full_name: fullName, role } });
+    if (r.error) throw toApiError(r.error);
+  }
+
+  // ---------------------------------------------------------------- audit & settings
+  async listAudit(page: number, pageSize: number, filter?: { action?: string }): Promise<Page<AuditEntry>> {
+    let q = this.db.from('audit_logs').select('*', { count: 'exact' }).order('created_at', { ascending: false });
+    if (filter?.action) q = q.like('action', `${filter.action.replace(/[%_]/g, '')}%`);
+    const r = await q.range((page - 1) * pageSize, page * pageSize - 1);
+    return { rows: check(r) as AuditEntry[], total: r.count ?? 0 };
+  }
+  async getBrand(): Promise<BrandSettings> {
+    const r = check(await this.db.from('brand_settings').select('business_name, tagline, theme').eq('id', 1).single()) as BrandSettings;
+    return { ...r, theme: sanitizeTheme(r.theme) };
+  }
+  async saveBrand(b: BrandSettings) {
+    check(await this.db.from('brand_settings').update({ business_name: b.business_name, tagline: b.tagline, theme: sanitizeTheme(b.theme) }).eq('id', 1));
+  }
+  // ---------------------------------------------------------------- Part B: media (Supabase Storage bucket "media")
+  async listMedia(kind?: MediaKind) {
+    let q = this.db.from('media_assets').select('id, url, name, kind, alt, width, height, bytes, created_at').is('deleted_at', null).order('created_at', { ascending: false }).range(0, 999);
+    if (kind) q = q.eq('kind', kind);
+    return check(await q) as MediaAsset[];
+  }
+  async uploadMedia(file: Blob, meta: UploadMeta) {
+    if (!['image/webp', 'image/jpeg', 'image/png'].includes(file.type)) throw new ApiError('Use a WebP, JPEG or PNG image', 'invalid');
+    if (file.size > 5 * 1024 * 1024) throw new ApiError('Images must be under 5 MB', 'invalid');
+    const ext = file.type === 'image/png' ? 'png' : file.type === 'image/jpeg' ? 'jpg' : 'webp';
+    const path = `${meta.kind}/${new Date().toISOString().slice(0, 10)}/${crypto.randomUUID()}.${ext}`;
+    const up = await this.db.storage.from('media').upload(path, file, { contentType: file.type, cacheControl: '31536000', upsert: false });
+    if (up.error) throw toApiError({ message: up.error.message });
+    const url = this.db.storage.from('media').getPublicUrl(path).data.publicUrl;
+    const r = await this.db.from('media_assets')
+      .insert({ path, url, name: meta.name.slice(0, 160), kind: meta.kind, alt: meta.alt.slice(0, 200), width: meta.width, height: meta.height, bytes: file.size })
+      .select('id, url, name, kind, alt, width, height, bytes, created_at').single();
+    if (r.error) {
+      await this.db.storage.from('media').remove([path]); // keep Storage and the table in step
+      throw toApiError(r.error);
+    }
+    return r.data as MediaAsset;
+  }
+  async updateMedia(id: string, patch: { name?: string; alt?: string; kind?: MediaKind }) {
+    check(await this.db.from('media_assets').update(patch).eq('id', id));
+  }
+  async deleteMedia(id: string) {
+    const row = check(await this.db.from('media_assets').select('url, path').eq('id', id).single()) as { url: string; path: string | null };
+    const [imgs, pls, poses] = await Promise.all([
+      this.db.from('product_images').select('id', { count: 'exact', head: true }).eq('url', row.url),
+      this.db.from('jewellery_placements').select('id', { count: 'exact', head: true }).eq('src', row.url),
+      this.db.from('model_poses').select('id', { count: 'exact', head: true }).eq('image_url', row.url),
+    ]);
+    if ((imgs.count ?? 0) + (pls.count ?? 0) + (poses.count ?? 0) > 0) throw new ApiError('This photo is in use by a product, pose or placement. Remove it there first.', 'conflict');
+    const r = await this.db.from('media_assets').delete().eq('id', id).select('id');
+    if (!check(r)?.length) throw new ApiError('Your role does not allow this', 'forbidden');
+    if (row.path) await this.db.storage.from('media').remove([row.path]);
+  }
+
+  // ---------------------------------------------------------------- Part B: models and placements
+  async listModels() {
+    const [m, p] = await Promise.all([
+      this.db.from('virtual_models').select('id, name, description, is_active, is_default, usage_permission_confirmed').is('deleted_at', null).order('display_order'),
+      this.db.from('model_poses').select('id, model_id, slug, label, kind, image_url, medium_url, thumb_url, width, height, status').order('display_order'),
+    ]);
+    const poses = check(p) as ModelPose[];
+    return (check(m) as Omit<BrandModel, 'poses'>[]).map((x) => ({ ...x, poses: poses.filter((y) => y.model_id === x.id) }));
+  }
+  async saveModel(m: Omit<BrandModel, 'id' | 'poses'>, id?: string) {
+    if (m.is_default) check(await this.db.from('virtual_models').update({ is_default: false }).neq('id', id ?? '00000000-0000-0000-0000-000000000000'));
+    if (!m.usage_permission_confirmed && id) check(await this.db.from('model_poses').update({ status: 'draft' }).eq('model_id', id));
+    const r = id
+      ? await this.db.from('virtual_models').update(m).eq('id', id).select('id').single()
+      : await this.db.from('virtual_models').insert(m).select('id').single();
+    return (check(r) as { id: string }).id;
+  }
+  async savePose(p: Omit<ModelPose, 'id' | 'status'>, id?: string) {
+    const r = id
+      ? await this.db.from('model_poses').update(p).eq('id', id).select('id').single()
+      : await this.db.from('model_poses').insert(p).select('id').single();
+    return (check(r) as { id: string }).id;
+  }
+  async setPoseStatus(id: string, status: 'draft' | 'published') {
+    check(await this.db.from('model_poses').update({ status }).eq('id', id));
+  }
+  async listPlacements(poseId: string) {
+    const rows = check(await this.db.from('jewellery_placements').select('id, product_id, pose_id, slot, side, src, x, y, w, h, rotation, opacity, z, flip_x, status, version, updated_at').eq('pose_id', poseId)) as Placement[];
+    return rows.map((p) => ({ ...p, x: Number(p.x), y: Number(p.y), w: Number(p.w), h: Number(p.h), rotation: Number(p.rotation), opacity: Number(p.opacity) }));
+  }
+  async savePlacement(p: PlacementInput, id?: string) {
+    if (id) {
+      const cur = check(await this.db.from('jewellery_placements').select('status').eq('id', id).single()) as { status: string };
+      // editing a published placement keeps the live one and saves a new draft
+      if (cur.status !== 'published') {
+        check(await this.db.from('jewellery_placements').update(p).eq('id', id));
+        return id;
+      }
+    }
+    return (check(await this.db.from('jewellery_placements').insert({ ...p, status: 'draft' }).select('id').single()) as { id: string }).id;
+  }
+  async publishPlacement(id: string) {
+    check(await this.db.rpc('publish_placement', { p_id: id }));
+  }
+  async unpublishPlacement(id: string) {
+    check(await this.db.rpc('unpublish_placement', { p_id: id }));
+  }
+  async deletePlacement(id: string) {
+    const r = await this.db.from('jewellery_placements').delete().eq('id', id).select('id');
+    if (!check(r)?.length) throw new ApiError('Your role does not allow this', 'forbidden');
+  }
+
+  // ---------------------------------------------------------------- Part B: content and showroom
+  async listContent() {
+    return check(await this.db.from('website_content').select('key, title, body, status, updated_at').order('key')) as ContentEntry[];
+  }
+  async saveContent(key: string, body: string, status: 'draft' | 'published') {
+    const r = await this.db.from('website_content').update({ body, status }).eq('key', key).select('key');
+    if (!check(r)?.length) throw new ApiError('Your role does not allow this', 'forbidden');
+  }
+  async getShowroom(): Promise<ShowroomSettings> {
+    const [c, w] = await Promise.all([
+      this.db.from('showroom_configurations').select('config').eq('status', 'published').maybeSingle(),
+      this.db.from('website_settings').select('intro_enabled, intro_duration_ms').eq('id', 1).single(),
+    ]);
+    const ws = check(w) as { intro_enabled: boolean; intro_duration_ms: number };
+    const cfg = (check(c) as { config: ShowroomConfig } | null)?.config ?? { category_order: [], hidden: [] };
+    return { config: cfg, intro_enabled: ws.intro_enabled, intro_duration_ms: ws.intro_duration_ms };
+  }
+  async publishShowroom(s: ShowroomSettings) {
+    check(await this.db.rpc('publish_showroom', { p_config: s.config, p_intro_enabled: s.intro_enabled, p_intro_ms: Math.round(s.intro_duration_ms) }));
+  }
+
+  // ---------------------------------------------------------------- Part B: CSV import (one transaction in the database)
+  async importProducts(rows: ProductInput[]) {
+    const me = await this.currentUser();
+    const payload = rows.map((r) => {
+      const o: Record<string, unknown> = { ...r };
+      if (!me || (me.role !== 'owner' && me.role !== 'product_manager')) delete o.purchase_cost_minor;
+      return o;
+    });
+    return Number(check(await this.db.rpc('import_products', { p_rows: payload })));
+  }
+}
+
+export { discountPercent };
