@@ -68,7 +68,7 @@ test('owner dashboard shows real catalogue numbers and no sales figures', async 
   const errors = watchErrors(page);
   await signIn(page, 'owner');
   await expect(page.getByText('Total products')).toBeVisible();
-  await expect(page.getByText(/revenue|orders|sales today/i)).toHaveCount(1); // only the "not tracked" note
+  await expect(page.locator('main').getByText(/revenue|orders|sales today/i)).toHaveCount(1); // only the "not tracked" note
   await expect(page.getByText('Sales and revenue are not tracked yet')).toBeVisible();
   for (const s of ['Products', 'Inventory', 'Users & roles', 'Audit log', 'Branding & theme']) await expect(page.getByRole('link', { name: s, exact: true })).toBeVisible();
   await page.screenshot({ path: 'screenshots/admin-dashboard.png' });

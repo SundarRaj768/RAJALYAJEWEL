@@ -17,6 +17,7 @@ const EFFECT: Record<StockTxnType, string> = {
   damaged: 'Moves units from on hand to damaged',
   reserved: 'Holds units for a customer; they stop being available',
   released: 'Releases held units back to available',
+  sold: 'Recorded automatically when an order is shipped',
 };
 
 export default function Inventory() {
@@ -141,7 +142,7 @@ export default function Inventory() {
           <div className="grid gap-4">
             <p className="text-[13.5px]"><b className="font-medium">{target.name}</b><span className="block text-a-muted">On hand {target.on_hand} · reserved {target.reserved} · available {target.available}</span></p>
             <Select label="Movement" value={type} hint={EFFECT[type]} onChange={(e) => setType(e.target.value as StockTxnType)}>
-              {(Object.keys(EFFECT) as StockTxnType[]).map((k) => <option key={k} value={k}>{TXN_LABEL[k]}</option>)}
+              {(Object.keys(EFFECT) as StockTxnType[]).filter((k) => k !== 'sold').map((k) => <option key={k} value={k}>{TXN_LABEL[k]}</option>)}
             </Select>
             <TextInput label={type === 'adjustment' ? 'Change (+ or −)' : 'Quantity'} inputMode="numeric" value={qty} onChange={(e) => setQty(e.target.value)} />
             <TextInput label={type === 'adjustment' || type === 'damaged' ? 'Reason (required)' : 'Note (optional)'} value={reason} maxLength={300} onChange={(e) => setReason(e.target.value)} />

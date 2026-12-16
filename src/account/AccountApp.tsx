@@ -4,6 +4,10 @@ import { ArrowLeft, Bell, Heart, Home, LifeBuoy, LogOut, MapPin, Package, Rotate
 import { getCustomerApi, passwordProblem, validateAddress } from '../api/customer';
 import { AddressFields, blankAddress } from './AddressFields';
 import { readBag } from '../checkout/bag';
+import { STATUS_TONE } from '../checkout/OrderPage';
+import { getBackend } from '../api';
+import { istDateTime, ORDER_STATUS_LABEL } from '../domain/orders';
+import type { OrderSummary } from '../domain/orders';
 import type { Address, AddressInput, CustomerApi, CustomerPrefs } from '../api/customer';
 import { Badge, Button, Card, Empty, FeedbackProvider, Modal, PageHeader, TextInput, Toggle, useConfirm, useToast } from '../admin/ui';
 import { getProduct } from '../data/catalog';
@@ -217,10 +221,35 @@ function Profile({ api }: { api: CustomerApi }) {
 }
 
 function Orders() {
+  const [orders, setOrders] = useState<OrderSummary[] | null>(null);
+  const [error, setError] = useState('');
+  useEffect(() => {
+    void getBackend().then((b) => b.listMyOrders()).then(setOrders, (e: Error) => setError(e.message || 'Could not load your orders'));
+  }, []);
   return (
     <>
       <PageHeader title="My orders" />
-      <Empty title="No orders yet">Online checkout is being prepared. Orders you place will appear here with their status and invoice.</Empty>
+      {error && <p role="alert" className="text-a-danger">{error}</p>}
+      {!orders && !error && <p role="status" className="text-a-muted">Loading…</p>}
+      {orders && !orders.length && <Empty title="No orders yet">Orders you place while signed in appear here.</Empty>}
+      {orders && orders.length > 0 && (
+        <ul className="grid gap-3" data-testid="my-orders">
+          {orders.map((o) => (
+            <li key={o.order_number}>
+              <a href={`#/order/${o.token}`} className="a-card flex flex-wrap items-center justify-between gap-3 p-4 hover:border-a-accent">
+                <span>
+                  <b className="font-medium">{o.order_number}</b>
+                  <span className="block text-[13px] text-a-muted">{istDateTime(o.placed_at)} IST · {o.items} {o.items === 1 ? 'piece' : 'pieces'}</span>
+                </span>
+                <span className="flex items-center gap-2">
+                  <Badge tone={STATUS_TONE[o.status]}>{ORDER_STATUS_LABEL[o.status]}</Badge>
+                  <span className="font-medium">{formatPrice(o.total_minor / 100)}</span>
+                </span>
+              </a>
+            </li>
+          ))}
+        </ul>
+      )}
     </>
   );
 }
@@ -228,7 +257,7 @@ function Track() {
   return (
     <>
       <PageHeader title="Track an order" />
-      <Empty title="Nothing to track yet">When an order ships, its courier, tracking link and delivery estimate will show here.</Empty>
+      <Empty title="Open an order to follow it">Each order in <a className="text-a-accent" href="#/account/orders">My orders</a> shows its status and history. Courier tracking is added when the store ships it.</Empty>
     </>
   );
 }
@@ -414,7 +443,7 @@ function Privacy({ api }: { api: CustomerApi }) {
       <PageHeader title="Privacy" sub="See what we keep about you, or ask us to delete your account." />
       <div className="grid gap-4">
         <Card title="Your data">
-          <p className="text-[13.5px] text-a-muted">Your profile, addresses, wishlist and saved looks. Orders will be listed here too once online checkout opens.</p>
+          <p className="text-[13.5px] text-a-muted">Your profile, addresses, wishlist, saved looks and orders.</p>
           <Button className="mt-3" onClick={() => api.myData().then((d) => setData(JSON.stringify(d, null, 2)), (x) => toast('error', (x as Error).message))}>Show my data</Button>
           {data && <pre className="mt-3 max-h-72 overflow-auto rounded-xl bg-a-raised p-3 text-[12px] break-all whitespace-pre-wrap" data-testid="my-data">{data}</pre>}
         </Card>

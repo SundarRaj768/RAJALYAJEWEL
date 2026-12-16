@@ -6,7 +6,7 @@
 
 export type Role = 'owner' | 'product_manager' | 'inventory_manager' | 'viewer';
 export type ProductStatus = 'draft' | 'active' | 'inactive' | 'archived';
-export type StockTxnType = 'opening' | 'received' | 'adjustment' | 'damaged' | 'reserved' | 'released' | 'returned';
+export type StockTxnType = 'opening' | 'received' | 'adjustment' | 'damaged' | 'reserved' | 'released' | 'returned' | 'sold';
 
 export const ROLE_LABEL: Record<Role, string> = {
   owner: 'Owner',
@@ -24,13 +24,16 @@ export type Capability =
   | 'stock.adjust'
   | 'users.manage'
   | 'settings.write'
-  | 'audit.read';
+  | 'audit.read'
+  | 'orders.read'
+  | 'orders.manage';
 
 const MATRIX: Record<Role, Capability[]> = {
-  owner: ['catalogue.read', 'catalogue.write', 'catalogue.delete', 'cost.read', 'cost.write', 'stock.adjust', 'users.manage', 'settings.write', 'audit.read'],
+  owner: ['catalogue.read', 'catalogue.write', 'catalogue.delete', 'cost.read', 'cost.write', 'stock.adjust', 'users.manage', 'settings.write', 'audit.read', 'orders.read', 'orders.manage'],
   product_manager: ['catalogue.read', 'catalogue.write', 'cost.read', 'cost.write'],
-  inventory_manager: ['catalogue.read', 'stock.adjust'],
-  viewer: ['catalogue.read'],
+  // orders hold customers' addresses: only the people who pack and ship them (and read-only viewers) see them
+  inventory_manager: ['catalogue.read', 'stock.adjust', 'orders.read', 'orders.manage'],
+  viewer: ['catalogue.read', 'orders.read'],
 };
 
 export const can = (role: Role | null | undefined, cap: Capability) => !!role && MATRIX[role].includes(cap);
@@ -157,6 +160,8 @@ export function applyStock(s: StockLevels, type: StockTxnType, quantity: number,
     case 'damaged': on -= quantity; dmg += quantity; signed = -quantity; break;
     case 'reserved': res += quantity; break;
     case 'released': res -= quantity; signed = -quantity; break;
+    // a shipped order: the reserved pieces leave the shop
+    case 'sold': on -= quantity; res -= quantity; signed = -quantity; break;
   }
   if (on < 0 || res < 0 || res > on) throw new StockError(`Not enough stock: ${s.on_hand} on hand, ${s.reserved} reserved`);
   return { on_hand: on, reserved: res, damaged: dmg, signed };

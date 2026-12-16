@@ -1,0 +1,165 @@
+import { useState } from 'react';
+import { Search } from 'lucide-react';
+import type { AdminOrderRow, OrderQuery } from '../../api';
+import { istDateTime, NEXT_STATUS, ORDER_STATUS_LABEL, PAYMENT_STATUS_LABEL } from '../../domain/orders';
+import type { AdminOrder, OrderStatus } from '../../domain/orders';
+import { STATUS_TONE } from '../../checkout/OrderPage';
+import { useApi, useSession } from '../session';
+import { Badge, Button, Empty, ErrorNote, Modal, PageHeader, Pagination, Select, TableSkeleton, TextArea, TextInput, rupees, useLoad, useToast } from '../ui';
+
+const PAGE = 20;
+const FILTERS: { value: OrderQuery['status'] | ''; label: string }[] = [
+  { value: 'open', label: 'Open orders' },
+  { value: 'pending_payment', label: ORDER_STATUS_LABEL.pending_payment },
+  { value: 'confirmed', label: ORDER_STATUS_LABEL.confirmed },
+  { value: 'packed', label: ORDER_STATUS_LABEL.packed },
+  { value: 'shipped', label: ORDER_STATUS_LABEL.shipped },
+  { value: 'delivered', label: ORDER_STATUS_LABEL.delivered },
+  { value: 'cancelled', label: ORDER_STATUS_LABEL.cancelled },
+  { value: '', label: 'All orders' },
+];
+const ACTION_LABEL: Partial<Record<OrderStatus, string>> = { confirmed: 'Confirm order', packed: 'Mark packed', shipped: 'Mark shipped', delivered: 'Mark delivered', cancelled: 'Cancel order' };
+
+export default function Orders() {
+  const api = useApi();
+  const [status, setStatus] = useState<OrderQuery['status'] | ''>('open');
+  const [search, setSearch] = useState('');
+  const [page, setPage] = useState(1);
+  const [openId, setOpenId] = useState<string | null>(null);
+  const list = useLoad(() => api.listOrders({ status: status || undefined, search, page, pageSize: PAGE }), [status, search, page]);
+
+  return (
+    <>
+      <PageHeader title="Orders" sub="Every order placed on the website. Prices and stock were checked by the database when the order was placed. Times are in IST." />
+      <div className="mb-4 grid gap-3 sm:grid-cols-[220px_minmax(0,1fr)]">
+        <Select label="Show" value={status} onChange={(e) => { setStatus(e.target.value as OrderQuery['status'] | ''); setPage(1); }}>
+          {FILTERS.map((f) => <option key={f.label} value={f.value}>{f.label}</option>)}
+        </Select>
+        <div className="relative">
+          <TextInput label="Search" placeholder="Order number, name or email" value={search} onChange={(e) => { setSearch(e.target.value); setPage(1); }} />
+          <Search size={15} className="pointer-events-none absolute right-3 bottom-3.5 text-a-muted" aria-hidden="true" />
+        </div>
+      </div>
+      {list.error ? <ErrorNote message={list.error} onRetry={list.reload} /> : !list.data ? <TableSkeleton /> : !list.data.rows.length ? (
+        <Empty title="No orders here">{status === 'open' ? 'New orders appear here as soon as they are placed.' : 'Try another filter.'}</Empty>
+      ) : (
+        <>
+          <div className="a-card overflow-x-auto">
+            <table className="w-full min-w-[720px] text-left text-[13.5px]" data-testid="orders-table">
+              <thead className="text-[12px] tracking-wide text-a-muted uppercase">
+                <tr className="border-b border-a-border"><th className="p-3">Order</th><th className="p-3">Placed</th><th className="p-3">Customer</th><th className="p-3">Pieces</th><th className="p-3 text-right">Total</th><th className="p-3">Status</th><th className="p-3">Payment</th></tr>
+              </thead>
+              <tbody>
+                {list.data.rows.map((o: AdminOrderRow) => (
+                  <tr key={o.id} className="cursor-pointer border-b border-a-border last:border-0 hover:bg-a-raised" onClick={() => setOpenId(o.id)}>
+                    <td className="p-3"><button type="button" className="font-medium text-a-accent" onClick={() => setOpenId(o.id)}>{o.order_number}</button></td>
+                    <td className="p-3 whitespace-nowrap">{istDateTime(o.placed_at)}</td>
+                    <td className="p-3">{o.contact_name}<span className="block text-[12px] text-a-muted">{o.contact_email}</span></td>
+                    <td className="p-3">{o.items}</td>
+                    <td className="p-3 text-right whitespace-nowrap">{rupees(o.total_minor)}</td>
+                    <td className="p-3"><Badge tone={STATUS_TONE[o.status]}>{ORDER_STATUS_LABEL[o.status]}</Badge></td>
+                    <td className="p-3"><Badge tone={o.payment_status === 'paid' ? 'ok' : 'neutral'}>{PAYMENT_STATUS_LABEL[o.payment_status]}</Badge></td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <Pagination page={page} pageSize={PAGE} total={list.data.total} onPage={setPage} />
+        </>
+      )}
+      {openId && <OrderDetail id={openId} onClose={() => setOpenId(null)} onChanged={list.reload} />}
+    </>
+  );
+}
+
+function OrderDetail({ id, onClose, onChanged }: { id: string; onClose: () => void; onChanged: () => void }) {
+  const api = useApi();
+  const { can } = useSession();
+  const toast = useToast();
+  const order = useLoad(() => api.getAdminOrder(id), [id]);
+  const [note, setNote] = useState('');
+  const [busy, setBusy] = useState<OrderStatus | null>(null);
+  const [noteError, setNoteError] = useState('');
+  const o: AdminOrder | null = order.data;
+
+  async function move(to: OrderStatus) {
+    if (!o) return;
+    if (to === 'cancelled' && note.trim().length < 3) {
+      setNoteError('Write the reason for cancelling (the customer sees it)');
+      return;
+    }
+    setBusy(to);
+    setNoteError('');
+    try {
+      await api.setOrderStatus(o.id, to, note.trim());
+      toast('ok', `${o.order_number}: ${ORDER_STATUS_LABEL[to]}`);
+      setNote('');
+      order.reload();
+      onChanged();
+    } catch (e) {
+      toast('error', (e as Error).message);
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  return (
+    <Modal wide open title={o ? `Order ${o.order_number}` : 'Order'} onClose={onClose}>
+      {order.error ? <ErrorNote message={order.error} onRetry={order.reload} /> : !o ? <TableSkeleton rows={4} /> : (
+        <div className="grid gap-5 text-[13.5px]" data-testid="order-detail">
+          <div className="flex flex-wrap items-center gap-2">
+            <Badge tone={STATUS_TONE[o.status]}>{ORDER_STATUS_LABEL[o.status]}</Badge>
+            <Badge tone={o.payment_status === 'paid' ? 'ok' : 'neutral'}>{PAYMENT_STATUS_LABEL[o.payment_status]}</Badge>
+            <span className="text-a-muted">Placed {istDateTime(o.placed_at)} IST{o.user_id ? ' · customer account' : ' · guest'}</span>
+          </div>
+          {o.status === 'pending_payment' && o.reservation_expires_at && (
+            <p className="rounded-2xl bg-a-accent-soft p-3">Pieces are held until {istDateTime(o.reservation_expires_at)} IST. If payment is not confirmed by then, the order is cancelled and the pieces go back on sale.</p>
+          )}
+          <div className="grid gap-4 md:grid-cols-2">
+            <section>
+              <h3 className="mb-1 font-medium">Customer</h3>
+              <p>{o.contact.full_name}<br /><a className="text-a-accent" href={`mailto:${o.contact.email}`}>{o.contact.email}</a><br /><a className="text-a-accent" href={`tel:${o.contact.phone.replace(/\s/g, '')}`}>{o.contact.phone}</a></p>
+            </section>
+            <section>
+              <h3 className="mb-1 font-medium">Deliver to</h3>
+              <p className="leading-relaxed">{o.address.full_name} · {o.address.phone}<br />{o.address.line1}{o.address.line2 ? `, ${o.address.line2}` : ''}{o.address.landmark ? ` (near ${o.address.landmark})` : ''}<br />{o.address.city}{o.address.district ? `, ${o.address.district}` : ''}, {o.address.state} {o.address.pincode}</p>
+            </section>
+          </div>
+          <section>
+            <h3 className="mb-1 font-medium">Pieces</h3>
+            <ul className="divide-y divide-a-border rounded-2xl border border-a-border">
+              {o.items.map((i) => (
+                <li key={`${i.sku}-${i.name}`} className="flex justify-between gap-3 p-3"><span>{i.name}<span className="block text-[12px] text-a-muted">{i.sku} · {i.quantity} × {rupees(i.unit_price_minor)}</span></span><span className="font-medium">{rupees(i.line_total_minor)}</span></li>
+              ))}
+            </ul>
+            <dl className="mt-2 grid gap-1">
+              <div className="flex justify-between"><dt>Subtotal</dt><dd>{rupees(o.subtotal_minor)}</dd></div>
+              <div className="flex justify-between"><dt>Delivery</dt><dd>{o.shipping_minor ? rupees(o.shipping_minor) : 'Free'}</dd></div>
+              {o.tax_minor != null && <div className="flex justify-between text-a-muted"><dt>{o.tax_included ? 'Includes GST' : 'GST'}</dt><dd>{rupees(o.tax_minor)}</dd></div>}
+              <div className="flex justify-between font-medium"><dt>Total</dt><dd>{rupees(o.total_minor)}</dd></div>
+            </dl>
+          </section>
+          <section>
+            <h3 className="mb-1 font-medium">History</h3>
+            <ol className="grid gap-1.5">
+              {o.events.map((e, i) => <li key={i}><b className="font-medium">{e.to_status ? ORDER_STATUS_LABEL[e.to_status] : 'Note'}</b> <span className="text-a-muted">· {istDateTime(e.at)}{e.note ? ` · ${e.note}` : ''}</span></li>)}
+            </ol>
+          </section>
+          {can('orders.manage') && NEXT_STATUS[o.status].length > 0 && (
+            <section className="rounded-2xl border border-a-border p-4">
+              <h3 className="mb-2 font-medium">Next step</h3>
+              <TextArea label="Note (optional; required to cancel)" rows={2} maxLength={500} value={note} error={noteError} onChange={(e) => setNote(e.target.value)}
+                hint="The customer sees this note on their order page." />
+              <div className="mt-3 flex flex-wrap gap-2">
+                {NEXT_STATUS[o.status].map((to) => (
+                  <Button key={to} tone={to === 'cancelled' ? 'danger' : 'primary'} busy={busy === to} disabled={!!busy} onClick={() => move(to)}>{ACTION_LABEL[to]}</Button>
+                ))}
+              </div>
+              {o.status === 'pending_payment' && <p className="mt-2 text-[12.5px] text-a-muted">Confirm only after you have arranged payment with the customer. Marking an order as paid comes with the payment options.</p>}
+            </section>
+          )}
+        </div>
+      )}
+    </Modal>
+  );
+}

@@ -16,20 +16,37 @@ import { contactOf, useSiteSettings } from '../state/siteSettings';
 import type { BagLine } from '../types';
 import { asset, formatPrice } from '../utils/format';
 import { cartItems, readBag, setPieceQuantity, writeBag } from './bag';
+import { OrderPage } from './OrderPage';
 
 const rupees = (minor: number) => formatPrice(minor / 100);
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
+const tokenOf = () => /^#\/?order\/([0-9a-f]{48})/.exec(window.location.hash)?.[1] ?? null;
+
 export default function CheckoutApp() {
+  const [token, setToken] = useState(tokenOf);
   useEffect(() => {
-    document.title = `Checkout · ${useSiteSettings.getState().name}`;
+    document.title = `${tokenOf() ? 'Your order' : 'Checkout'} · ${useSiteSettings.getState().name}`;
     startCustomerSync();
+    const on = () => setToken(tokenOf());
+    window.addEventListener('hashchange', on);
+    return () => window.removeEventListener('hashchange', on);
   }, []);
   return (
     <div className="account-root">
       <FeedbackProvider>
-        <Checkout />
+        {token ? <OrderPage token={token} /> : /^#\/?order\//.test(window.location.hash) ? <Shell><NotFound /></Shell> : <Checkout />}
       </FeedbackProvider>
+    </div>
+  );
+}
+
+function NotFound() {
+  return (
+    <div className="a-card mx-auto max-w-[520px] p-8 text-center">
+      <h1 className="font-serif text-[30px]">Order not found</h1>
+      <p className="mt-2 text-[14px] text-a-muted">Please use the full link from your order confirmation, or sign in to see your orders.</p>
+      <a href="#/account/orders" className="mt-5 inline-flex min-h-11 items-center rounded-full bg-a-accent px-6 text-[14px] text-a-accent-ink">My orders</a>
     </div>
   );
 }
@@ -75,6 +92,9 @@ function Checkout() {
   const [saveToAccount, setSaveToAccount] = useState(true);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [guest, setGuest] = useState({ full_name: '', email: '', phone: '' });
+  const [placing, setPlacing] = useState(false);
+  // one key per checkout visit: a double tap or a retry never makes two orders
+  const [orderKey] = useState(() => (crypto.randomUUID ? crypto.randomUUID() : `${Date.now()}-${Math.random().toString(16).slice(2)}`));
 
   useEffect(() => void getCustomerApi().then(setApi), []);
   // saved addresses for signed-in shoppers
@@ -140,6 +160,42 @@ function Checkout() {
     if (chosen === 'new') Object.assign(e, validateAddress(draft));
     setErrors(e);
     return !Object.keys(e).length;
+  }
+
+  async function placeOrder() {
+    if (!quote || !address) return;
+    if (!checkDetails()) {
+      toast('error', 'Please check the highlighted details');
+      return;
+    }
+    setPlacing(true);
+    try {
+      const backend = await getBackend();
+      const contact = customer
+        ? { full_name: customer.full_name || address.full_name, email: customer.email, phone: customer.phone || address.phone }
+        : { full_name: guest.full_name.trim(), email: guest.email.trim(), phone: guest.phone.trim() };
+      const r = await backend.placeOrder({
+        items: cartItems(bag, false).map(({ product_id, quantity }) => ({ product_id, quantity })),
+        contact, address, expected_total_minor: quote.total_minor, idempotency_key: orderKey,
+      });
+      if (r.ok) {
+        if (customer && chosen === 'new' && saveToAccount && api) await api.saveAddress(draft).catch(() => {});
+        writeBag([]);
+        window.location.hash = `#/order/${r.token}`;
+        return;
+      }
+      if (r.quote) setQuote(r.quote);
+      if (r.fields) {
+        const mapped: Record<string, string> = {};
+        for (const [k, v] of Object.entries(r.fields)) mapped[k.startsWith('address.') ? k.slice(8) : `guest_${k === 'full_name' ? 'name' : k}`] = v;
+        setErrors(mapped);
+      }
+      toast('error', r.message);
+    } catch (e) {
+      toast('error', (e as Error).message || 'Could not place the order. Please try again.');
+    } finally {
+      setPlacing(false);
+    }
   }
 
   if (!catalogueReady) return <Shell><p role="status" className="py-20 text-center text-a-muted">Loading your bag…</p></Shell>;
@@ -222,16 +278,7 @@ function Checkout() {
                 onUseAvailable={(siteId, n) => changeBag(setPieceQuantity(bag, siteId, n))}
                 canSetQty={(siteId) => !!standaloneQty(siteId)} />
             )}
-            <PlaceOrder quote={quote} onContinue={() => {
-              if (!checkDetails()) {
-                toast('error', 'Please check the highlighted details');
-                return;
-              }
-              if (customer && chosen === 'new' && saveToAccount && api) {
-                api.saveAddress(draft).then(() => api.listAddresses().then(setAddresses)).catch(() => {});
-              }
-              toast('ok', 'Details look good. Payment options are being set up by the store.');
-            }} />
+            <PlaceOrder quote={quote} placing={placing} onPlace={placeOrder} />
           </div>
           <p className="mt-3 flex items-center gap-1.5 px-1 text-[12px] text-a-muted"><Lock size={12} /> Prices and stock are checked by the store, not by your browser.</p>
         </aside>
@@ -310,7 +357,7 @@ function Row({ label, value, muted, testid }: { label: string; value: string; mu
   );
 }
 
-function PlaceOrder({ quote, onContinue }: { quote: Quote | null; onContinue: () => void }) {
+function PlaceOrder({ quote, placing, onPlace }: { quote: Quote | null; placing: boolean; onPlace: () => void }) {
   const site = useSiteSettings();
   const contact = contactOf(site.content);
   const closed = !quote || quote.problems.includes('ordering_closed') || quote.problems.includes('shipping_not_set');
@@ -329,8 +376,10 @@ function PlaceOrder({ quote, onContinue }: { quote: Quote | null; onContinue: ()
   }
   return (
     <div className="mt-5">
-      <Button tone="primary" className="w-full" disabled={!quote.can_checkout} onClick={onContinue}>Continue to payment</Button>
-      {!quote.can_checkout && <p className="mt-2 text-[12px] text-a-muted">Fix the items marked above to continue.</p>}
+      <Button tone="primary" className="w-full" busy={placing} disabled={!quote.can_checkout} onClick={onPlace} data-testid="place-order">Place order · {rupees(quote.total_minor)}</Button>
+      {!quote.can_checkout
+        ? <p className="mt-2 text-[12px] text-a-muted">Fix the items marked above to continue.</p>
+        : <p className="mt-2 text-[12px] text-a-muted">Your pieces are held for you once the order is placed. The store will contact you to arrange payment; nothing is charged on this page.</p>}
     </div>
   );
 }

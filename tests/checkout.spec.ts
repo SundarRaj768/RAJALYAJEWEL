@@ -88,7 +88,7 @@ test('owner settings drive delivery, free delivery and GST', async ({ page, view
   await expect(page.getByTestId('quote-shipping')).toHaveText('Free');
   await expect(page.getByTestId('quote-total')).toHaveText(rupees(cheap * 2));
   // a guest must fill in their details and a valid address
-  await page.getByRole('button', { name: 'Continue to payment' }).click();
+  await page.getByTestId('place-order').click();
   await expect(page.getByText('Enter a valid email')).toBeVisible();
   await expect(page.getByText('Enter a 6-digit PIN code')).toBeVisible();
   await page.screenshot({ path: 'screenshots/checkout-desktop.png', fullPage: true });
@@ -103,10 +103,10 @@ test('stock is checked by the backend and the shopper can fix the quantity', asy
   await bagWith(page, [{ kind: 'item', productId: 'rg-tara-solitaire', quantity: 5 }]);
   await page.goto('/#/checkout');
   await expect(page.getByText('Only 2 available.')).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Continue to payment' })).toBeDisabled();
+  await expect(page.getByTestId('place-order')).toBeDisabled();
   await page.getByRole('button', { name: 'Use 2' }).click();
   await expect(page.getByText('Only 2 available.')).toHaveCount(0);
-  await expect(page.getByRole('button', { name: 'Continue to payment' })).toBeEnabled();
+  await expect(page.getByTestId('place-order')).toBeEnabled();
   expect(await page.evaluate(() => JSON.parse(localStorage.getItem('ai-bag-v1')!)[0].quantity)).toBe(2);
 });
 
@@ -124,11 +124,11 @@ test('a price change after the bag was filled is pointed out, never charged sile
   });
   await page.goto('/#/checkout');
   await expect(page.getByText('The price has changed since you added it.')).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Continue to payment' })).toBeDisabled();
+  await expect(page.getByTestId('place-order')).toBeDisabled();
   await page.getByRole('button', { name: 'Use today’s prices' }).click();
   await expectToast(page, 'Updated to today’s prices');
   await expect(page.getByText('The price has changed since you added it.')).toHaveCount(0);
-  await expect(page.getByRole('button', { name: 'Continue to payment' })).toBeEnabled();
+  await expect(page.getByTestId('place-order')).toBeEnabled();
 });
 
 test('a complete look is priced piece by piece', async ({ page }) => {

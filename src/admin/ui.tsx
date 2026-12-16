@@ -95,7 +95,7 @@ export function Badge({ tone = 'neutral', children }: { tone?: 'neutral' | 'ok' 
   return <span className={`inline-flex items-center gap-1 whitespace-nowrap rounded-full border px-2.5 py-0.5 text-[11.5px] font-medium ${t}`}>{children}</span>;
 }
 export const STATUS_TONE = { active: 'ok', draft: 'neutral', inactive: 'warn', archived: 'danger' } as const;
-export const TXN_LABEL: Record<string, string> = { opening: 'Opening stock', received: 'Received', adjustment: 'Adjustment', damaged: 'Damaged', reserved: 'Reserved', released: 'Released', returned: 'Returned' };
+export const TXN_LABEL: Record<string, string> = { opening: 'Opening stock', received: 'Received', adjustment: 'Adjustment', damaged: 'Damaged', reserved: 'Reserved', released: 'Released', returned: 'Returned', sold: 'Sold (shipped)' };
 export const STOCK_LABEL = { in_stock: 'In stock', low_stock: 'Low stock', out_of_stock: 'Out of stock', made_to_order: 'Made to order' } as const;
 export const STOCK_TONE = { in_stock: 'ok', low_stock: 'warn', out_of_stock: 'danger', made_to_order: 'accent' } as const;
 

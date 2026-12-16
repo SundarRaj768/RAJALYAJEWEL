@@ -23,6 +23,10 @@ export interface CheckoutSettings {
   prices_include_tax: boolean;
   /** Smallest order accepted, in paise. */
   min_order_minor: number;
+  /** Order numbers look like PREFIX-2026-000001. */
+  order_prefix: string;
+  /** How long an unpaid order holds its pieces. */
+  reservation_minutes: number;
 }
 
 export const DEFAULT_CHECKOUT: CheckoutSettings = {
@@ -33,6 +37,8 @@ export const DEFAULT_CHECKOUT: CheckoutSettings = {
   gst_registered: false,
   prices_include_tax: true,
   min_order_minor: 0,
+  order_prefix: 'ORD',
+  reservation_minutes: 30,
 };
 
 export const MAX_QTY = 9;
@@ -181,5 +187,7 @@ export function validateCheckoutSettings(s: CheckoutSettings): Record<string, st
   if (!money(s.free_shipping_above_minor)) e.free_shipping_above_minor = 'Enter an amount from ₹0, or leave empty';
   if (!money(s.min_order_minor)) e.min_order_minor = 'Enter an amount from ₹0';
   if (s.checkout_enabled && s.shipping_fee_minor == null) e.checkout_enabled = 'Set the delivery charge first (₹0 for free delivery)';
+  if (!/^[A-Z]{2,5}$/.test(s.order_prefix)) e.order_prefix = 'Use 2 to 5 capital letters, e.g. EL';
+  if (!Number.isInteger(s.reservation_minutes) || s.reservation_minutes < 5 || s.reservation_minutes > 1440) e.reservation_minutes = 'Between 5 and 1440 minutes';
   return e;
 }

@@ -95,6 +95,15 @@ export default function CheckoutSettingsPage() {
           </div>
         </Card>
 
+        <Card title="Orders">
+          <div className="grid gap-3 sm:grid-cols-2">
+            <TextInput label="Order number prefix" maxLength={5} disabled={!editable} value={s.order_prefix} error={errors.order_prefix}
+              hint={`Orders look like ${s.order_prefix || 'ORD'}-2026-000001`} onChange={(e) => set({ order_prefix: e.target.value.toUpperCase().replace(/[^A-Z]/g, '') })} />
+            <TextInput label="Hold unpaid orders for (minutes)" inputMode="numeric" disabled={!editable} value={String(s.reservation_minutes)} error={errors.reservation_minutes}
+              hint="Pieces in an unpaid order are kept aside this long, then go back on sale." onChange={(e) => set({ reservation_minutes: Number(e.target.value.replace(/\D/g, '')) || 0 })} />
+          </div>
+        </Card>
+
         <Card title="States you deliver to">
           <p className="mb-3 text-[13px] text-a-muted">{s.ship_states.length ? `${s.ship_states.length} selected` : 'None selected: all of India.'}</p>
           <div className="flex flex-wrap gap-1.5" role="group" aria-label="States you deliver to">

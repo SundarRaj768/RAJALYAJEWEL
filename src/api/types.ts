@@ -1,3 +1,4 @@
+import type { AdminOrder, OrderStatus, OrderSummary, OrderView, PaymentStatus, PlaceOrderInput, PlaceOrderResult } from '../domain/orders';
 import type { CartItemIn, CheckoutSettings, Quote } from '../domain/checkout';
 import type { ProductInput, ProductStatus, Role, StockTxnType } from '../domain/rules';
 import type { ThemeSetting } from '../theme/presets';
@@ -329,4 +330,19 @@ export interface Backend {
   quoteCart(items: CartItemIn[], state?: string | null): Promise<Quote>;
   getCheckoutSettings(): Promise<CheckoutSettings>;
   saveCheckoutSettings(s: CheckoutSettings): Promise<void>;
+  // Phase 4.3: orders
+  placeOrder(input: PlaceOrderInput): Promise<PlaceOrderResult>;
+  /** by the order's secret link; null when it does not exist */
+  getOrder(token: string): Promise<OrderView | null>;
+  /** the signed-in customer's own orders */
+  listMyOrders(): Promise<OrderSummary[]>;
+  listOrders(q: OrderQuery): Promise<Page<AdminOrderRow>>;
+  getAdminOrder(id: string): Promise<AdminOrder>;
+  setOrderStatus(id: string, to: OrderStatus, note: string): Promise<void>;
+}
+
+export interface OrderQuery { status?: OrderStatus | 'open'; search?: string; page: number; pageSize: number }
+export interface AdminOrderRow {
+  id: string; order_number: string; placed_at: string; contact_name: string; contact_email: string;
+  total_minor: number; status: OrderStatus; payment_status: PaymentStatus; items: number;
 }

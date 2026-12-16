@@ -94,6 +94,16 @@ const read = (): DCustomer[] => {
     return [];
   }
 };
+/** Demo only: who is signed in as a customer in this browser (the demo shop reads it the way the database reads the login). */
+export function demoCustomerSession(): { id: string; email: string } | null {
+  try {
+    const id = localStorage.getItem(SESSION);
+    const c = id ? read().find((x) => x.id === id) : null;
+    return c ? { id: c.id, email: c.email } : null;
+  } catch {
+    return null;
+  }
+}
 const write = (all: DCustomer[]) => {
   try {
     localStorage.setItem(KEY, JSON.stringify(all));
@@ -230,7 +240,15 @@ class DemoCustomerApi implements CustomerApi {
     if (!c) throw new ApiError('Please sign in again', 'auth');
     const { password: _p, ...rest } = c;
     void _p;
-    return rest;
+    // orders live in the demo shop's data, keyed by this customer
+    let orders: unknown[] = [];
+    try {
+      const shop = JSON.parse(localStorage.getItem('ai-demo-db-v1') ?? '{}') as { orders?: { user_id: string | null; order_number: string; placed_at: string; status: string; total_minor: number }[] };
+      orders = (shop.orders ?? []).filter((o) => o.user_id === c.id).map(({ order_number, placed_at, status, total_minor }) => ({ order_number, placed_at, status, total_minor }));
+    } catch {
+      /* no shop data */
+    }
+    return { ...rest, orders };
   }
 }
 

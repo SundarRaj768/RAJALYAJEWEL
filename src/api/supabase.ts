@@ -1,3 +1,4 @@
+import type { AdminOrder, OrderStatus, OrderSummary, OrderView, PlaceOrderInput, PlaceOrderResult } from '../domain/orders';
 import { validateCheckoutSettings } from '../domain/checkout';
 import type { CartItemIn, CheckoutSettings, Quote } from '../domain/checkout';
 /**
@@ -12,7 +13,7 @@ import type { ProductInput, ProductStatus, Role, StockTxnType } from '../domain/
 import { sanitizeTheme } from '../theme/presets';
 import { ApiError } from './types';
 import type {
-  AdminCategory, AdminCollection, AdminProduct, AuditEntry, Backend, BrandModel, BrandSettings, ContentEntry, DashboardMetrics,
+  AdminOrderRow, OrderQuery, AdminCategory, AdminCollection, AdminProduct, AuditEntry, Backend, BrandModel, BrandSettings, ContentEntry, DashboardMetrics,
   MediaAsset, MediaKind, ModelPose, Page, Placement, PlacementInput, ProductQuery, PublicCatalogue, PublicPlacement, PublicProduct,
   ShowroomConfig, ShowroomSettings, StaffUser, StockTxn, UploadMeta,
 } from './types';
@@ -484,7 +485,7 @@ export class SupabaseBackend implements Backend {
   }
   async getCheckoutSettings() {
     const r = check(await this.db.from('checkout_settings')
-      .select('checkout_enabled, shipping_fee_minor, free_shipping_above_minor, ship_states, gst_registered, prices_include_tax, min_order_minor').eq('id', 1).single());
+      .select('checkout_enabled, shipping_fee_minor, free_shipping_above_minor, ship_states, gst_registered, prices_include_tax, min_order_minor, order_prefix, reservation_minutes').eq('id', 1).single());
     return r as CheckoutSettings;
   }
   async saveCheckoutSettings(next: CheckoutSettings) {
@@ -492,6 +493,51 @@ export class SupabaseBackend implements Backend {
     if (Object.keys(errors).length) throw new ApiError(Object.values(errors)[0], 'invalid', errors);
     const rows = check(await this.db.from('checkout_settings').update({ ...next, ship_states: [...new Set(next.ship_states)] }).eq('id', 1).select('id')) as unknown[];
     if (!rows.length) throw new ApiError('Only the owner can change checkout settings', 'forbidden');
+  }
+  // ---------------------------------------------------------------- Phase 4.3: orders (place_order / set_order_status do the work in the database)
+  async placeOrder(input: PlaceOrderInput) {
+    const r = await this.db.rpc('place_order', {
+      p_items: input.items, p_contact: input.contact, p_address: input.address, p_expected_total: input.expected_total_minor, p_key: input.idempotency_key,
+    });
+    return check(r) as PlaceOrderResult;
+  }
+  async getOrder(token: string) {
+    return (check(await this.db.rpc('get_order', { p_token: token })) as OrderView | null) ?? null;
+  }
+  async listMyOrders() {
+    const { data } = await this.db.auth.getUser();
+    if (!data.user) return [];
+    const rows = check(await this.db.from('orders')
+      .select('order_number, public_token, status, payment_status, placed_at, total_minor, order_items(quantity)')
+      .eq('user_id', data.user.id).order('placed_at', { ascending: false }).range(0, 199)) as {
+        order_number: string; public_token: string; status: OrderStatus; payment_status: OrderSummary['payment_status']; placed_at: string; total_minor: number; order_items: { quantity: number }[];
+      }[];
+    return rows.map((o) => ({
+      order_number: o.order_number, token: o.public_token, status: o.status, payment_status: o.payment_status, placed_at: o.placed_at,
+      total_minor: Number(o.total_minor), items: o.order_items.reduce((n, i) => n + i.quantity, 0),
+    }));
+  }
+  async listOrders(q: OrderQuery) {
+    await this.db.rpc('expire_unpaid_orders');
+    let query = this.db.from('orders')
+      .select('id, order_number, placed_at, contact_name, contact_email, total_minor, status, payment_status, order_items(quantity)', { count: 'exact' })
+      .order('placed_at', { ascending: false }).range((q.page - 1) * q.pageSize, q.page * q.pageSize - 1);
+    if (q.status === 'open') query = query.not('status', 'in', '(delivered,cancelled)');
+    else if (q.status) query = query.eq('status', q.status);
+    const term = (q.search ?? '').trim().replace(/[%,()*]/g, '');
+    if (term) query = query.or(`order_number.ilike.%${term}%,contact_email.ilike.%${term}%,contact_name.ilike.%${term}%`);
+    const r = await query;
+    const rows = check(r) as (Omit<AdminOrderRow, 'items'> & { order_items: { quantity: number }[] })[];
+    return {
+      rows: rows.map(({ order_items, ...o }) => ({ ...o, total_minor: Number(o.total_minor), items: order_items.reduce((n, i) => n + i.quantity, 0) })),
+      total: r.count ?? rows.length,
+    };
+  }
+  async getAdminOrder(id: string) {
+    return check(await this.db.rpc('admin_order', { p_order: id })) as AdminOrder;
+  }
+  async setOrderStatus(id: string, to: OrderStatus, note: string) {
+    check(await this.db.rpc('set_order_status', { p_order: id, p_to: to, p_note: note }));
   }
 }
 

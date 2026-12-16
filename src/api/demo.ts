@@ -12,9 +12,13 @@ import type { Capability, ProductInput, ProductStatus, Role, StockTxnType } from
 import { DEFAULT_THEME, sanitizeTheme } from '../theme/presets';
 import { DEFAULT_CHECKOUT, quoteCart, validateCheckoutSettings } from '../domain/checkout';
 import type { CartItemIn, CheckoutSettings } from '../domain/checkout';
+import { canMove, formatOrderNumber, istYear, newToken, validateContact } from '../domain/orders';
+import type { AdminOrder, OrderStatus, OrderSummary, OrderView, PlaceOrderInput, PlaceOrderResult } from '../domain/orders';
+import { demoCustomerSession, validateAddress } from './customer';
 import { brand as defaults } from '../config/brand';
 import { ApiError } from './types';
 import type {
+  AdminOrderRow, OrderQuery,
   AdminCategory, AdminCollection, AdminProduct, AuditEntry, Backend, BrandModel, BrandSettings, ContentEntry, DashboardMetrics,
   MediaAsset, MediaKind, ModelPose, Page, Placement, PlacementInput, ProductQuery, PublicCatalogue, ShowroomSettings, StaffUser, StockTxn, UploadMeta,
 } from './types';
@@ -55,6 +59,14 @@ interface DB {
   showroom?: ShowroomSettings;
   // Phase 4.2
   checkout?: CheckoutSettings;
+  // Phase 4.3
+  orders?: DOrder[];
+  orderCounters?: Record<string, number>;
+}
+interface DOrder extends AdminOrder {
+  idempotency_key: string;
+  /** pieces held from stock, per product */
+  reserved: Record<string, number>;
 }
 type PartB = Required<Pick<DB, 'media' | 'models' | 'poses' | 'placements' | 'content' | 'showroom'>>;
 
@@ -844,22 +856,169 @@ export class DemoBackend implements Backend {
       if (!p) return undefined;
       const inv = db.inventory[p.id] ?? { on_hand: 0, reserved: 0, damaged: 0 };
       return { id: p.id, name: p.name, sku: p.sku, effective_price_minor: promoActive(p) ? p.promo_price_minor! : p.price_minor, tax_rate_bp: p.tax_rate_bp, available: inv.on_hand - inv.reserved, made_to_order: p.made_to_order };
-    }, db.checkout ?? DEFAULT_CHECKOUT, state);
+    }, { ...DEFAULT_CHECKOUT, ...db.checkout }, state);
     return delay(q);
   }
   async getCheckoutSettings() {
     const db = load();
     this.require(db, 'catalogue.read');
-    return delay(clone(db.checkout ?? DEFAULT_CHECKOUT));
+    return delay(clone({ ...DEFAULT_CHECKOUT, ...db.checkout }));
   }
   async saveCheckoutSettings(next: CheckoutSettings) {
     const db = load();
     const u = this.require(db, 'settings.write');
     const errors = validateCheckoutSettings(next);
     if (Object.keys(errors).length) throw new ApiError(Object.values(errors)[0], 'invalid', errors);
-    const before = db.checkout ?? DEFAULT_CHECKOUT;
+    const before = { ...DEFAULT_CHECKOUT, ...db.checkout };
     db.checkout = { ...next, ship_states: [...new Set(next.ship_states)] };
     this.audit(db, u, 'settings.checkout', 'checkout_settings', '1', before, db.checkout);
+    save(db);
+  }
+  // ---------------------------------------------------------------- Phase 4.3: orders (same rules as place_order / set_order_status in SQL)
+  private moveOrderStock(db: DB, productId: string, type: 'reserved' | 'released' | 'sold', qty: number, reason: string) {
+    if (qty <= 0) return;
+    const inv = db.inventory[productId] ?? { on_hand: 0, reserved: 0, damaged: 0 };
+    const next = applyStock(inv, type, qty, reason);
+    db.inventory[productId] = { on_hand: next.on_hand, reserved: next.reserved, damaged: next.damaged };
+    db.transactions.unshift({ id: uid(), product_id: productId, txn_type: type, quantity: next.signed, on_hand_after: next.on_hand, reserved_after: next.reserved, reason, created_at: now() } as DB['transactions'][number]);
+  }
+  private expireOrders(db: DB) {
+    let n = 0;
+    for (const o of db.orders ?? []) {
+      if (o.status === 'pending_payment' && o.payment_status === 'unpaid' && o.reservation_expires_at && o.reservation_expires_at < now()) {
+        for (const [pid, q] of Object.entries(o.reserved)) this.moveOrderStock(db, pid, 'released', q, `Order ${o.order_number} expired unpaid`);
+        o.reserved = {};
+        o.status = 'cancelled';
+        o.cancel_reason = 'Payment was not received in time';
+        o.reservation_expires_at = null;
+        o.events.push({ at: now(), kind: 'expired', to_status: 'cancelled', note: 'Payment was not received in time; the pieces were released.' });
+        n++;
+      }
+    }
+    return n;
+  }
+  private orderView(o: DOrder): OrderView {
+    return {
+      order_number: o.order_number, token: o.token, status: o.status, payment_status: o.payment_status, placed_at: o.placed_at,
+      reservation_expires_at: o.reservation_expires_at, contact: o.contact, address: o.address, items: o.items,
+      subtotal_minor: o.subtotal_minor, shipping_minor: o.shipping_minor, tax_minor: o.tax_minor, tax_included: o.tax_included, total_minor: o.total_minor,
+      events: o.events,
+    };
+  }
+  async placeOrder(input: PlaceOrderInput): Promise<PlaceOrderResult> {
+    const db = load();
+    db.orders ??= [];
+    db.orderCounters ??= {};
+    const me = demoCustomerSession();
+    const email = (me ? me.email : input.contact.email).trim().toLowerCase();
+    if (input.idempotency_key.length < 8 || input.idempotency_key.length > 80) return delay({ ok: false, reason: 'invalid', message: 'Please reload the page and try again' });
+    const existing = db.orders.find((o) => o.idempotency_key === input.idempotency_key);
+    if (existing) {
+      return delay(existing.contact.email === email ? { ok: true, order_number: existing.order_number, token: existing.token } : { ok: false, reason: 'invalid', message: 'Please reload the page and try again' });
+    }
+    this.expireOrders(db);
+    const fields: Record<string, string> = {};
+    for (const [k, v] of Object.entries(validateContact({ ...input.contact, email }))) fields[k] = v;
+    for (const [k, v] of Object.entries(validateAddress(input.address))) fields[`address.${k}`] = v;
+    if (Object.keys(fields).length) return delay({ ok: false, reason: 'invalid', message: 'Please check your details', fields });
+    const hourAgo = new Date(Date.now() - 3600_000).toISOString();
+    if (db.orders.filter((o) => o.status === 'pending_payment' && o.contact.email === email && o.placed_at > hourAgo).length >= 3) {
+      return delay({ ok: false, reason: 'too_many_pending', message: 'You already have unpaid orders waiting. Please complete or wait for them before placing another.' });
+    }
+    save(db);
+    const q = await this.quoteCart(input.items, input.address.state);
+    if (!q.can_checkout) return { ok: false, reason: 'quote', message: 'Your bag needs a look before ordering', quote: q };
+    if (q.total_minor !== input.expected_total_minor) return { ok: false, reason: 'total_changed', message: 'The total has changed. Please check it before ordering.', quote: q };
+
+    const db2 = load();
+    db2.orders ??= [];
+    db2.orderCounters ??= {};
+    const s = { ...DEFAULT_CHECKOUT, ...db2.checkout };
+    const year = istYear();
+    const n = (db2.orderCounters[year] ?? 0) + 1;
+    db2.orderCounters[year] = n;
+    const number = formatOrderNumber(s.order_prefix, year, n);
+    const reserved: Record<string, number> = {};
+    for (const l of q.lines) {
+      const p = db2.products.find((x) => x.id === l.product_id)!;
+      const inv = db2.inventory[p.id] ?? { on_hand: 0, reserved: 0, damaged: 0 };
+      const avail = inv.on_hand - inv.reserved;
+      if (!p.made_to_order && avail < l.quantity) return { ok: false, reason: 'stock_changed', message: 'Someone has just bought one of these pieces. Please check your bag.', quote: await this.quoteCart(input.items, input.address.state) };
+      const hold = Math.min(l.quantity, Math.max(0, avail));
+      this.moveOrderStock(db2, p.id, 'reserved', hold, `Order ${number}`);
+      if (hold) reserved[p.id] = hold;
+    }
+    const t = now();
+    const order: DOrder = {
+      id: uid(), user_id: me?.id ?? null, order_number: number, token: newToken(), idempotency_key: input.idempotency_key, status: 'pending_payment', payment_status: 'unpaid',
+      placed_at: t, reservation_expires_at: new Date(Date.now() + s.reservation_minutes * 60_000).toISOString(),
+      contact: { full_name: input.contact.full_name.trim(), email, phone: input.contact.phone.trim() }, address: { ...input.address },
+      items: q.lines.map((l) => ({ product_id: l.product_id, sku: l.sku, name: l.name, unit_price_minor: l.unit_price_minor, quantity: l.quantity, line_total_minor: l.line_total_minor })),
+      subtotal_minor: q.subtotal_minor, shipping_minor: q.shipping_minor ?? 0, tax_minor: q.tax_minor, tax_included: q.tax_included, total_minor: q.total_minor,
+      events: [{ at: t, kind: 'placed', to_status: 'pending_payment', note: 'Order placed' }], cancel_reason: '', reserved,
+    };
+    db2.orders.unshift(order);
+    this.audit(db2, null, 'order.placed', 'orders', order.id, null, { order_number: number, total_minor: q.total_minor });
+    save(db2);
+    return { ok: true, order_number: number, token: order.token };
+  }
+  async getOrder(token: string) {
+    const db = load();
+    if (this.expireOrders(db)) save(db);
+    const o = /^[0-9a-f]{48}$/.test(token) ? (db.orders ?? []).find((x) => x.token === token) : undefined;
+    return delay(o ? this.orderView(o) : null);
+  }
+  async listMyOrders(): Promise<OrderSummary[]> {
+    const db = load();
+    const me = demoCustomerSession();
+    if (!me) return delay([]);
+    return delay((db.orders ?? []).filter((o) => o.user_id === me.id).map((o) => ({
+      order_number: o.order_number, token: o.token, status: o.status, payment_status: o.payment_status, placed_at: o.placed_at, total_minor: o.total_minor,
+      items: o.items.reduce((n, i) => n + i.quantity, 0),
+    })));
+  }
+  async listOrders(q: OrderQuery) {
+    const db = load();
+    this.require(db, 'orders.read');
+    if (this.expireOrders(db)) save(db);
+    const term = (q.search ?? '').trim().toLowerCase();
+    const rows = (db.orders ?? []).filter((o) =>
+      (!q.status || (q.status === 'open' ? !['delivered', 'cancelled'].includes(o.status) : o.status === q.status)) &&
+      (!term || o.order_number.toLowerCase().includes(term) || o.contact.email.includes(term) || o.contact.full_name.toLowerCase().includes(term)));
+    const page: AdminOrderRow[] = rows.slice((q.page - 1) * q.pageSize, q.page * q.pageSize).map((o) => ({
+      id: o.id, order_number: o.order_number, placed_at: o.placed_at, contact_name: o.contact.full_name, contact_email: o.contact.email,
+      total_minor: o.total_minor, status: o.status, payment_status: o.payment_status, items: o.items.reduce((n, i) => n + i.quantity, 0),
+    }));
+    return delay({ rows: page, total: rows.length });
+  }
+  async getAdminOrder(id: string): Promise<AdminOrder> {
+    const db = load();
+    this.require(db, 'orders.read');
+    const o = (db.orders ?? []).find((x) => x.id === id);
+    if (!o) throw new ApiError('Order not found', 'not_found');
+    const { idempotency_key: _k, reserved: _r, ...rest } = o;
+    void _k;
+    void _r;
+    return delay(clone(rest));
+  }
+  async setOrderStatus(id: string, to: OrderStatus, note: string) {
+    const db = load();
+    const u = this.require(db, 'orders.manage');
+    const o = (db.orders ?? []).find((x) => x.id === id);
+    if (!o) throw new ApiError('Order not found', 'not_found');
+    if (/[<>]/.test(note) || note.length > 500) throw new ApiError('Notes cannot contain < or > and must be under 500 characters', 'invalid');
+    if (!canMove(o.status, to)) throw new ApiError(`An order that is ${o.status.replace('_', ' ')} cannot become ${to.replace('_', ' ')}`, 'invalid');
+    if (to === 'cancelled' && note.trim().length < 3) throw new ApiError('Give a reason for cancelling', 'invalid', { note: 'Give a reason for cancelling' });
+    if (to === 'cancelled' || to === 'shipped') {
+      for (const [pid, q] of Object.entries(o.reserved)) this.moveOrderStock(db, pid, to === 'cancelled' ? 'released' : 'sold', q, `Order ${o.order_number} ${to}`);
+      o.reserved = {};
+    }
+    const before = o.status;
+    o.status = to;
+    if (to !== 'pending_payment') o.reservation_expires_at = null;
+    if (to === 'cancelled') o.cancel_reason = note.trim();
+    o.events.push({ at: now(), kind: 'status', to_status: to, note: note.trim() });
+    this.audit(db, u, `order.${to}`, 'orders', o.id, { status: before }, { status: to, note });
     save(db);
   }
 }
