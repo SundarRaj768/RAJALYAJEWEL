@@ -6,6 +6,7 @@ import { ProductActions } from '../components/ProductActions';
 import { TryOnButton } from '../tryon/TryOnButton';
 import { ZoomImage } from '../components/ZoomImage';
 import { WearButton } from '../components/WearButton';
+import { wearMode } from './wear';
 import { useShowroom } from '../state/ShowroomContext';
 import { useLook } from '../state/lookStore';
 import { asset, formatPrice } from '../utils/format';
@@ -32,8 +33,8 @@ export function ProductPanel({ category, index, onIndex, onClose }: Props) {
   // while a piece is shown on the model, moving to another piece shows that one instead
   useEffect(() => {
     if (!wearId || !product || wearId === product.id) return;
-    if (product.overlay) {
-      select(product);
+    if (wearMode(product)) {
+      if (product.overlay) select(product);
       setWearId(product.id);
     } else setWearId(null);
   }, [product, wearId, setWearId, select]);

@@ -6,6 +6,10 @@ import { ModelStage } from '../studio/ModelStage';
 import { useLook } from '../state/lookStore';
 import { usePrefersReducedMotion } from '../hooks/useMediaQuery';
 import { asset } from '../utils/format';
+import { useShowroom } from '../state/ShowroomContext';
+import { BrandWear } from './BrandWear';
+import { useTryOnAssetsVersion, wearMode } from './wear';
+import type { Product } from '../types';
 
 interface Props {
   spot: DisplaySpot;
@@ -22,6 +26,16 @@ export const DisplayCase = forwardRef<HTMLDivElement, Props>(function DisplayCas
   ref,
 ) {
   const items = productsFor(spot.category).slice(0, spot.kind === 'cabinet' ? CABINET_SLOTS.length : 1);
+  useTryOnAssetsVersion();
+  const { setProductIndex, setWearId } = useShowroom();
+  const pick = useLook((s) => s.select);
+  // once a display is open, each piece in it can be tapped: it goes on the model in the arch
+  const wear = (p: Product, i: number) => {
+    setProductIndex(i);
+    if (!wearMode(p)) return;
+    if (p.overlay) pick(p);
+    setWearId(p.id);
+  };
 
   return (
     <div
@@ -99,9 +113,36 @@ export const DisplayCase = forwardRef<HTMLDivElement, Props>(function DisplayCas
           {label}
         </span>
       </button>
+
+      {active && spot.kind === 'cabinet' && items.map((p, i) => {
+        const s = CABINET_SLOTS[i];
+        return <PieceButton key={p.id} p={p} onWear={() => wear(p, i)} box={{ left: s.x - s.s / 2, top: s.y - s.s / 2, size: s.s }} />;
+      })}
+      {active && spot.kind === 'pedestal' && items[0] && (
+        <PieceButton p={items[0]} onWear={() => wear(items[0], 0)} box={{ left: spot.w / 2 - 58, top: -70, size: 116 }} />
+      )}
+      {active && spot.kind !== 'model' && items.some((p) => wearMode(p)) && (
+        <span className="pointer-events-none absolute left-1/2 -translate-x-1/2 whitespace-nowrap rounded-full bg-night/80 px-2 py-0.5 font-sans text-[7px] tracking-[0.16em] text-on-night uppercase"
+          style={{ top: spot.kind === 'pedestal' ? -92 : -14 }} data-testid="tap-to-wear-hint">
+          Tap a piece · see it on the model
+        </span>
+      )}
     </div>
   );
 });
+
+/** A piece inside an open display: tap to put it on the model (or to show it in the panel when it cannot be worn). */
+function PieceButton({ p, onWear, box }: { p: Product; onWear: () => void; box: { left: number; top: number; size: number } }) {
+  const can = !!wearMode(p);
+  return (
+    <button type="button" onClick={onWear} data-testid={`wear-piece-${p.id}`}
+      aria-label={can ? `See ${p.name} on the model` : `Show ${p.name}`}
+      className="sr-piece absolute z-10 rounded-full outline-none transition-transform duration-300 hover:scale-110 focus-visible:ring-2 focus-visible:ring-gold"
+      style={{ left: box.left, top: box.top, width: box.size, height: box.size }}>
+      {can && <span className="pointer-events-none absolute inset-[-3px] animate-pulse rounded-full border border-gold/70" aria-hidden="true" />}
+    </button>
+  );
+}
 
 /** Model photo, framed by the centre arch, standing behind a bridal counter.
  *  She wears the visitor's current look (a styling preview, not a try-on). */
@@ -110,13 +151,17 @@ function ModelFigure({ wearId }: { wearId: string | null }) {
   const arch = "path('M25 475 L25 155 A155 155 0 0 1 335 155 L335 475 Z')";
   const counterItems = productsFor('bridal').slice(0, 3);
   const current = useLook((s) => s.camera.photo);
-  const photo = (wearId && getProduct(wearId)?.look) || current;
+  const worn = wearId ? getProduct(wearId) : undefined;
+  const how = wearMode(worn);
+  const photo = (how === 'look' && worn?.look) || current;
   const reduced = usePrefersReducedMotion();
   return (
     <div className="absolute inset-0">
       <div className="absolute inset-0" style={{ clipPath: arch, WebkitClipPath: arch }}>
         <div className="absolute inset-x-0 top-0 bottom-[150px]" data-testid="model-figure" data-wearing={wearId ?? ''}>
-          <ModelStage photo={photo} focus="full" reducedMotion={reduced} still fit="cover" size="md" className="h-full w-full" />
+          {how === 'tryon' && worn
+            ? <BrandWear key={worn.id} productId={worn.id} />
+            : <ModelStage photo={photo} focus="full" reducedMotion={reduced} still fit="cover" size="md" className="h-full w-full" />}
         </div>
         {/* warm spotlight from above so the photo sits in the room's light */}
         <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_50%_0%,rgba(255,236,200,0.18),transparent_60%)]" />
