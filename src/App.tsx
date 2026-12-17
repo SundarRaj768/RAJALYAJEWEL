@@ -11,7 +11,7 @@ import { refreshCatalogue, watchDemoChanges } from './data/live';
 import { useCatalogueVersion } from './data/useCatalogue';
 import { backendMode } from './api';
 import { useSiteSettings } from './state/siteSettings';
-import { closeTryOn, isTryOn, tryOnParams } from './tryon/route';
+import { closeTryOn, isTryOn, preloadTryOnAssets, tryOnParams } from './tryon/route';
 
 const INTRO_KEY = 'ai-intro-seen';
 // Virtual Try-On: its own bundle; the AI models load only when the shopper starts it
@@ -42,6 +42,7 @@ export default function App() {
   const [showIntro, setShowIntro] = useState(() => !introAlreadySeen());
   const [revealed, setRevealed] = useState(() => !showIntro);
   const [tryOn, setTryOn] = useState(isTryOn);
+  useEffect(preloadTryOnAssets, []);
   useEffect(() => {
     const on = () => setTryOn(isTryOn());
     window.addEventListener('hashchange', on);

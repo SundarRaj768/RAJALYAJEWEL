@@ -42,12 +42,72 @@ export function assetFromLayer(productId: string, l: PreviewLayer, c = BRAND_CAL
   return { productId, slot, src: l.src, aspect: h / w, scale, dx: 0, dy: -(h / w) * scale / 2, rot: 0 };
 }
 
+// ---------------------------------------------------------------- assets managed in the admin (Phase 5.3)
+export type TryOnEvent = 'open' | 'camera_started' | 'photo_used' | 'tried' | 'added_to_bag' | 'saved_picture' | 'shared' | 'saved_look' | 'not_found';
+export interface TryOnAssetInput {
+  product_id: string; slot: TryOnSlot; image_url: string; image_left_url: string | null;
+  aspect: number; scale: number; dx: number; dy: number; rot: number; status: 'draft' | 'published'; notes: string;
+}
+export interface TryOnAssetRow extends TryOnAssetInput { id: string; updated_at: string }
+export interface TryOnOverview {
+  assets: { product_id: string; slot: TryOnSlot; status: 'draft' | 'published' }[];
+  usage: { mode: 'model' | 'photo' | 'camera'; event: TryOnEvent; count: number }[];
+  by_product: { product_id: string; tried: number | null; added: number | null }[];
+}
+
+export const ASSET_LIMITS = { scale: [0.02, 6], offset: [-5, 5], rot: [-3.2, 3.2], aspect: [0.05, 20] } as const;
+export function validateTryOnAsset(a: TryOnAssetInput): Record<string, string> {
+  const e: Record<string, string> = {};
+  // https (Supabase storage) or a bundled image; the demo shop keeps uploads as data URLs in the browser
+  const url = /^(https:\/\/|images\/|data:image\/(png|webp);base64,)[^\s<>"]+$/;
+  if (!url.test(a.image_url)) e.image_url = 'Upload the transparent image';
+  if (a.image_left_url && !url.test(a.image_left_url)) e.image_left_url = 'Upload a valid image';
+  const within = (v: number, [lo, hi]: readonly [number, number]) => Number.isFinite(v) && v >= lo && v <= hi;
+  if (!within(a.scale, ASSET_LIMITS.scale)) e.scale = 'Size is out of range';
+  if (!within(a.dx, ASSET_LIMITS.offset) || !within(a.dy, ASSET_LIMITS.offset)) e.dx = 'Position is out of range';
+  if (!within(a.rot, ASSET_LIMITS.rot)) e.rot = 'Rotation is out of range';
+  if (!within(a.aspect, ASSET_LIMITS.aspect)) e.aspect = 'The image shape could not be read';
+  if (a.notes.length > 300 || /[<>]/.test(a.notes)) e.notes = 'Keep notes under 300 characters, without < or >';
+  return e;
+}
+
+/** Starting size and position for a new asset of each kind (the shopper can always adjust). */
+export function defaultPlacement(slot: TryOnSlot, aspect: number): Pick<TryOnAssetInput, 'scale' | 'dx' | 'dy' | 'rot'> {
+  switch (slot) {
+    case 'earrings': return { scale: 0.22, dx: -0.03, dy: 0.02, rot: 0 };
+    case 'necklace': return { scale: 0.75, dx: 0, dy: -0.2, rot: 0 };
+    case 'ring': return { scale: 1.5, dx: 0, dy: -(aspect * 1.5) / 2, rot: 0 };
+    default: return { scale: 1.3, dx: 0, dy: -(aspect * 1.3) / 2, rot: 0 };
+  }
+}
+
+export const rowToAsset = (r: TryOnAssetInput, productId: string): TryOnAsset => ({
+  productId, slot: r.slot, src: r.image_url, srcLeft: r.image_left_url ?? undefined, aspect: Number(r.aspect), scale: Number(r.scale), dx: Number(r.dx), dy: Number(r.dy), rot: Number(r.rot),
+});
+
+/** Published assets from the admin, by site product id; they replace the brand-photo cut-outs for the same kind. */
+let managed: Map<string, TryOnAsset[]> = new Map();
+let version = 0;
+const listeners = new Set<() => void>();
+export function setManagedAssets(rows: { siteId: string; row: TryOnAssetInput }[]) {
+  managed = new Map();
+  for (const { siteId, row } of rows) managed.set(siteId, [...(managed.get(siteId) ?? []), rowToAsset(row, siteId)]);
+  version++;
+  listeners.forEach((l) => l());
+}
+export const subscribeAssets = (l: () => void) => { listeners.add(l); return () => listeners.delete(l); };
+export const assetsVersion = () => version;
+
 /** Every product with a try-on asset, by product id. */
 export function tryOnAssets(): Map<string, TryOnAsset[]> {
   const out = new Map<string, TryOnAsset[]>();
   for (const [id, layers] of Object.entries(preview.layers)) {
     const list = layers.map((l) => assetFromLayer(id, l)).filter((a): a is TryOnAsset => !!a);
     if (list.length) out.set(id, list);
+  }
+  for (const [id, list] of managed) {
+    const kinds = new Set(list.map((a) => a.slot));
+    out.set(id, [...(out.get(id) ?? []).filter((a) => !kinds.has(a.slot)), ...list]);
   }
   return out;
 }
@@ -77,4 +137,15 @@ export function brandFrame(scaleX = 1, scaleY = 1): Frame {
     }
   }
   return { face, neck, hands: [], pinned };
+}
+
+/** The brand model with her measured hand too, for previewing new ring and bracelet assets in the admin. */
+export function brandFrameForEditing(scaleX = 1, scaleY = 1): Frame {
+  const f = brandFrame(scaleX, scaleY);
+  const ring = (x: number, y: number) => ({ x: x * scaleX, y: y * scaleY, angle: 1.298, width: 20.9 * scaleX });
+  return {
+    face: f.face, neck: f.neck, pinned: undefined,
+    hands: [{ handedness: 'Left', wrist: { x: 798.6 * scaleX, y: 724.6 * scaleY, angle: -3.403, width: 96.8 * scaleX },
+      rings: { index: ring(727.3, 521.8), middle: ring(704.1, 529.3), ring: ring(683.8, 544.7), little: { ...ring(668, 566), width: 17 * scaleX } } }],
+  };
 }

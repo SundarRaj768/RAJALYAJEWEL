@@ -1,6 +1,9 @@
 /** #/try-on?p=<product>&m=<model|photo|camera>: opens Virtual Try-On over the current page. */
 import type { TryOnMode } from './TryOn';
-import { tryOnAssets, LIVE_SLOTS } from './engine/assets';
+import { LIVE_SLOTS, assetsVersion, setManagedAssets, tryOnAssets } from './engine/assets';
+import type { TryOnEvent } from './engine/assets';
+import { getBackend } from '../api';
+import { idsReady, siteIdOf, uuidOf } from '../data/live';
 
 export const isTryOn = () => /^#\/?try-on/.test(window.location.hash);
 export function tryOnParams(): { productId: string | null; mode: TryOnMode | undefined } {
@@ -20,9 +23,28 @@ export function closeTryOn() {
   window.location.hash = back && !/^#\/?try-on/.test(back) ? back : '#/';
   back = null;
 }
-let ready: Set<string> | null = null;
+let ready: { v: number; ids: Set<string> } | null = null;
 /** True when this piece has a real try-on asset for a category that works now. */
 export function canTryOn(productId: string) {
-  ready ??= new Set([...tryOnAssets().entries()].filter(([, l]) => l.some((a) => LIVE_SLOTS.includes(a.slot))).map(([id]) => id));
-  return ready.has(productId);
+  if (!ready || ready.v !== assetsVersion()) {
+    ready = { v: assetsVersion(), ids: new Set([...tryOnAssets().entries()].filter(([, l]) => l.some((a) => LIVE_SLOTS.includes(a.slot))).map(([id]) => id)) };
+  }
+  return ready.ids.has(productId);
+}
+
+let loaded = false;
+/** Fetches the try-on images published in the admin (one small query); the bundled ones work meanwhile. */
+export function preloadTryOnAssets() {
+  if (loaded) return;
+  loaded = true;
+  void Promise.all([getBackend(), idsReady]).then(async ([b]) => {
+    const rows = await b.listTryOnAssets();
+    setManagedAssets(rows.map((row) => ({ siteId: siteIdOf(row.product_id) ?? row.product_id, row })));
+  }).catch(() => { loaded = false; });
+}
+
+/** Anonymous daily counters (no person, device, photo or IP is stored); skipped when the browser asks not to be tracked. */
+export function countTryOn(event: TryOnEvent, mode: TryOnMode, productId?: string | null) {
+  if (typeof navigator !== 'undefined' && navigator.doNotTrack === '1') return;
+  void getBackend().then((b) => b.countTryOn(event, mode, productId ? uuidOf(productId) ?? null : null)).catch(() => {});
 }

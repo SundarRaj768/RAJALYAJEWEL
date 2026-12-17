@@ -1,3 +1,4 @@
+import type { TryOnAssetInput, TryOnAssetRow, TryOnEvent, TryOnOverview } from '../tryon/engine/assets';
 import type { SalesReport } from '../domain/reports';
 import type { AdminReturn, ReturnInfo, ReturnRequestInput, ReturnSettings, ReturnStatus } from '../domain/returns';
 import type { AdminReview, ReviewInput, ReviewState, ReviewStatus, ReviewSummary } from '../domain/reviews';
@@ -391,6 +392,14 @@ export interface Backend {
   closeReturn(id: string, note: string): Promise<void>;
   // Phase 4.8: reports (dates are IST calendar days, YYYY-MM-DD)
   salesReport(from: string, to: string): Promise<SalesReport>;
+  // Phase 5.3: try-on assets (product ids are database ids) and anonymous usage counts
+  /** published assets of pieces on sale (public); with `all`, drafts too (staff) */
+  listTryOnAssets(all?: boolean): Promise<TryOnAssetRow[]>;
+  saveTryOnAsset(a: TryOnAssetInput, id?: string): Promise<void>;
+  deleteTryOnAsset(id: string): Promise<void>;
+  /** fire-and-forget counter; never blocks try-on */
+  countTryOn(event: TryOnEvent, mode: 'model' | 'photo' | 'camera', productId?: string | null): Promise<void>;
+  tryOnOverview(days: number): Promise<TryOnOverview>;
 }
 
 export type CourierInput = Pick<Courier, 'name' | 'tracking_url_template' | 'needs_tracking_number' | 'is_active' | 'display_order'>;

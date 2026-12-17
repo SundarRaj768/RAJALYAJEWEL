@@ -1,7 +1,7 @@
 import { Suspense, lazy, useEffect, useState } from 'react';
 import type { ComponentType } from 'react';
 import {
-  Boxes, ExternalLink, FileSpreadsheet, FolderTree, Gem, History, Images, KeyRound, Layers, LayoutDashboard, LogOut, Menu, Moon, Palette, Receipt, ShoppingBag, Mail, Ticket, MessageSquareQuote, Undo2, BarChart3,
+  Boxes, ExternalLink, FileSpreadsheet, FolderTree, Gem, History, Images, KeyRound, Layers, LayoutDashboard, LogOut, Menu, Moon, Palette, Receipt, ShoppingBag, Mail, Ticket, MessageSquareQuote, Undo2, BarChart3, ScanFace,
   PanelLeftClose, PanelLeftOpen, Store, Sun, Tag, Type, UserRound, Users, Wand2,
 } from 'lucide-react';
 import { backendMode } from '../api';
@@ -34,6 +34,7 @@ const CouponsPage = lazy(() => import('./pages/Coupons'));
 const ReviewsPage = lazy(() => import('./pages/Reviews'));
 const ReturnsPage = lazy(() => import('./pages/Returns'));
 const ReportsPage = lazy(() => import('./pages/Reports'));
+const TryOnPage = lazy(() => import('./pages/TryOnAssets'));
 
 interface NavItem { key: string; label: string; icon: ComponentType<{ size?: number }>; cap: Capability }
 const NAV: NavItem[] = [
@@ -48,6 +49,7 @@ const NAV: NavItem[] = [
   { key: 'media', label: 'Media library', icon: Images, cap: 'catalogue.read' },
   { key: 'models', label: 'Brand models', icon: UserRound, cap: 'catalogue.read' },
   { key: 'studio', label: 'Placement Studio', icon: Wand2, cap: 'catalogue.read' },
+  { key: 'tryon', label: 'Try-On Assets', icon: ScanFace, cap: 'catalogue.read' },
   { key: 'showroom', label: 'Showroom', icon: Store, cap: 'catalogue.read' },
   { key: 'content', label: 'Website content', icon: Type, cap: 'catalogue.read' },
   { key: 'branding', label: 'Branding & theme', icon: Palette, cap: 'catalogue.read' },
@@ -224,6 +226,7 @@ function Page({ section, id }: { section: string; id?: string }) {
     case 'reviews': return <ReviewsPage />;
     case 'returns': return <ReturnsPage />;
     case 'reports': return <ReportsPage />;
+    case 'tryon': return <TryOnPage />;
     case 'users': return <UsersPage />;
     case 'audit': return <Audit />;
     default: return <NoAccess />;

@@ -6,6 +6,8 @@ import type { CartItemIn, CheckoutSettings, Coupon, CouponInput, Quote } from '.
 import type { Invoice, InvoiceSettings } from '../domain/invoice';
 import type { AdminReview, PublicReview, ReviewInput, ReviewState, ReviewStatus } from '../domain/reviews';
 import type { SalesReport } from '../domain/reports';
+import type { TryOnAssetInput, TryOnAssetRow, TryOnEvent, TryOnOverview } from '../tryon/engine/assets';
+import { validateTryOnAsset } from '../tryon/engine/assets';
 import type { AdminReturn, ReturnInfo, ReturnRequestInput, ReturnSettings, ReturnStatus } from '../domain/returns';
 import { DEFAULT_RETURN_SETTINGS, validateReturnSettings } from '../domain/returns';
 import { summarise, validateReview } from '../domain/reviews';
@@ -701,6 +703,29 @@ export class SupabaseBackend implements Backend {
     const num = (o: Record<string, unknown>) => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, /_minor$|^orders$|^quantity$|^uses$|^cancelled$|_orders$|^orders_placed$|^returns_requested$/.test(k) ? Number(v) : v]));
     return { ...r, summary: num(r.summary) as SalesReport['summary'], daily: r.daily.map(num) as SalesReport['daily'], top_products: r.top_products.map(num) as SalesReport['top_products'],
       payment_methods: r.payment_methods.map(num) as SalesReport['payment_methods'], coupons: r.coupons.map(num) as SalesReport['coupons'] };
+  }
+  // ---------------------------------------------------------------- Phase 5.3: try-on assets and usage
+  async listTryOnAssets(all = false) {
+    let q = this.db.from('tryon_assets').select('id, product_id, slot, image_url, image_left_url, aspect, scale, dx, dy, rot, status, notes, updated_at');
+    if (!all) q = q.eq('status', 'published');
+    return ((check(await q) as TryOnAssetRow[]) ?? []).map((r) => ({ ...r, aspect: Number(r.aspect), scale: Number(r.scale), dx: Number(r.dx), dy: Number(r.dy), rot: Number(r.rot) }));
+  }
+  async saveTryOnAsset(a: TryOnAssetInput, id?: string) {
+    const errors = validateTryOnAsset(a);
+    if (Object.keys(errors).length) throw new ApiError(Object.values(errors)[0], 'invalid', errors);
+    const r = id ? await this.db.from('tryon_assets').update(a).eq('id', id).select('id') : await this.db.from('tryon_assets').insert(a).select('id');
+    if (r.error?.code === '23505') throw new ApiError('This piece already has a try-on image of this kind', 'conflict');
+    const rows = check(r) as unknown[];
+    if (!rows.length) throw new ApiError('Only the owner or a product manager can change try-on images', 'forbidden');
+  }
+  async deleteTryOnAsset(id: string) {
+    check(await this.db.from('tryon_assets').delete().eq('id', id));
+  }
+  async countTryOn(event: TryOnEvent, mode: 'model' | 'photo' | 'camera', productId?: string | null) {
+    await this.db.rpc('count_tryon', { p_event: event, p_mode: mode, p_product: productId ?? null });
+  }
+  async tryOnOverview(days: number) {
+    return ((check(await this.db.rpc('tryon_overview', { p_days: days })) as TryOnOverview | null) ?? { assets: [], usage: [], by_product: [] });
   }
 }
 

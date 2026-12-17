@@ -187,7 +187,7 @@ describe('staff-only functions', () => {
     const { rows } = await admin.query(`select p.proname from pg_proc p join pg_namespace n on n.oid = p.pronamespace
       where n.nspname = 'public' and has_function_privilege('anon', p.oid, 'execute')
         and not exists (select 1 from pg_depend d where d.objid = p.oid and d.deptype = 'e') order by 1`);
-    expect(rows.map((r) => r.proname)).toEqual(['can_upload_payment_proof', 'get_invoice', 'get_order', 'place_order', 'quote_cart', 'request_return', 'return_info', 'submit_payment_proof']);
+    expect(rows.map((r) => r.proname)).toEqual(['can_upload_payment_proof', 'count_tryon', 'get_invoice', 'get_order', 'place_order', 'quote_cart', 'request_return', 'return_info', 'submit_payment_proof']);
   });
   it('visitors cannot call them at all', async () => {
     const id = (await admin.query(`select id from public.orders limit 1`)).rows[0].id;

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import type { PointerEvent as RPointerEvent, ReactNode } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import { Camera, CameraOff, Download, ImagePlus, Minus, Plus, Redo2, RefreshCcw, RotateCcw, RotateCw, Share2, ShoppingBag, SwitchCamera, Undo2, X, Eye, EyeOff, Heart } from 'lucide-react';
@@ -8,7 +8,8 @@ import { useStore } from '../state/StoreContext';
 import { useLook } from '../state/lookStore';
 import { useSiteSettings } from '../state/siteSettings';
 import { asset as assetUrl, formatPrice } from '../utils/format';
-import { LIVE_SLOTS, brandFrame, tryOnAssets } from './engine/assets';
+import { LIVE_SLOTS, assetsVersion, brandFrame, subscribeAssets, tryOnAssets } from './engine/assets';
+import { countTryOn } from './route';
 import { CAMERA_PROBLEM_TEXT, CameraController, CameraError } from './engine/camera';
 import { NO_ADJUST, draw, layout, unitFor } from './engine/scene';
 import type { Adjust, Frame, TryOnSlot } from './engine/scene';
@@ -28,7 +29,8 @@ export default function TryOn({ productId, mode: startMode, onClose }: { product
   const reduced = useReducedMotion();
   const { add } = useStore();
   const siteName = useSiteSettings((s) => s.name);
-  const all = useMemo(tryOnAssets, []);
+  const assetsV = useSyncExternalStore(subscribeAssets, assetsVersion);
+  const all = useMemo(tryOnAssets, [assetsV]);
   const offered = useMemo(() => [...all.entries()]
     .filter(([id, list]) => getProduct(id) && list.some((a) => LIVE_SLOTS.includes(a.slot)))
     .map(([id, list]) => ({ product: getProduct(id)!, assets: list.filter((a) => LIVE_SLOTS.includes(a.slot)) })), [all]);
@@ -84,7 +86,11 @@ export default function TryOn({ productId, mode: startMode, onClose }: { product
     setAt((i) => Math.min(i + 1, 39));
   }, [at]);
 
+  const count = (e: Parameters<typeof countTryOn>[0], id?: string | null) => countTryOn(e, mode, id);
+  useEffect(() => { count('open', firstPick); /* once per opening */ // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   const toggle = (id: string) => {
+    if (!picks[id]) count('tried', id);
     if (picks[id]) {
       const { [id]: _, ...rest } = picks;
       commit(rest);
@@ -138,6 +144,7 @@ export default function TryOn({ productId, mode: startMode, onClose }: { product
     try {
       await camera.current.start(v);
       setCameraOn(true);
+      countTryOn('camera_started', 'camera');
       setBusy('Getting ready… (the first time takes a few seconds)');
       loop.current = new VideoLoop(v, () => itemsRef.current.map((i) => i.asset.slot), (f) => { frameRef.current = f; paintRef.current(f); });
       await loop.current.start();
@@ -174,6 +181,7 @@ export default function TryOn({ productId, mode: startMode, onClose }: { product
       setFrame(null);
       setPhoto(c);
       setMode('photo');
+      countTryOn('photo_used', 'photo');
       if (!aiSupported()) setNotice('This browser cannot find the face automatically. Place the jewellery with the arrows.');
     } catch (e) {
       setNotice((e as Error).message || 'This photo could not be used.');
@@ -197,6 +205,7 @@ export default function TryOn({ productId, mode: startMode, onClose }: { product
       if (!live) return;
       detected.current = { photo, kinds: need };
       setFrame(f);
+      if (!f.face && !f.hands.length) countTryOn('not_found', 'photo');
       setNotice(!f.face && !f.hands.length ? 'We could not find a face clearly in this photo. Try a photo facing the camera in good light.'
         : need.has('hands') && !f.hands.length ? 'We could not find a hand in this photo. Try one with the back of your hand in view.'
         : f.face && f.face.confidence < 0.6 ? 'The face is small or partly hidden, so placement may be rough. Adjust it with the controls.' : null);
@@ -277,6 +286,7 @@ export default function TryOn({ productId, mode: startMode, onClose }: { product
   async function download() {
     const b = await capture();
     if (!b) return;
+    count('saved_picture');
     const a = document.createElement('a');
     a.href = URL.createObjectURL(b);
     a.download = `${siteName.replace(/[^A-Za-z0-9]+/g, '-')}-try-on.png`;
@@ -287,6 +297,7 @@ export default function TryOn({ productId, mode: startMode, onClose }: { product
     const b = await capture();
     if (!b) return;
     const file = new File([b], 'try-on.png', { type: 'image/png' });
+    count('shared');
     const nav = navigator as Navigator & { canShare?: (d: ShareData) => boolean };
     if (nav.share && nav.canShare?.({ files: [file] })) {
       try { await nav.share({ files: [file], title: siteName, text: selected.map((p) => p.name).join(', ') }); } catch { /* cancelled */ }
@@ -297,10 +308,11 @@ export default function TryOn({ productId, mode: startMode, onClose }: { product
     for (const p of selected) store.select(p);
     store.saveLook(`Try-on: ${selected.map((p) => p.name).join(', ')}`.slice(0, 60));
     setSaved(true);
+    count('saved_look');
     setTimeout(() => setSaved(false), 2500);
   }
   function addAll() {
-    for (const p of selected) if (p.stock !== 'out_of_stock') add(p.id, null);
+    for (const p of selected) if (p.stock !== 'out_of_stock') { add(p.id, null); count('added_to_bag', p.id); }
   }
 
   const activeProduct = active ? getProduct(active) : null;

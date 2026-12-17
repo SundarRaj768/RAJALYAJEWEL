@@ -5,7 +5,7 @@ review of the website's own controls; it is not a legal or compliance certificat
 
 ## What the public (not signed in) can reach
 
-Checked live with `has_function_privilege('anon', …)`: exactly eight functions, each limited to what it needs.
+Checked live with `has_function_privilege('anon', …)`: exactly nine functions, each limited to what it needs.
 
 | Function | What it gives | Protection |
 | --- | --- | --- |
@@ -15,6 +15,7 @@ Checked live with `has_function_privilege('anon', …)`: exactly eight functions
 | `can_upload_payment_proof`, `submit_payment_proof` | UPI proof upload | only for that order's link, only while unpaid; proof goes to a **private** bucket; never marks an order paid |
 | `get_invoice` | that order's invoice | secret link only |
 | `return_info`, `request_return` | that order's return | secret link only; only within the owner's period after delivery |
+| `count_tryon` (Phase 5.3) | +1 on an anonymous daily try-on counter | fixed list of events and modes; nothing else can be written; no personal data |
 
 Tables readable by the public: published products, categories, images and showroom content through `public_*` views,
 and **published** reviews (only rating, title, text, first name + initial, date). No customer, order, address, payment,

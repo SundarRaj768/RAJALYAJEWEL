@@ -15,6 +15,9 @@ import type { CartItemIn, CheckoutSettings, Coupon, CouponInput } from '../domai
 import type { Invoice, InvoiceSettings } from '../domain/invoice';
 import type { AdminReview, ReviewInput, ReviewState, ReviewStatus } from '../domain/reviews';
 import type { SalesReport } from '../domain/reports';
+import type { TryOnAssetInput, TryOnAssetRow, TryOnEvent, TryOnOverview } from '../tryon/engine/assets';
+import { validateTryOnAsset } from '../tryon/engine/assets';
+import { istToday } from '../domain/reports';
 import { computeReport } from '../domain/reports';
 import type { AdminReturn, ReturnInfo, ReturnItem, ReturnReason, ReturnRequestInput, ReturnSettings, ReturnStatus } from '../domain/returns';
 import { DEFAULT_RETURN_SETTINGS, REFUND_REF_RE, refundable, validateReturnRequest, validateReturnSettings } from '../domain/returns';
@@ -81,6 +84,9 @@ interface DB {
   coupons?: Omit<Coupon, 'used'>[];
   // Phase 4.7c
   reviews?: DReview[];
+  // Phase 5.3
+  tryonAssets?: TryOnAssetRow[];
+  tryonUsage?: { day: string; product_id: string | null; mode: string; event: string; count: number }[];
   // Phase 4.7d
   returnSettings?: ReturnSettings;
   returns?: DReturn[];
@@ -1514,6 +1520,64 @@ export class DemoBackend implements Backend {
     }));
     const refunds = (db.returns ?? []).filter((r) => r.status === 'refunded' && r.refunded_at && r.refund_minor).map((r) => ({ refund_minor: r.refund_minor!, refunded_at: r.refunded_at! }));
     return delay(computeReport(orders, refunds, (db.returns ?? []).map((r) => r.created_at), from, to));
+  }
+  // ---------------------------------------------------------------- Phase 5.3: try-on assets and usage
+  async listTryOnAssets(all = false): Promise<TryOnAssetRow[]> {
+    const db = load();
+    if (all) this.require(db, 'catalogue.read');
+    const live = new Set(this.live(db).filter((p) => p.status === 'active').map((p) => p.id));
+    return delay(clone((db.tryonAssets ?? []).filter((a) => all || (a.status === 'published' && live.has(a.product_id)))));
+  }
+  async saveTryOnAsset(a: TryOnAssetInput, id?: string) {
+    const db = load();
+    const u = this.require(db, 'catalogue.write');
+    const errors = validateTryOnAsset(a);
+    if (Object.keys(errors).length) throw new ApiError(Object.values(errors)[0], 'invalid', errors);
+    db.tryonAssets ??= [];
+    const clash = db.tryonAssets.find((x) => x.product_id === a.product_id && x.slot === a.slot && x.id !== id);
+    if (clash) throw new ApiError('This piece already has a try-on image of this kind', 'conflict');
+    if (id) Object.assign(db.tryonAssets.find((x) => x.id === id) ?? {}, a, { updated_at: now() });
+    else db.tryonAssets.push({ ...a, id: uid(), updated_at: now() });
+    this.audit(db, u, id ? 'tryon_asset.update' : 'tryon_asset.create', 'tryon_assets', id ?? a.product_id, null, a);
+    save(db);
+  }
+  async deleteTryOnAsset(id: string) {
+    const db = load();
+    const u = this.require(db, 'catalogue.write');
+    db.tryonAssets = (db.tryonAssets ?? []).filter((x) => x.id !== id);
+    this.audit(db, u, 'tryon_asset.delete', 'tryon_assets', id, null, null);
+    save(db);
+  }
+  async countTryOn(event: TryOnEvent, mode: 'model' | 'photo' | 'camera', productId?: string | null) {
+    const db = load();
+    db.tryonUsage ??= [];
+    const day = istToday();
+    const r = db.tryonUsage.find((x) => x.day === day && x.product_id === (productId ?? null) && x.mode === mode && x.event === event);
+    if (r) r.count++;
+    else db.tryonUsage.push({ day, product_id: productId ?? null, mode, event, count: 1 });
+    save(db);
+  }
+  async tryOnOverview(days: number): Promise<TryOnOverview> {
+    const db = load();
+    this.require(db, 'catalogue.read');
+    const since = new Date(Date.now() - days * 86_400_000).toISOString().slice(0, 10);
+    const rows = (db.tryonUsage ?? []).filter((r) => r.day > since);
+    const usage = new Map<string, { mode: 'model' | 'photo' | 'camera'; event: TryOnEvent; count: number }>();
+    for (const r of rows) {
+      const k = `${r.mode}|${r.event}`;
+      const u = usage.get(k) ?? { mode: r.mode as 'model', event: r.event as TryOnEvent, count: 0 };
+      u.count += r.count;
+      usage.set(k, u);
+    }
+    const byP = new Map<string, { product_id: string; tried: number; added: number }>();
+    for (const r of rows) if (r.product_id) {
+      const p = byP.get(r.product_id) ?? { product_id: r.product_id, tried: 0, added: 0 };
+      if (r.event === 'tried') p.tried += r.count;
+      if (r.event === 'added_to_bag') p.added += r.count;
+      byP.set(r.product_id, p);
+    }
+    return delay({ assets: (db.tryonAssets ?? []).map(({ product_id, slot, status }) => ({ product_id, slot, status })), usage: [...usage.values()],
+      by_product: [...byP.values()].sort((a, b) => b.tried - a.tried) });
   }
 }
 
