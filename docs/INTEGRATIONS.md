@@ -7,7 +7,7 @@ All on free plans (checked 17 December 2026). Nothing here takes payment details
 | Cloudflare Turnstile | Bot protection on new orders, return requests and reviews (usually invisible) | free, no request cap, up to 20 widgets | **On** (17 Dec 2026): widget created, Worker secrets set, database check switched on |
 | Cloudflare Web Analytics | Page views and speed; no cookies, no personal data | free | **On**: beacon in the live build |
 | Sentry (Developer) | Email when the website throws errors; no replay, no tracing, no personal data, order links removed | 1 user, 5,000 errors/month | Ready; switches on when `VITE_SENTRY_DSN` is filled in `.env.supabase` |
-| Firebase Cloud Messaging | Opt-in push: order updates for shoppers, new-order alerts for staff | free (no-cost product on the Spark plan) | Ready; switches on with the Firebase settings below |
+| Firebase Cloud Messaging | Opt-in push: order updates for shoppers, new-order alerts for staff | free (no-cost product on the Spark plan) | **On** (17 Dec 2026): project `rajalyajewels`, test notification delivered to the owner's Android phone. iPhone/iPad need the site added to the Home Screen (not set up) |
 | WhatsApp | Click-to-chat links (order help, enquiries) | free (opens the shopper's own WhatsApp) | Unchanged. The WhatsApp Cloud API is **not** used: Meta charges for order-update messages since 1 Oct 2026 |
 | Payments | UPI (manual check) and cash on delivery | ₹0 | Unchanged. Every payment gateway charges a fee per payment |
 | Delivery | Courier tracking links | ₹0 | Unchanged. Courier APIs (e.g. Shiprocket) need a paid plan for API access |
