@@ -1,4 +1,5 @@
 import { Mail, MapPin, MessageCircle, Phone } from 'lucide-react';
+import { chatLink, storeWhatsApp } from '../domain/whatsapp';
 import { brand } from '../config/brand';
 import { categories } from '../data/catalog';
 import { useShowroom } from '../state/ShowroomContext';
@@ -30,7 +31,8 @@ export function Footer() {
   const site = useSiteSettings();
   const contact = contactOf(site.content);
   const { visitCategory } = useShowroom();
-  const whatsapp = `https://wa.me/${contact.whatsapp}?text=${encodeURIComponent(`Hello ${site.name}, I would like to know more about a piece.`)}`;
+  const wa = storeWhatsApp(site.content);
+  const whatsapp = wa ? chatLink(wa, `Hello ${site.name}, I would like to know more about a piece.`) : null;
   return (
     <footer className="bg-night text-on-night">
       <div className="mx-auto grid max-w-[1400px] gap-12 px-5 py-16 md:grid-cols-12 md:px-10 md:py-20">
@@ -40,10 +42,11 @@ export function Footer() {
             <span className="font-serif text-[28px]">{site.name}</span>
           </div>
           <p className="mt-3 max-w-[32ch] text-[14px] leading-relaxed text-on-night/65">{site.tagline}.</p>
-          <a href={whatsapp} target="_blank" rel="noreferrer" className="btn-gold mt-6 min-h-12 px-6">
-            <MessageCircle size={16} aria-hidden="true" /> Chat on WhatsApp
-          </a>
-          {!site.content['contact.whatsapp'] && <p className="mt-2 text-[12px] text-on-night/65">WhatsApp number is a placeholder until confirmed.</p>}
+          {whatsapp && (
+            <a href={whatsapp} target="_blank" rel="noreferrer" className="btn-gold mt-6 min-h-12 px-6" data-testid="footer-whatsapp">
+              <MessageCircle size={16} aria-hidden="true" /> Chat on WhatsApp
+            </a>
+          )}
         </div>
 
         <nav aria-label="Collections" className="md:col-span-3">

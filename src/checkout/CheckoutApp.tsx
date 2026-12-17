@@ -1,3 +1,4 @@
+import { chatLink, storeWhatsApp } from '../domain/whatsapp';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { HumanCheck } from '../security/HumanCheck';
 import type { HumanCheckHandle } from '../security/HumanCheck';
@@ -15,7 +16,7 @@ import { COUPON_PROBLEM_TEXT, LINE_PROBLEM_TEXT, QUOTE_PROBLEM_TEXT } from '../d
 import type { Quote, QuoteLine } from '../domain/checkout';
 import type { PaymentOptions } from '../domain/orders';
 import { isLook } from '../state/bagReducer';
-import { contactOf, useSiteSettings } from '../state/siteSettings';
+import { useSiteSettings } from '../state/siteSettings';
 import type { BagLine } from '../types';
 import { asset, formatPrice } from '../utils/format';
 import { cartItems, readBag, setPieceQuantity, writeBag } from './bag';
@@ -431,12 +432,12 @@ function PayChoice({ id, checked, disabled, onChange, title, text }: { id: strin
 
 function PlaceOrder({ quote, placing, onPlace, method }: { quote: Quote | null; placing: boolean; onPlace: () => void; method: 'cod' | 'upi_manual' | null }) {
   const site = useSiteSettings();
-  const contact = contactOf(site.content);
   const closed = !quote || quote.problems.includes('ordering_closed') || quote.problems.includes('shipping_not_set');
   if (closed) {
     // ordering is not open: offer a WhatsApp enquiry with the pieces only (no personal details), when the store has published its number
-    const wa = site.content['contact.whatsapp'] && contact.whatsapp && quote
-      ? `https://wa.me/${contact.whatsapp}?text=${encodeURIComponent(`Hello ${site.name}, I would like to enquire about:\n${quote.lines.filter((l) => l.name).map((l) => `${l.quantity} × ${l.name} (${l.sku})`).join('\n')}`)}`
+    const waNumber = storeWhatsApp(site.content);
+    const wa = waNumber && quote
+      ? chatLink(waNumber, (`Hello ${site.name}, I would like to enquire about:\n${quote.lines.filter((l) => l.name).map((l) => `${l.quantity} × ${l.name} (${l.sku})`).join('\n')}`))
       : null;
     return (
       <div className="mt-5">

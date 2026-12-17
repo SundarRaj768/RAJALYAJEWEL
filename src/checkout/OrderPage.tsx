@@ -3,13 +3,13 @@ import { PushToggle } from '../notify/PushToggle';
 import { HumanCheck } from '../security/HumanCheck';
 import type { HumanCheckHandle } from '../security/HumanCheck';
 import type { ReactNode } from 'react';
-import { ArrowLeft, CheckCircle2, Clock } from 'lucide-react';
+import { ArrowLeft, CheckCircle2, Clock, MessageCircle } from 'lucide-react';
+import { chatLink, storeWhatsApp } from '../domain/whatsapp';
 import { getBackend } from '../api';
 import { Badge } from '../admin/ui';
 import { getProduct } from '../data/catalog';
 import { siteIdOf } from '../data/live';
 import { istDateTime, ORDER_STATUS_LABEL, PAYMENT_METHOD_LABEL, PAYMENT_REF_RE, PAYMENT_STATUS_LABEL, upiLink } from '../domain/orders';
-import { contactOf } from '../state/siteSettings';
 import type { ReturnInfo, ReturnReason } from '../domain/returns';
 import { RETURN_REASONS, RETURN_STATUS_LABEL, validateReturnRequest } from '../domain/returns';
 import { Button, TextInput, useToast } from '../admin/ui';
@@ -212,16 +212,22 @@ function UpiPay({ o, payTo, onChanged }: { o: OrderView; payTo: { upi_id: string
   );
 }
 
-/** WhatsApp link with the order number only: no personal details travel in the link. */
+/** WhatsApp click-to-chat with the order number only: no personal details travel in the link, and nothing is sent
+ *  until the shopper presses send in their own WhatsApp. The store replies from its WhatsApp Business app. */
 function OrderHelp({ orderNumber }: { orderNumber: string }) {
   const site = useSiteSettings();
-  const number = site.content['contact.whatsapp'] ? contactOf(site.content).whatsapp : '';
+  const number = storeWhatsApp(site.content);
   if (!number) return null;
-  const href = `https://wa.me/${number}?text=${encodeURIComponent(`Hello ${site.name}, I have a question about order ${orderNumber}.`)}`;
+  const href = chatLink(number, `Hello ${site.name}, I have a question about my order ${orderNumber}.`);
   return (
-    <p className="mt-4 text-center text-[13.5px]">
-      Questions about this order? <a href={href} target="_blank" rel="noreferrer" className="text-a-accent underline-offset-4 hover:underline" data-testid="order-whatsapp">Message the store on WhatsApp</a>
-    </p>
+    <section className="a-card mt-4 flex flex-col items-center gap-2 p-5 text-center text-[13.5px]" aria-label="Help with this order">
+      <p>Questions or want an update on this order?</p>
+      <a href={href} target="_blank" rel="noreferrer" data-testid="order-whatsapp"
+        className="inline-flex min-h-11 items-center gap-2 rounded-full bg-a-accent px-5 font-medium text-a-accent-ink hover:opacity-90">
+        <MessageCircle size={16} aria-hidden="true" /> Message the store on WhatsApp
+      </a>
+      <p className="text-[12px] text-a-muted">Opens your WhatsApp with the order number filled in. You can edit it before sending.</p>
+    </section>
   );
 }
 

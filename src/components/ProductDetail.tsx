@@ -2,7 +2,9 @@ import { AnimatePresence, motion } from 'framer-motion';
 import { Reviews } from './Reviews';
 import { TryOnButton } from '../tryon/TryOnButton';
 import { uuidOf } from '../data/live';
-import { ArrowRight, X } from 'lucide-react';
+import { ArrowRight, MessageCircle, X } from 'lucide-react';
+import { chatLink, storeWhatsApp } from '../domain/whatsapp';
+import { useSiteSettings } from '../state/siteSettings';
 import { useEffect, useRef, useState } from 'react';
 import { useShowroom } from '../state/ShowroomContext';
 import { categoryName, getProduct, products, stockLabel } from '../data/catalog';
@@ -152,6 +154,7 @@ export function ProductDetail() {
                 <div className="mt-6 max-w-[460px] space-y-2">
                   <ProductActions product={product} imageRef={imgRef} tone="light" showDetails={false} />
                   <TryOnButton productId={product.id} onOpen={closeDetail} className="w-full border border-ink/25 hover:border-gold" label="Virtual Try-On" />
+                  <AskOnWhatsApp name={product.name} sku={product.sku} />
                   {product.overlay && (
                     <button type="button" onClick={previewOnModel} className="flex min-h-11 w-full items-center justify-center gap-2 rounded-full border border-ink/25 text-[13px] font-medium hover:border-gold">
                       <Sparkles size={15} aria-hidden="true" /> Preview on model
@@ -196,5 +199,19 @@ function OnModelView({ product, reduced }: { product: Product; reduced: boolean 
     <div className="mx-auto max-w-[520px] overflow-hidden rounded-[28px] bg-night">
       <ModelStage photo={product.look} focus={product.id} reducedMotion={reduced} still fit="cover" className="aspect-[4/5] w-full" testId="detail-on-model" />
     </div>
+  );
+}
+
+/** Free click-to-chat about this piece: name and product code only. */
+function AskOnWhatsApp({ name, sku }: { name: string; sku: string }) {
+  const site = useSiteSettings();
+  const number = storeWhatsApp(site.content);
+  if (!number) return null;
+  return (
+    <a href={chatLink(number, `Hello ${site.name}, I would like to know more about ${name} (${sku}).`)} target="_blank" rel="noreferrer"
+      data-testid="product-whatsapp"
+      className="flex min-h-11 w-full items-center justify-center gap-2 rounded-full border border-ink/25 text-[13px] font-medium hover:border-gold">
+      <MessageCircle size={15} aria-hidden="true" /> Ask about this piece on WhatsApp
+    </a>
   );
 }

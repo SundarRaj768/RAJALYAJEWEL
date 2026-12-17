@@ -14,6 +14,7 @@ import { getProduct } from '../data/catalog';
 import { refreshCatalogue } from '../data/live';
 import { useLook } from '../state/lookStore';
 import { contactOf, useSiteSettings } from '../state/siteSettings';
+import { chatLink, storeWhatsApp } from '../domain/whatsapp';
 import { asset, formatPrice } from '../utils/format';
 import { FAV_EVENT, FAV_KEY, startCustomerSync, useCustomer } from './sync';
 
@@ -475,13 +476,14 @@ function Support() {
   const site = useSiteSettings();
   const contact = contactOf(site.content);
   // no personal details in the link: only a greeting
-  const wa = `https://wa.me/${contact.whatsapp}?text=${encodeURIComponent(`Hello ${site.name}, I need help with my account.`)}`;
+  const number = storeWhatsApp(site.content);
+  const wa = number ? chatLink(number, `Hello ${site.name}, I need help with my account.`) : null;
   return (
     <>
       <PageHeader title="Help & support" />
       <Card>
         <ul className="grid gap-3 text-[14px]">
-          <li><a href={wa} target="_blank" rel="noreferrer" className="text-a-accent underline-offset-4 hover:underline">Chat on WhatsApp</a></li>
+          {wa && <li><a href={wa} target="_blank" rel="noreferrer" className="text-a-accent underline-offset-4 hover:underline">Chat on WhatsApp</a></li>}
           <li>Email: <a href={`mailto:${contact.email}`} className="text-a-accent">{contact.email}</a> ({contact.email})</li>
           <li>Phone: {contact.phone}</li>
           <li className="text-a-muted">{contact.hours}</li>
