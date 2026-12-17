@@ -5,7 +5,7 @@ export interface ReviewSummary { average: number; count: number; histogram: [num
 export type ReviewState =
   | { state: 'sign_in' | 'not_bought' | 'can_write' }
   | { state: ReviewStatus; review: { rating: number; title: string; body: string; reject_reason: string } };
-export interface ReviewInput { rating: number; title: string; body: string }
+export interface ReviewInput { rating: number; title: string; body: string; /** one-time bot-check pass (live site only) */ human?: string | null }
 export interface AdminReview extends PublicReview { product_id: string; product_name: string; status: ReviewStatus; reject_reason: string; order_number: string }
 
 export function validateReview(r: ReviewInput): Record<string, string> {

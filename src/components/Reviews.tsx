@@ -1,4 +1,6 @@
 import { useEffect, useState } from 'react';
+import { HumanCheck } from '../security/HumanCheck';
+import type { HumanCheckHandle } from '../security/HumanCheck';
 import { AnimatePresence, animate, motion, useInView, useMotionValue, useReducedMotion, useTransform } from 'framer-motion';
 import { useRef } from 'react';
 import { Check, Star } from 'lucide-react';
@@ -143,6 +145,7 @@ function Write({ productId, state, onDone }: { productId: string; state: ReviewS
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
   const [sent, setSent] = useState(false);
+  const humanRef = useRef<HumanCheckHandle>(null);
   const reduced = useReducedMotion();
 
   if (sent) {
@@ -167,7 +170,8 @@ function Write({ productId, state, onDone }: { productId: string; state: ReviewS
     if (Object.keys(e).length) return;
     setBusy(true);
     try {
-      await (await getBackend()).submitReview(productId, input);
+      const human = await humanRef.current?.pass() ?? null;
+      await (await getBackend()).submitReview(productId, { ...input, human });
       setSent(true);
       onDone();
     } catch (err) {
@@ -206,6 +210,7 @@ function Write({ productId, state, onDone }: { productId: string; state: ReviewS
             <span className="flex justify-between text-[12px] text-ink/60"><span className="text-red-700">{errors.body}</span><span>{body.trim().length}/1000</span></span>
           </label>
           {errors.form && <p className="text-[13px] text-red-700" role="alert">{errors.form}</p>}
+          <HumanCheck ref={humanRef} purpose="review" />
           <div className="flex gap-2">
             <button type="submit" disabled={busy} className="min-h-11 flex-1 rounded-full bg-ink px-5 text-[13.5px] font-medium text-white disabled:opacity-60">{busy ? 'Sending…' : 'Send review'}</button>
             <button type="button" onClick={() => setOpen(false)} className="min-h-11 rounded-full border border-ink/20 px-5 text-[13.5px]">Cancel</button>

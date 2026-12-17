@@ -400,6 +400,11 @@ export interface Backend {
   /** fire-and-forget counter; never blocks try-on */
   countTryOn(event: TryOnEvent, mode: 'model' | 'photo' | 'camera', productId?: string | null): Promise<void>;
   tryOnOverview(days: number): Promise<TryOnOverview>;
+  // Push notifications (Firebase Cloud Messaging), opt-in: per order (secret link) or staff new-order alerts
+  pushSubscribeOrder(deviceToken: string, orderToken: string): Promise<void>;
+  pushSubscribeStaff(deviceToken: string): Promise<void>;
+  pushUnsubscribe(deviceToken: string, orderToken: string | null): Promise<void>;
+  pushState(deviceToken: string, orderToken: string | null): Promise<boolean>;
 }
 
 export type CourierInput = Pick<Courier, 'name' | 'tracking_url_template' | 'needs_tracking_number' | 'is_active' | 'display_order'>;

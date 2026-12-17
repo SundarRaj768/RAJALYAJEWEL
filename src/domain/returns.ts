@@ -25,7 +25,7 @@ export interface ReturnInfo {
   items: { id: string; name: string; sku: string; quantity: number }[];
   request: ReturnRequestView | null;
 }
-export interface ReturnRequestInput { items: { item_id: string; quantity: number }[]; reason: ReturnReason; details: string }
+export interface ReturnRequestInput { items: { item_id: string; quantity: number }[]; reason: ReturnReason; details: string; /** one-time bot-check pass (live site only) */ human?: string | null }
 export interface AdminReturn {
   id: string; order_number: string; order_id: string; customer: string; status: ReturnStatus; items: ReturnItem[]; reason: ReturnReason; details: string;
   staff_note: string; refund_minor: number | null; refund_reference: string | null; refundable_minor: number; payment_status: string; created_at: string;

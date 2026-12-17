@@ -84,6 +84,8 @@ interface DB {
   coupons?: Omit<Coupon, 'used'>[];
   // Phase 4.7c
   reviews?: DReview[];
+  // push notifications (devices only; the demo shop sends nothing)
+  pushDevices?: { token: string; order_token: string | null; staff: boolean }[];
   // Phase 5.3
   tryonAssets?: TryOnAssetRow[];
   tryonUsage?: { day: string; product_id: string | null; mode: string; event: string; count: number }[];
@@ -1578,6 +1580,27 @@ export class DemoBackend implements Backend {
     }
     return delay({ assets: (db.tryonAssets ?? []).map(({ product_id, slot, status }) => ({ product_id, slot, status })), usage: [...usage.values()],
       by_product: [...byP.values()].sort((a, b) => b.tried - a.tried) });
+  }
+  // ---------------------------------------------------------------- push notifications (demo: remembers the choice only)
+  async pushSubscribeOrder(deviceToken: string, orderToken: string) {
+    const db = load();
+    if (!(db.orders ?? []).some((o) => o.token === orderToken)) throw new ApiError('Order not found', 'not_found');
+    db.pushDevices = [...(db.pushDevices ?? []).filter((d) => !(d.token === deviceToken && d.order_token === orderToken)), { token: deviceToken, order_token: orderToken, staff: false }];
+    save(db);
+  }
+  async pushSubscribeStaff(deviceToken: string) {
+    const db = load();
+    this.require(db, 'orders.read');
+    db.pushDevices = [...(db.pushDevices ?? []).filter((d) => !(d.token === deviceToken && d.staff)), { token: deviceToken, order_token: null, staff: true }];
+    save(db);
+  }
+  async pushUnsubscribe(deviceToken: string, orderToken: string | null) {
+    const db = load();
+    db.pushDevices = (db.pushDevices ?? []).filter((d) => !(d.token === deviceToken && (orderToken ? d.order_token === orderToken : d.staff)));
+    save(db);
+  }
+  async pushState(deviceToken: string, orderToken: string | null) {
+    return delay((load().pushDevices ?? []).some((d) => d.token === deviceToken && (orderToken ? d.order_token === orderToken : d.staff)));
   }
 }
 

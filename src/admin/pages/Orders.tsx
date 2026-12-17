@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { PushToggle } from '../../notify/PushToggle';
 import { Search } from 'lucide-react';
 import type { AdminOrderRow, OrderQuery } from '../../api';
 import { istDateTime, NEXT_STATUS, ORDER_STATUS_LABEL, PAYMENT_METHOD_LABEL, PAYMENT_STATUS_LABEL } from '../../domain/orders';
@@ -33,7 +34,7 @@ export default function Orders() {
 
   return (
     <>
-      <PageHeader title="Orders" sub="Every order placed on the website. Prices and stock were checked by the database when the order was placed. Times are in IST." />
+      <PageHeader title="Orders" sub="Every order placed on the website. Prices and stock were checked by the database when the order was placed. Times are in IST." actions={<PushToggle label="New-order alerts on this device" />} />
       <div className="mb-4 grid gap-3 sm:grid-cols-[220px_minmax(0,1fr)]">
         <Select label="Show" value={status} onChange={(e) => { setStatus(e.target.value as OrderQuery['status'] | ''); setPage(1); }}>
           {FILTERS.map((f) => <option key={f.label} value={f.value}>{f.label}</option>)}

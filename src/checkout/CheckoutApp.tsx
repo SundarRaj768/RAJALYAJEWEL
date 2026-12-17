@@ -1,4 +1,6 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { HumanCheck } from '../security/HumanCheck';
+import type { HumanCheckHandle } from '../security/HumanCheck';
 import type { ReactNode } from 'react';
 import { ArrowLeft, Lock, RefreshCw } from 'lucide-react';
 import { getBackend } from '../api';
@@ -98,6 +100,7 @@ function Checkout() {
   const [guest, setGuest] = useState({ full_name: '', email: '', phone: '' });
   const [placing, setPlacing] = useState(false);
   const [couponInput, setCouponInput] = useState('');
+  const humanRef = useRef<HumanCheckHandle>(null);
   const [coupon, setCoupon] = useState<string | null>(null);
   const [payOptions, setPayOptions] = useState<PaymentOptions | null>(null);
   const [method, setMethod] = useState<'cod' | 'upi_manual' | null>(null);
@@ -192,13 +195,14 @@ function Checkout() {
     setPlacing(true);
     try {
       const backend = await getBackend();
+      const pass = await humanRef.current?.pass() ?? null;
       const contact = customer
         ? { full_name: customer.full_name || address.full_name, email: customer.email, phone: customer.phone || address.phone }
         : { full_name: guest.full_name.trim(), email: guest.email.trim(), phone: guest.phone.trim() };
       const r = await backend.placeOrder({
         items: cartItems(bag, false).map(({ product_id, quantity }) => ({ product_id, quantity })),
         contact, address, expected_total_minor: quote.total_minor, idempotency_key: orderKey, payment_method: method,
-        coupon_code: quote.coupon && !quote.coupon.problem ? quote.coupon.code : null,
+        coupon_code: quote.coupon && !quote.coupon.problem ? quote.coupon.code : null, human: pass,
       });
       if (r.ok) {
         if (customer && chosen === 'new' && saveToAccount && api) await api.saveAddress(draft).catch(() => {});
@@ -335,6 +339,7 @@ function Checkout() {
                 )}
               </div>
             )}
+            <HumanCheck ref={humanRef} purpose="order" className="mt-4" />
             <PlaceOrder quote={quote} placing={placing} onPlace={placeOrder} method={method} />
           </div>
           <p className="mt-3 flex items-center gap-1.5 px-1 text-[12px] text-a-muted"><Lock size={12} /> Prices and stock are checked by the store, not by your browser.</p>

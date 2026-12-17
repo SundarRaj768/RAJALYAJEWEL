@@ -1,4 +1,7 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { PushToggle } from '../notify/PushToggle';
+import { HumanCheck } from '../security/HumanCheck';
+import type { HumanCheckHandle } from '../security/HumanCheck';
 import type { ReactNode } from 'react';
 import { ArrowLeft, CheckCircle2, Clock } from 'lucide-react';
 import { getBackend } from '../api';
@@ -73,6 +76,7 @@ function Order({ o, reload }: { o: OrderView; reload: () => void }) {
       <Payment o={o} onChanged={reload} />
       {o.shipment && <ShipmentCard s={o.shipment} delivered={o.status === 'delivered'} />}
       {o.payment_status === 'paid' && <InvoiceLink token={o.token} />}
+      {!['delivered', 'cancelled', 'expired'].includes(o.status) && <PushToggle orderToken={o.token} label="Get updates for this order on this device" className="mt-4" />}
       {(o.status === 'delivered' || o.payment_status === 'refunded') && <ReturnCard token={o.token} onChanged={reload} />}
 
       <div className="mt-4 grid gap-4 md:grid-cols-[minmax(0,1fr)_300px]">
@@ -276,6 +280,7 @@ function ReturnCard({ token, onChanged }: { token: string; onChanged: () => void
   const [details, setDetails] = useState('');
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
+  const humanRef = useRef<HumanCheckHandle>(null);
   const load = () => void getBackend().then((b) => b.getReturnInfo(token)).then(setInfo, () => {});
   useEffect(load, [token]);
   if (!info || info.availability === 'not_delivered') return null;
@@ -288,7 +293,8 @@ function ReturnCard({ token, onChanged }: { token: string; onChanged: () => void
     if (Object.keys(e).length) return;
     setBusy(true);
     try {
-      await (await getBackend()).requestReturn(token, input);
+      const human = await humanRef.current?.pass() ?? null;
+      await (await getBackend()).requestReturn(token, { ...input, human });
       toast('ok', 'Return requested');
       setOpen(false);
       load();
@@ -342,6 +348,7 @@ function ReturnCard({ token, onChanged }: { token: string; onChanged: () => void
           </label>
           <TextInput label="Anything else? (optional)" maxLength={500} value={details} error={errors.details} onChange={(e) => setDetails(e.target.value)} />
           {errors.form && <p className="text-a-danger" role="alert">{errors.form}</p>}
+          <HumanCheck ref={humanRef} purpose="return" />
           <div className="flex gap-2">
             <Button type="submit" tone="primary" busy={busy}>Send request</Button>
             <Button onClick={() => setOpen(false)}>Cancel</Button>

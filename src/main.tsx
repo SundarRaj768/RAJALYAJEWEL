@@ -1,4 +1,5 @@
 import { StrictMode, Suspense, lazy, useEffect, useState } from 'react';
+import { startMonitoring } from './security/monitoring';
 import { createRoot } from 'react-dom/client';
 import '@fontsource/cormorant-garamond/500.css';
 import '@fontsource/cormorant-garamond/600.css';
@@ -72,3 +73,5 @@ createRoot(document.getElementById('root')!).render(
     <Root />
   </StrictMode>,
 );
+
+startMonitoring();

@@ -90,6 +90,14 @@ function mapProduct(r: ProductRow): AdminProduct {
 /** PostgREST `or` filters treat commas and parentheses as syntax. */
 const safeSearch = (s: string) => s.replace(/[%,()*\\]/g, ' ').trim().slice(0, 60);
 
+/** Sends the one-time bot-check pass with the request (the database checks it); turns its refusal into plain words. */
+async function human<T extends { error: { message: string } | null }>(q: PromiseLike<T> & { setHeader?: (k: string, v: string) => unknown }, pass?: string | null): Promise<T> {
+  if (pass && q.setHeader) q.setHeader('x-human', pass);
+  const r = await q;
+  if (r.error?.message?.startsWith('human_check:')) r.error.message = r.error.message.replace(/^human_check:\s*/, '');
+  return r;
+}
+
 export class SupabaseBackend implements Backend {
   readonly mode = 'supabase' as const;
   readonly db: SupabaseClient;
@@ -507,10 +515,10 @@ export class SupabaseBackend implements Backend {
   }
   // ---------------------------------------------------------------- Phase 4.3: orders (place_order / set_order_status do the work in the database)
   async placeOrder(input: PlaceOrderInput) {
-    const r = await this.db.rpc('place_order', {
+    const r = await human(this.db.rpc('place_order', {
       p_items: input.items, p_contact: input.contact, p_address: input.address, p_expected_total: input.expected_total_minor, p_key: input.idempotency_key,
       p_payment_method: input.payment_method, p_coupon: input.coupon_code?.trim() || null,
-    });
+    }), input.human);
     return check(r) as PlaceOrderResult;
   }
   async getOrder(token: string) {
@@ -657,7 +665,7 @@ export class SupabaseBackend implements Backend {
   async submitReview(productId: string, r: ReviewInput) {
     const errors = validateReview(r);
     if (Object.keys(errors).length) throw new ApiError(Object.values(errors)[0], 'invalid', errors);
-    check(await this.db.rpc('submit_review', { p_product: productId, p_rating: r.rating, p_title: r.title.trim(), p_body: r.body.trim() }));
+    check(await human(this.db.rpc('submit_review', { p_product: productId, p_rating: r.rating, p_title: r.title.trim(), p_body: r.body.trim() }), r.human));
   }
   async listReviews(status: ReviewStatus) {
     return ((check(await this.db.rpc('admin_reviews', { p_status: status })) as AdminReview[] | null) ?? []);
@@ -680,7 +688,7 @@ export class SupabaseBackend implements Backend {
     return (check(await this.db.rpc('return_info', { p_token: token })) as ReturnInfo | null) ?? null;
   }
   async requestReturn(token: string, r: ReturnRequestInput) {
-    check(await this.db.rpc('request_return', { p_token: token, p_items: r.items, p_reason: r.reason, p_details: r.details.trim() }));
+    check(await human(this.db.rpc('request_return', { p_token: token, p_items: r.items, p_reason: r.reason, p_details: r.details.trim() }), r.human));
   }
   async listReturns(status: ReturnStatus | 'all') {
     return ((check(await this.db.rpc('admin_returns', { p_status: status })) as AdminReturn[] | null) ?? []).map((r) => ({ ...r, refundable_minor: Number(r.refundable_minor), refund_minor: r.refund_minor == null ? null : Number(r.refund_minor) }));
@@ -726,6 +734,20 @@ export class SupabaseBackend implements Backend {
   }
   async tryOnOverview(days: number) {
     return ((check(await this.db.rpc('tryon_overview', { p_days: days })) as TryOnOverview | null) ?? { assets: [], usage: [], by_product: [] });
+  }
+  // ---------------------------------------------------------------- push notifications (Firebase Cloud Messaging)
+  async pushSubscribeOrder(deviceToken: string, orderToken: string) {
+    const ok = check(await this.db.rpc('push_subscribe_order', { p_token: deviceToken, p_order_token: orderToken })) as boolean;
+    if (!ok) throw new ApiError('Order not found', 'not_found');
+  }
+  async pushSubscribeStaff(deviceToken: string) {
+    check(await this.db.rpc('push_subscribe_staff', { p_token: deviceToken }));
+  }
+  async pushUnsubscribe(deviceToken: string, orderToken: string | null) {
+    check(await this.db.rpc('push_unsubscribe', { p_token: deviceToken, p_order_token: orderToken }));
+  }
+  async pushState(deviceToken: string, orderToken: string | null) {
+    return !!check(await this.db.rpc('push_state', { p_token: deviceToken, p_order_token: orderToken }));
   }
 }
 

@@ -73,6 +73,8 @@ export interface PlaceOrderInput {
   /** one per checkout visit, so a double tap never makes two orders */
   idempotency_key: string;
   payment_method: 'cod' | 'upi_manual';
+  /** one-time bot-check pass (live site only) */
+  human?: string | null;
   coupon_code?: string | null;
 }
 export type PlaceOrderRefusal = 'quote' | 'total_changed' | 'stock_changed' | 'invalid' | 'too_many_pending' | 'payment' | 'coupon';

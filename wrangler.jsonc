@@ -1,11 +1,15 @@
-// Cloudflare Workers static-assets deploy for the showroom (no server code).
+// Cloudflare Workers deploy for the showroom: static assets (free, unlimited) plus one small Worker route,
+// /api/human, for bot protection (worker/index.ts). Its secrets are stored in Cloudflare, not here.
 {
   "name": "rajalyajewel",
+  "main": "worker/index.ts",
   "compatibility_date": "2026-12-01",
   "workers_dev": true,
   "preview_urls": false,
   "assets": {
     "directory": "./dist",
-    "not_found_handling": "single-page-application"
+    "binding": "ASSETS",
+    "not_found_handling": "single-page-application",
+    "run_worker_first": ["/api/*"]
   }
 }
