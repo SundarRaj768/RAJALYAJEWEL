@@ -315,3 +315,28 @@
   outline: 2px solid var(--a-accent);
   outline-offset: 2px;
 }
+
+/* ------------------------------------------------------------------ dropdowns
+   One dropdown arrow everywhere: same chevron, same place (right, vertically centred), coloured by the
+   current theme (admin light/dark, customer pages, try-on overlay). Drawn with CSS so it follows the
+   theme colour; no browser arrow, so iPad/iPhone/Android/desktop look the same. */
+select:not([multiple]):not([size]) {
+  -webkit-appearance: none;
+  appearance: none;
+  --select-arrow: var(--a-accent, currentColor);
+  padding-right: 2.5rem;
+  text-overflow: ellipsis;
+  /* a thin chevron (two strokes), like the other line icons */
+  background-image:
+    linear-gradient(45deg, transparent calc(50% - 0.8px), var(--select-arrow) calc(50% - 0.8px), var(--select-arrow) calc(50% + 0.8px), transparent calc(50% + 0.8px)),
+    linear-gradient(135deg, transparent calc(50% - 0.8px), var(--select-arrow) calc(50% - 0.8px), var(--select-arrow) calc(50% + 0.8px), transparent calc(50% + 0.8px));
+  background-position:
+    calc(100% - 1.3rem) calc(50% + 1px),
+    calc(100% - 0.9rem) calc(50% + 1px);
+  background-size: 0.42rem 0.42rem, 0.42rem 0.42rem;
+  background-repeat: no-repeat;
+  cursor: pointer;
+}
+select:not([multiple]):not([size]):disabled { cursor: default; }
+select option { color: initial; }
+.admin-root[data-mode='dark'] select option { color: var(--a-text); background: var(--a-surface); }
