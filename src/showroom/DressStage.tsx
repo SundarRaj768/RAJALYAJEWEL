@@ -143,12 +143,12 @@ export function DressStage({ revealed, onWalk }: { revealed: boolean; onWalk: ()
 
       <h1 className="sr-only">Step inside {site.name}</h1>
 
-      <motion.div className="relative z-10 grid min-h-0 flex-1 grid-cols-[72px_minmax(0,1fr)_72px] gap-2 px-2 pt-2 md:grid-cols-[minmax(170px,240px)_minmax(0,auto)_minmax(170px,240px)] md:justify-center md:gap-8 md:px-[4vw] md:pt-16"
+      <motion.div className="relative z-10 grid min-h-0 flex-1 grid-cols-[72px_minmax(0,1fr)_72px] gap-2 px-2 pt-2 md:grid-cols-[132px_minmax(0,1fr)_132px] md:gap-5 md:px-[3vw] md:pt-14 lg:grid-cols-[minmax(160px,240px)_auto_minmax(160px,240px)] lg:justify-center lg:gap-8 lg:px-[4vw] lg:pt-16"
         initial={{ opacity: 0 }} animate={revealed ? { opacity: 1, transition: { duration: reduced ? 0 : 0.9 } } : {}}>
         <Rail style={style} testId="vitrine-rings" title={label(['rings'])} side="left">{at('rings').map((p, i) => tile(p, 'sm', i))}</Rail>
 
         {/* centre: she stands in the arch */}
-        <div ref={cellRef} className="relative flex min-h-0 min-w-0 items-end justify-center md:w-[min(42vw,calc((100svh-330px)*0.64))]">
+        <div ref={cellRef} className="relative flex min-h-0 min-w-0 items-end justify-center lg:w-[min(46vw,calc((100svh-330px)*0.64))]">
           {aw > 0 && (
             <div className="relative" style={{ width: aw, height: ah }}>
             <ArchFloor style={style} />
@@ -259,10 +259,13 @@ function PieceTile({ p, index, style, on, size, onTap }: { p: Product; index: nu
       aria-label={`${p.name}${on ? ', she is wearing it' : canWear ? ', put it on her' : p.overlay ? ', see her photo wearing it' : ', see details'}`}
       title={p.name} className="group block shrink-0 outline-none">
       <TileFrame style={style} index={index} name={p.name} price={formatPrice(p.price)} on={on} size={size}>
-        <span className={`relative block ${d} overflow-hidden border-2 bg-white transition-transform duration-300 group-hover:-translate-y-0.5 group-active:scale-95 ${photoRing(style, on)}`}>
-          <img src={asset(p.thumb)} alt="" loading="lazy" draggable={false} className="h-full w-full object-cover" />
-          {on && <span className="absolute right-0 top-0 grid h-4 w-4 place-items-center rounded-full bg-gold text-night"><Check size={10} aria-hidden="true" /></span>}
-          {!canWear && p.overlay && <span className="absolute bottom-0 left-1/2 grid h-4 w-4 -translate-x-1/2 place-items-center rounded-full bg-night/80 text-on-night"><Camera size={9} aria-hidden="true" /></span>}
+        <span className="relative block">
+          <span className={`block ${d} overflow-hidden border-2 bg-white transition-transform duration-300 group-hover:-translate-y-0.5 group-active:scale-95 ${photoRing(style, on)}`}>
+            <img src={asset(p.thumb)} alt="" loading="lazy" draggable={false} className="h-full w-full object-cover" />
+          </span>
+          {/* badges sit on the rim, outside the picture */}
+          {on && <span className="absolute -right-1.5 -top-1.5 grid h-[18px] w-[18px] place-items-center rounded-full bg-gold text-night ring-2 ring-white" data-badge="on"><Check size={10} aria-hidden="true" /></span>}
+          {!canWear && p.overlay && <span className="absolute -bottom-1.5 -right-1.5 grid h-[18px] w-[18px] place-items-center rounded-full bg-[#3a2c22] text-white ring-2 ring-white" data-badge="photo" title="Real photo"><Camera size={10} aria-hidden="true" /></span>}
         </span>
       </TileFrame>
     </button>

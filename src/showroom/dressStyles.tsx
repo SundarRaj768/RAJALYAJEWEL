@@ -119,7 +119,7 @@ export function Rail({ style, title, side, testId, children }: { style: DressSty
     <div className="relative flex min-h-0 flex-col" data-testid={testId} data-side={side}>
       <p className={`mb-1 truncate text-center text-[10px] font-medium uppercase tracking-[0.08em] md:text-[12px] md:tracking-[0.2em] ${labelClass(style)}`}>{title}</p>
       {style === 'gallery' && <span aria-hidden="true" className={`absolute bottom-2 top-7 w-px bg-gradient-to-b from-transparent via-[#d9b874] to-transparent ${side === 'left' ? 'right-0' : 'left-0'}`} />}
-      <div className={`no-scrollbar grid min-h-0 flex-1 auto-rows-max grid-cols-1 justify-items-center overflow-y-auto overflow-x-hidden px-1 py-3 md:grid-cols-2 md:px-2 ${style === 'cards' ? 'gap-y-3 [perspective:700px] md:gap-x-3' : 'gap-y-5 md:gap-x-2'}`}>
+      <div className={`no-scrollbar grid min-h-0 flex-1 auto-rows-max grid-cols-1 justify-items-center overflow-y-auto overflow-x-hidden px-1.5 py-3 md:px-2 lg:grid-cols-2 ${style === 'cards' ? 'gap-y-3 [perspective:700px] lg:gap-x-3' : 'gap-y-5 lg:gap-x-2'}`}>
         {items.map((child, i) => {
           // on the stage the pieces stand on an arc that curves towards her
           const arc = style === 'spotlight' ? Math.sin((i / n) * Math.PI) * 8 * (side === 'left' ? 1 : -1) : 0;
@@ -136,7 +136,7 @@ export function Shelf({ style, title, testId, children }: { style: DressStyle; t
   return (
     <div data-testid={testId} className="min-w-0">
       <p className={`mb-1 truncate px-1 text-[10px] font-medium uppercase tracking-[0.08em] md:text-[12px] md:tracking-[0.2em] ${labelClass(style)}`}>{title}</p>
-      <div className={`no-scrollbar flex gap-3 overflow-x-auto px-1 pb-3 pt-1 md:gap-4 ${style === 'cards' ? '[perspective:600px]' : ''}`}>
+      <div className={`no-scrollbar flex gap-3 overflow-x-auto px-2 pb-3 pt-2 md:gap-4 ${style === 'cards' ? '[perspective:600px]' : ''}`}>
         {Children.toArray(children).map((child, i) => (
           <div key={i} className="shrink-0" style={style === 'cards' ? { transform: 'rotateX(12deg)' } : undefined}>{child}</div>
         ))}
