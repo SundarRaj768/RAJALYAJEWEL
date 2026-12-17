@@ -26,7 +26,7 @@ import { ApiError } from './types';
 import type {
   AdminOrderRow, OrderQuery, CourierInput, MessageRow, AdminCategory, AdminCollection, AdminProduct, AuditEntry, Backend, BrandModel, BrandSettings, ContentEntry, DashboardMetrics,
   MediaAsset, MediaKind, ModelPose, Page, Placement, PlacementInput, ProductQuery, PublicCatalogue, PublicPlacement, PublicProduct,
-  ShowroomConfig, ShowroomSettings, StaffUser, StockTxn, UploadMeta,
+  ShowroomConfig, ShowroomSettings, StaffUser, StockTxn, UploadMeta, EmailStatus,
 } from './types';
 
 type Err = { message: string; code?: string; details?: string | null } | null;
@@ -745,6 +745,12 @@ export class SupabaseBackend implements Backend {
   }
   async pushUnsubscribe(deviceToken: string, orderToken: string | null) {
     check(await this.db.rpc('push_unsubscribe', { p_token: deviceToken, p_order_token: orderToken }));
+  }
+  async emailStatus() {
+    return check(await this.db.rpc('email_status')) as EmailStatus;
+  }
+  async emailTest() {
+    return check(await this.db.rpc('email_test')) as string;
   }
   async pushState(deviceToken: string, orderToken: string | null) {
     return !!check(await this.db.rpc('push_state', { p_token: deviceToken, p_order_token: orderToken }));

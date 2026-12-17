@@ -6,8 +6,8 @@ import type { AdminOrder } from '../../domain/orders';
 import { composeMessage, mailtoLink, NOTIFICATION_LABEL, whatsappLink } from '../../domain/shipping';
 import type { OrderNotification } from '../../domain/shipping';
 import { useSiteSettings } from '../../state/siteSettings';
-import { useApi } from '../session';
-import { Badge, Button, Empty, ErrorNote, PageHeader, Pagination, Select, TableSkeleton, useLoad, useToast } from '../ui';
+import { useApi, useSession } from '../session';
+import { Badge, Button, Card, Empty, ErrorNote, PageHeader, Pagination, Select, TableSkeleton, useLoad, useToast } from '../ui';
 
 const PAGE = 20;
 
@@ -72,6 +72,41 @@ export function OrderMessages({ order, siteUrl, onChanged }: { order: AdminOrder
   );
 }
 
+/** Automatic order emails: on/off, anything waiting or stuck, and a test email for the owner. */
+function EmailCard() {
+  const api = useApi();
+  const toast = useToast();
+  const { user } = useSession();
+  const st = useLoad(() => api.emailStatus(), []);
+  const [busy, setBusy] = useState(false);
+  async function test() {
+    setBusy(true);
+    try {
+      const to = await api.emailTest();
+      toast('ok', `Test email sent to ${to}. Check the inbox (and spam) in a minute.`);
+      st.reload();
+    } catch (e) {
+      toast('error', (e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+  const s = st.data;
+  return (
+    <Card className="mb-5" title="Automatic order emails" actions={s && <Badge tone={s.enabled ? 'ok' : 'neutral'}>{s.enabled ? 'On' : 'Not set up'}</Badge>}>
+      <div className="grid gap-2 text-[13.5px]" data-testid="email-card">
+        <p className="text-a-muted">
+          {s?.enabled
+            ? 'Shoppers get an email when they order and at every update shown on their order page; you get one for each new order. Sent from your store Gmail through its free SMTP.'
+            : 'Once your store Gmail is connected, shoppers get an email when they order and at every update, and you get one for each new order. Until then, use the messages below.'}
+        </p>
+        {s && (s.queued > 0 || s.failed > 0) && <p>{s.queued} waiting{s.failed ? ` · ${s.failed} could not be sent` : ''}{s.last_error ? ` · Last error: ${s.last_error}` : ''}</p>}
+        {user?.role === 'owner' && s?.enabled && <div><Button busy={busy} onClick={() => void test()}>Send me a test email</Button></div>}
+      </div>
+    </Card>
+  );
+}
+
 export default function Messages() {
   const api = useApi();
   const [status, setStatus] = useState<'queued' | 'all'>('queued');
@@ -82,6 +117,7 @@ export default function Messages() {
   return (
     <>
       <PageHeader title="Customer messages" sub="Order updates waiting to be sent from your own email or WhatsApp. Times are in IST." />
+      <EmailCard />
       <div className="mb-4 max-w-[240px]">
         <Select label="Show" value={status} onChange={(e) => { setStatus(e.target.value as 'queued' | 'all'); setPage(1); }}>
           <option value="queued">Waiting to be sent</option>

@@ -10,6 +10,7 @@ All on free plans (checked 17 December 2026). Nothing here takes payment details
 | Firebase Cloud Messaging | Opt-in push: order updates for shoppers, new-order alerts for staff | free (no-cost product on the Spark plan) | **On** (17 Dec 2026): project `rajalyajewels`, test notification delivered to the owner's Android phone. iPhone/iPad need the site added to the Home Screen (not set up) |
 | WhatsApp | Click-to-chat: footer, product page ("Ask about this piece"), order page (order number only), account help, checkout enquiry; staff send prepared order messages from Customer messages | free (opens the shopper's own WhatsApp; replies from the WhatsApp Business app) | Buttons appear once the owner publishes the WhatsApp number in Admin → Website content (`contact.whatsapp`); hidden while it is empty or a placeholder. The WhatsApp Cloud API is **not** used: Meta charges for order-update messages since 1 Oct 2026 |
 | Payments | UPI (manual check) and cash on delivery | ₹0 | Unchanged. Every payment gateway charges a fee per payment |
+| Order emails | Order confirmation, every visible update, owner new-order alert | free (Gmail SMTP, about 500/day) | Ready; switches on when the store Gmail app password is set (see below) |
 | Delivery | Courier tracking links | ₹0 | Unchanged. Courier APIs (e.g. Shiprocket) need a paid plan for API access |
 
 ## How bot protection works
@@ -44,3 +45,28 @@ it goes into `VITE_SENTRY_DSN`.
 Checkout is still off and there are no orders yet. The first real test order (the planned ₹1 UPI test) is also the
 first end-to-end test of bot protection. If it fails with "Please confirm you are not a robot", set
 `human_check_required` back to `false` and investigate.
+
+## Order emails (free Gmail SMTP)
+
+Transactional only (never marketing): the shopper gets an email when they order and at every update shown on their
+order page (status, payment, shipping with tracking, returns, refunds); the owner gets one for each new order. A shopper
+with an account who turned "Order updates by email" off gets none.
+
+How: the database queues what happened (`email_outbox`, migrations `20261217001800`/`1900`), and wakes the
+`email-send` Edge Function, which writes each email from the order itself and sends it through the store's Gmail over
+SMTP (port 465; Edge Functions block 25 and 587). Sent rows are deleted; failures are retried up to 5 times and shown in
+Admin → Customer messages. Off until `private.settings.email_enabled = 'true'`.
+
+Free limits: personal Gmail sends about 500 emails a day. Brevo's free plan would also work, but it replaces a Gmail
+sender address unless you own a domain, so Gmail SMTP is used.
+
+### What the owner does (about 10 minutes, free)
+
+1. Use a Gmail for the store (a new one like `rajalyajewel@gmail.com` is best). Turn on **2-Step Verification**
+   (myaccount.google.com → Security).
+2. myaccount.google.com/apppasswords → create an app password named "Rajalya Jewel website" → copy the 16 letters.
+3. Supabase → Edge Functions → **Secrets** → add `SMTP_USER` = the Gmail address and `SMTP_PASS` = the app password.
+4. Supabase → Authentication → **Emails → SMTP Settings** → Enable custom SMTP: host `smtp.gmail.com`, port `465`,
+   username = the Gmail address, password = the same app password, sender name `Rajalya Jewel`. This makes sign-up
+   confirmation and password-reset emails reach every customer (Supabase's built-in mail only reaches the project team).
+5. Tell the developer; `email_enabled` is switched on and the owner presses **Send me a test email** in Customer messages.

@@ -227,3 +227,13 @@ test('models: the face in a pose photo is found in the browser so the website ca
   expect(saved.y).toBeGreaterThan(0.1);
   expect(saved.y).toBeLessThan(0.45);
 });
+
+test('customer messages: automatic order emails show as not set up until the store Gmail is connected', async ({ page }) => {
+  await signIn(page, 'owner');
+  await page.goto('/#/admin/messages');
+  const card = page.getByTestId('email-card');
+  await expect(card).toContainText('Once your store Gmail is connected');
+  await expect(page.getByText('Not set up')).toBeVisible();
+  // nothing to test until it is on
+  await expect(page.getByRole('button', { name: 'Send me a test email' })).toHaveCount(0);
+});

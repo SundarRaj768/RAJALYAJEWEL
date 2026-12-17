@@ -407,7 +407,13 @@ export interface Backend {
   pushSubscribeStaff(deviceToken: string): Promise<void>;
   pushUnsubscribe(deviceToken: string, orderToken: string | null): Promise<void>;
   pushState(deviceToken: string, orderToken: string | null): Promise<boolean>;
+  // Order emails (sent automatically through the store's SMTP mailbox once set up)
+  emailStatus(): Promise<EmailStatus>;
+  /** owner only: queues a test email to their own sign-in address; returns that address */
+  emailTest(): Promise<string>;
 }
+
+export interface EmailStatus { enabled: boolean; queued: number; failed: number; last_error: string | null }
 
 export type CourierInput = Pick<Courier, 'name' | 'tracking_url_template' | 'needs_tracking_number' | 'is_active' | 'display_order'>;
 export interface MessageRow extends OrderNotification { order_id: string; order_number: string; to_email: string; to_phone: string }

@@ -1588,6 +1588,16 @@ export class DemoBackend implements Backend {
     db.pushDevices = [...(db.pushDevices ?? []).filter((d) => !(d.token === deviceToken && d.order_token === orderToken)), { token: deviceToken, order_token: orderToken, staff: false }];
     save(db);
   }
+  // the demo never sends email: it only reports that sending is not set up
+  async emailStatus() {
+    this.require(load(), 'orders.read');
+    return { enabled: false, queued: 0, failed: 0, last_error: null };
+  }
+  async emailTest(): Promise<string> {
+    const u = this.require(load(), 'orders.read');
+    if (u.role !== 'owner') throw new ApiError('Only the owner can send a test email', 'forbidden');
+    throw new ApiError('Email sending is not set up in the demo', 'invalid');
+  }
   async pushSubscribeStaff(deviceToken: string) {
     const db = load();
     this.require(db, 'orders.read');
