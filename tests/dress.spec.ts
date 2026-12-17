@@ -75,3 +75,23 @@ test('the tray lists the shop\'s own products, and the room is one tap away', as
   await page.getByTestId('view-dress').first().click();
   await expect(page.getByTestId('dress-stage')).toBeVisible();
 });
+
+test('three looks: a ?showroom= link picks one and shows the owner\'s switch; the taps work the same in each', async ({ page }) => {
+  await page.goto('/?skipintro#/');
+  await expect(page.getByTestId('dress-stage')).toHaveAttribute('data-style', 'gallery');
+  await expect(page.getByTestId('style-picker')).toHaveCount(0);
+
+  await page.goto('/?skipintro&showroom=2#/');
+  await expect(page.getByTestId('dress-stage')).toHaveAttribute('data-style', 'spotlight');
+  await page.getByTestId('dress-clear').click();
+  await page.getByTestId('tray-nk-lakshmi-emerald').click();
+  await expect(layer(page, 'nk-lakshmi-emerald')).toBeVisible();
+
+  await page.getByTestId('style-pick-3').click();
+  await expect(page.getByTestId('dress-stage')).toHaveAttribute('data-style', 'cards');
+  await expect(layer(page, 'nk-lakshmi-emerald')).toBeVisible();
+  // remembered on this device
+  await page.goto('/?skipintro#/');
+  await expect(page.getByTestId('dress-stage')).toHaveAttribute('data-style', 'cards');
+  await expect(page.getByTestId('style-picker')).toBeVisible();
+});

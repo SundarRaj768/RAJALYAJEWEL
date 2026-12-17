@@ -1,6 +1,6 @@
 import { AnimatePresence, motion } from 'framer-motion';
 import { useLayoutEffect, useMemo, useRef, useState } from 'react';
-import type { MouseEvent, ReactNode } from 'react';
+import type { MouseEvent } from 'react';
 import { Camera, Check, Footprints, RotateCcw, ShoppingBag, X } from 'lucide-react';
 import { categories, getProduct, products } from '../data/catalog';
 import { useCatalogueVersion } from '../data/useCatalogue';
@@ -16,6 +16,8 @@ import { useSiteSettings } from '../state/siteSettings';
 import { usePrefersReducedMotion } from '../hooks/useMediaQuery';
 import { ModelStage } from '../studio/ModelStage';
 import { MirrorButton } from './MirrorButton';
+import { ArchFloor, Backdrop, Rail, Shelf, StylePicker, TileFrame, archClass, barClass, darkStyle, photoRing, useDressStyle } from './dressStyles';
+import type { DressStyle } from './dressStyles';
 import { useTryOnAssetsVersion } from './wear';
 import { canTryOn } from '../tryon/route';
 import { asset, formatPrice } from '../utils/format';
@@ -73,6 +75,9 @@ export function DressStage({ revealed, onWalk }: { revealed: boolean; onWalk: ()
   const { look, select, removeProduct, resetLook } = useLook();
   const { setWearId, openDetail } = useShowroom();
   const { addLook } = useStore();
+  const styleState = useDressStyle();
+  const style = styleState.style;
+  const dark = darkStyle(style);
 
   const worn = useMemo(() => [...new Set(Object.values(look).filter((id): id is string => !!id && !!getProduct(id)))], [look]);
   const [current, setCurrent] = useState<string | null>(null);
@@ -129,25 +134,25 @@ export function DressStage({ revealed, onWalk }: { revealed: boolean; onWalk: ()
     else openDetail(p.id);
   };
   const piece = current ? getProduct(current) : undefined;
-  const tile = (p: Product, size: 'sm' | 'md') => <PieceTile key={p.id} p={p} on={worn.includes(p.id)} size={size} onTap={tap} />;
+  const tile = (p: Product, size: 'sm' | 'md', i: number) => <PieceTile key={p.id} p={p} index={i} style={style} on={worn.includes(p.id)} size={size} onTap={tap} />;
 
   return (
-    <section id="showroom" aria-label="Virtual showroom" data-testid="dress-stage" className="relative flex h-[100svh] min-h-[620px] flex-col overflow-hidden bg-night pt-16 md:pt-20">
-      {/* the room: wall, arches and floor */}
-      <img src={asset('images/showroom/wall.webp')} alt="" aria-hidden="true" draggable={false} className="absolute inset-0 h-full w-full object-cover" fetchPriority="high" />
-      <img src={asset('images/showroom/floor.webp')} alt="" aria-hidden="true" draggable={false} className="absolute inset-0 h-full w-full object-cover" />
-      <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_50%_35%,rgba(255,236,200,0.25),transparent_60%)]" />
+    <section id="showroom" aria-label="Virtual showroom" data-testid="dress-stage" data-style={style} className="relative flex h-[100svh] min-h-[620px] flex-col overflow-hidden bg-night pt-16 md:pt-20">
+      <Backdrop style={style} />
+      {styleState.picker && <StylePicker value={style} onChange={styleState.set} dark={dark} />}
 
       <h1 className="sr-only">Step inside {site.name}</h1>
 
       <motion.div className="relative z-10 grid min-h-0 flex-1 grid-cols-[72px_minmax(0,1fr)_72px] gap-2 px-2 pt-2 md:grid-cols-[minmax(170px,240px)_minmax(0,auto)_minmax(170px,240px)] md:justify-center md:gap-8 md:px-[4vw] md:pt-16"
         initial={{ opacity: 0 }} animate={revealed ? { opacity: 1, transition: { duration: reduced ? 0 : 0.9 } } : {}}>
-        <Vitrine testId="vitrine-rings" title={label(['rings'])} side="left">{at('rings').map((p) => tile(p, 'sm'))}</Vitrine>
+        <Rail style={style} testId="vitrine-rings" title={label(['rings'])} side="left">{at('rings').map((p, i) => tile(p, 'sm', i))}</Rail>
 
         {/* centre: she stands in the arch */}
         <div ref={cellRef} className="relative flex min-h-0 min-w-0 items-end justify-center md:w-[min(42vw,calc((100svh-330px)*0.64))]">
           {aw > 0 && (
-            <div ref={archRef} className="relative overflow-hidden rounded-t-full border-[3px] border-b-0 border-[#c9a45c] bg-[#1d3b33] shadow-[0_0_0_6px_rgba(255,248,235,0.7),0_20px_50px_rgba(60,40,20,0.35)]" style={{ width: aw, height: ah }}>
+            <div className="relative" style={{ width: aw, height: ah }}>
+            <ArchFloor style={style} />
+            <div ref={archRef} className={`relative h-full w-full overflow-hidden ${archClass(style)}`}>
               <motion.div ref={frameRef} data-testid="dress-frame" className="absolute top-0" style={{ left, width: fw, height: fh }}
                 initial={{ opacity: 0, scale: 1.04 }} animate={revealed ? { opacity: 1, scale: 1, transition: { duration: reduced ? 0 : 1.1, ease: [0.22, 1, 0.36, 1] } } : {}}>
                 <img src={asset(preview.medium || preview.image)} alt={worn.length ? 'The model wearing the pieces you chose (a styling preview)' : 'The model, ready to wear the pieces you choose'} className="absolute inset-0 h-full w-full select-none" draggable={false} />
@@ -171,27 +176,29 @@ export function DressStage({ revealed, onWalk }: { revealed: boolean; onWalk: ()
               </AnimatePresence>
               {landed && !reduced && <Sparkle key={landed.key} x={landed.x} y={landed.y} />}
               <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_50%_0%,rgba(255,236,200,0.16),transparent_60%)]" />
+              {dark && <div className="pointer-events-none absolute inset-x-0 bottom-0 h-1/4 bg-gradient-to-t from-[#120d0b] to-transparent" />}
+            </div>
             </div>
           )}
         </div>
 
-        <Vitrine testId="vitrine-necklaces" title={label(['necklaces'])} side="right">{at('necklaces').map((p) => tile(p, 'sm'))}</Vitrine>
+        <Rail style={style} testId="vitrine-necklaces" title={label(['necklaces'])} side="right">{at('necklaces').map((p, i) => tile(p, 'sm', i))}</Rail>
       </motion.div>
 
       {/* counters below: earrings and sets on the left, bangles, bracelets and the rest on the right */}
       <div className="relative z-10 grid grid-cols-2 gap-2 px-2 pt-2 md:gap-8 md:px-[4vw]">
-        <Counter testId="counter-left" title={label(['earrings', 'bridal'])}>{at('counterLeft').map((p) => tile(p, 'md'))}</Counter>
-        <Counter testId="counter-right" title={label([...new Set(at('counterRight').map((p) => p.category))])}>{at('counterRight').map((p) => tile(p, 'md'))}</Counter>
+        <Shelf style={style} testId="counter-left" title={label(['earrings', 'bridal'])}>{at('counterLeft').map((p, i) => tile(p, 'md', i))}</Shelf>
+        <Shelf style={style} testId="counter-right" title={label([...new Set(at('counterRight').map((p) => p.category))])}>{at('counterRight').map((p, i) => tile(p, 'md', i))}</Shelf>
       </div>
 
       {/* what she is wearing, and what to do with it */}
-      <div className="relative z-10 flex min-h-12 items-center gap-2 bg-night/90 px-3 pb-[max(env(safe-area-inset-bottom),6px)] pt-1.5 md:px-[4vw]">
+      <div className={`relative z-10 flex min-h-12 items-center gap-2 px-3 pb-[max(env(safe-area-inset-bottom),6px)] pt-1.5 md:px-[4vw] ${barClass(style)}`}>
         {piece ? (
-          <p className="min-w-0 flex-1 truncate text-[12.5px] text-on-night" data-testid="dress-current">
+          <p className="min-w-0 flex-1 truncate text-[12.5px]" data-testid="dress-current">
             <span className="font-medium">{piece.name}</span> <span className="text-gold-light">· {formatPrice(piece.price)}</span>
             <button type="button" onClick={() => openDetail(piece.id)} className="ml-2 text-[12px] text-gold-light underline underline-offset-2">Details</button>
           </p>
-        ) : <p className="min-w-0 flex-1 truncate text-[12px] text-on-night/70" data-testid="dress-hint"><span className="hidden font-serif text-[15px] text-on-night md:inline">Step inside {site.name} · </span>Tap any piece and she wears it · a styling preview</p>}
+        ) : <p className="min-w-0 flex-1 truncate text-[12px] opacity-75" data-testid="dress-hint"><span className="hidden font-serif text-[15px] md:inline">Step inside {site.name} · </span>Tap any piece and she wears it · a styling preview</p>}
         {worn.length > 0 && (
           <>
             <button type="button" data-testid="dress-add-look" onClick={() => addLook('Showroom look', worn)} aria-label="Add the look to the bag"
@@ -199,14 +206,14 @@ export function DressStage({ revealed, onWalk }: { revealed: boolean; onWalk: ()
               <ShoppingBag size={14} aria-hidden="true" /> <span className="hidden sm:inline">Add look</span>
             </button>
             <button type="button" data-testid="dress-clear" onClick={() => { resetLook(); setPhoto(null); }} aria-label="Take everything off"
-              className="grid h-9 w-9 place-items-center rounded-full border border-on-night/30 text-on-night">
+              className="bar-btn grid h-9 w-9 place-items-center rounded-full border border-current/30">
               <RotateCcw size={14} aria-hidden="true" />
             </button>
           </>
         )}
-        <MirrorButton iconOnly />
+        <MirrorButton iconOnly className="bar-btn" />
         <button type="button" onClick={onWalk} data-testid="view-room" aria-label="Walk the showroom" title="Walk the showroom"
-          className="grid h-9 w-9 place-items-center rounded-full border border-on-night/30 text-on-night hover:border-gold">
+          className="bar-btn grid h-9 w-9 place-items-center rounded-full border border-current/30 hover:border-gold">
           <Footprints size={15} aria-hidden="true" />
         </button>
       </div>
@@ -241,54 +248,24 @@ export function DressStage({ revealed, onWalk }: { revealed: boolean; onWalk: ()
   );
 }
 
-/** A round piece on a shelf. */
-function PieceTile({ p, on, size, onTap }: { p: Product; on: boolean; size: 'sm' | 'md'; onTap: (p: Product, e: MouseEvent<HTMLButtonElement>) => void }) {
+/** A piece on display; how it is framed depends on the look. */
+function PieceTile({ p, index, style, on, size, onTap }: { p: Product; index: number; style: DressStyle; on: boolean; size: 'sm' | 'md'; onTap: (p: Product, e: MouseEvent<HTMLButtonElement>) => void }) {
   const canWear = wearable(p.id);
-  const d = size === 'sm' ? 'h-[54px] w-[54px] md:h-[64px] md:w-[64px]' : 'h-[50px] w-[50px] md:h-[60px] md:w-[60px]';
+  const d = style === 'cards'
+    ? 'h-[48px] w-[48px] md:h-[72px] md:w-[72px] rounded-xl'
+    : `${size === 'sm' ? 'h-[54px] w-[54px] md:h-[64px] md:w-[64px]' : 'h-[50px] w-[50px] md:h-[60px] md:w-[60px]'} rounded-full`;
   return (
     <button type="button" onClick={(e) => onTap(p, e)} aria-pressed={on} data-testid={`tray-${p.id}`} data-wear={canWear ? 'on-model' : p.overlay ? 'photo' : 'details'}
       aria-label={`${p.name}${on ? ', she is wearing it' : canWear ? ', put it on her' : p.overlay ? ', see her photo wearing it' : ', see details'}`}
-      title={p.name}
-      className="group flex shrink-0 snap-start flex-col items-center gap-1 outline-none">
-      <span className={`relative block ${d} overflow-hidden rounded-full border-2 bg-white shadow-[0_4px_10px_rgba(80,50,20,0.25)] transition-transform duration-300 group-hover:-translate-y-0.5 group-active:scale-95 ${on ? 'border-gold shadow-[0_0_16px_rgba(212,175,55,0.75)]' : 'border-white/80 group-hover:border-gold/70'}`}>
-        <img src={asset(p.thumb)} alt="" loading="lazy" draggable={false} className="h-full w-full object-cover" />
-        {on && <span className="absolute right-0 top-0 grid h-4 w-4 place-items-center rounded-full bg-gold text-night"><Check size={10} aria-hidden="true" /></span>}
-        {!canWear && p.overlay && <span className="absolute bottom-0 left-1/2 grid h-4 w-4 -translate-x-1/2 place-items-center rounded-full bg-night/80 text-on-night"><Camera size={9} aria-hidden="true" /></span>}
-      </span>
-      <span className="hidden w-[76px] truncate text-center text-[10.5px] text-ink/80 md:block">{p.name}</span>
+      title={p.name} className="group block shrink-0 outline-none">
+      <TileFrame style={style} index={index} name={p.name} price={formatPrice(p.price)} on={on} size={size}>
+        <span className={`relative block ${d} overflow-hidden border-2 bg-white transition-transform duration-300 group-hover:-translate-y-0.5 group-active:scale-95 ${photoRing(style, on)}`}>
+          <img src={asset(p.thumb)} alt="" loading="lazy" draggable={false} className="h-full w-full object-cover" />
+          {on && <span className="absolute right-0 top-0 grid h-4 w-4 place-items-center rounded-full bg-gold text-night"><Check size={10} aria-hidden="true" /></span>}
+          {!canWear && p.overlay && <span className="absolute bottom-0 left-1/2 grid h-4 w-4 -translate-x-1/2 place-items-center rounded-full bg-night/80 text-on-night"><Camera size={9} aria-hidden="true" /></span>}
+        </span>
+      </TileFrame>
     </button>
-  );
-}
-
-/** A glass vitrine with gold shelves and a dark base, standing beside the arch. */
-function Vitrine({ title, side, testId, children }: { title: string; side: 'left' | 'right'; testId: string; children: ReactNode }) {
-  return (
-    <div className="flex min-h-0 flex-col" data-testid={testId} data-side={side}>
-      <p className="mb-1 truncate text-center text-[10px] font-medium uppercase tracking-[0.06em] text-ink/70 md:text-[12px] md:tracking-[0.18em]">{title}</p>
-      <div className="relative min-h-0 flex-1 overflow-hidden rounded-t-[14px] border-2 border-b-0 border-[#c9a45c] bg-[linear-gradient(160deg,rgba(255,250,244,0.92),rgba(246,226,222,0.85))] shadow-[inset_0_0_24px_rgba(255,255,255,0.8),0_10px_30px_rgba(60,40,20,0.25)]">
-        <div className="no-scrollbar grid h-full snap-y snap-proximity auto-rows-max grid-cols-1 justify-items-center gap-y-3 overflow-y-auto px-1 py-3 md:grid-cols-2 md:gap-x-2 md:px-3
-          [background-image:repeating-linear-gradient(to_bottom,transparent_0,transparent_68px,rgba(201,164,92,0.9)_68px,rgba(201,164,92,0.9)_70px)] md:[background-image:repeating-linear-gradient(to_bottom,transparent_0,transparent_96px,rgba(201,164,92,0.9)_96px,rgba(201,164,92,0.9)_98px)] [background-attachment:local]">
-          {children}
-        </div>
-        <span className="pointer-events-none absolute inset-y-0 left-[18%] w-[10%] bg-gradient-to-r from-transparent via-white/40 to-transparent" aria-hidden="true" />
-      </div>
-      <div className="h-7 rounded-b-[6px] border-2 border-t-0 border-[#c9a45c] bg-[linear-gradient(180deg,#3b2a1e,#20160f)] md:h-10" aria-hidden="true">
-        <span className="mx-auto mt-2.5 block h-1.5 w-1.5 rounded-full bg-[#d8b26a] md:mt-4" />
-      </div>
-    </div>
-  );
-}
-
-/** A low glass counter with pieces laid on top. */
-function Counter({ title, testId, children }: { title: string; testId: string; children: ReactNode }) {
-  return (
-    <div data-testid={testId} className="min-w-0">
-      <p className="mb-1 truncate px-1 text-[10px] font-medium uppercase tracking-[0.18em] text-ink/70 md:text-[12px]">{title}</p>
-      <div className="overflow-hidden rounded-t-[10px] border-2 border-b-0 border-[#c9a45c] bg-[linear-gradient(180deg,rgba(255,250,244,0.95),rgba(242,222,218,0.9))] shadow-[0_8px_24px_rgba(60,40,20,0.2)]">
-        <div className="no-scrollbar flex snap-x snap-proximity gap-2 overflow-x-auto px-2 py-2 md:gap-3 md:px-3">{children}</div>
-      </div>
-      <div className="h-4 rounded-b-[4px] border-2 border-t-0 border-[#c9a45c] bg-[linear-gradient(180deg,#3b2a1e,#20160f)] md:h-6" aria-hidden="true" />
-    </div>
   );
 }
 
