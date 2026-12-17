@@ -153,7 +153,7 @@ export function DressStage({ revealed, onWalk }: { revealed: boolean; onWalk: ()
             <div className="relative" style={{ width: aw, height: ah }}>
             <ArchFloor style={style} />
             <div ref={archRef} className={`relative h-full w-full overflow-hidden ${archClass(style)}`}>
-              <motion.div ref={frameRef} data-testid="dress-frame" className="absolute top-0" style={{ left, width: fw, height: fh }}
+              <motion.div ref={frameRef} data-testid="dress-frame" className="absolute top-0 isolate z-0" style={{ left, width: fw, height: fh }}
                 initial={{ opacity: 0, scale: 1.04 }} animate={revealed ? { opacity: 1, scale: 1, transition: { duration: reduced ? 0 : 1.1, ease: [0.22, 1, 0.36, 1] } } : {}}>
                 <img src={asset(preview.medium || preview.image)} alt={worn.length ? 'The model wearing the pieces you chose (a styling preview)' : 'The model, ready to wear the pieces you choose'} className="absolute inset-0 h-full w-full select-none" draggable={false} />
                 <AnimatePresence>
@@ -166,7 +166,7 @@ export function DressStage({ revealed, onWalk }: { revealed: boolean; onWalk: ()
                 {photo && (
                   <motion.div key={photo.look} className="absolute inset-0 z-10 bg-night" data-testid="dress-photo" data-look={photo.look}
                     initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: reduced ? 0 : 0.5 }}>
-                    <ModelStage photo={photo.look} focus={photo.productId} reducedMotion={reduced} fit="cover" size="md" headroom className="h-full w-full" />
+                    <ModelStage photo={photo.look} focus="full" reducedMotion={reduced} fit="cover" size="md" headroom className="h-full w-full" />
                     <button type="button" onClick={() => setPhoto(null)} data-testid="dress-photo-back" aria-label="Back to dressing her"
                       className="absolute bottom-2 left-1/2 inline-flex min-h-9 -translate-x-1/2 items-center gap-1 whitespace-nowrap rounded-full border border-gold/60 bg-night/85 px-3 text-[11px] text-on-night">
                       <Camera size={13} aria-hidden="true" /> Real photo <X size={13} aria-hidden="true" />

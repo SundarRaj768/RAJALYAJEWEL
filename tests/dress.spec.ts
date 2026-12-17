@@ -95,3 +95,23 @@ test('three looks: a ?showroom= link picks one and shows the owner\'s switch; th
   await expect(page.getByTestId('dress-stage')).toHaveAttribute('data-style', 'cards');
   await expect(page.getByTestId('style-picker')).toBeVisible();
 });
+
+test('her real photo covers the pieces drawn on the preview: nothing shows through it', async ({ page }) => {
+  await page.goto('/?skipintro#/');
+  await page.getByTestId('dress-clear').click();
+  await page.getByTestId('tray-rg-tara-solitaire').click();
+  await page.getByTestId('tray-er-kamala-jhumka').scrollIntoViewIfNeeded();
+  await page.getByTestId('tray-er-kamala-jhumka').click();
+  await page.waitForTimeout(1200);
+  const photo = page.getByTestId('tray-nk-gajalakshmi');
+  await photo.click();
+  await expect(page.getByTestId('dress-photo')).toBeVisible();
+  await page.waitForTimeout(700);
+  // the element on top at the ring and earring spots is the photo, not a drawn piece
+  const leaks = await page.evaluate(() => [...document.querySelectorAll('[data-testid="dress-layer"] img')].filter((img) => {
+    const r = img.getBoundingClientRect();
+    const top = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+    return top === img;
+  }).length);
+  expect(leaks).toBe(0);
+});
