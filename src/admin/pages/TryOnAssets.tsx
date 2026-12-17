@@ -1,3 +1,4 @@
+import { prepareImage } from '../image';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { ApiError } from '../../api';
 import type { AdminProduct } from '../../api';
@@ -126,7 +127,9 @@ function Editor({ product, slot: startSlot, row, onClose, onSaved }: { product: 
     if (!['image/png', 'image/webp'].includes(file.type)) { setErrors({ image_url: 'Use a transparent PNG or WebP' }); return; }
     setBusy('Uploading…');
     try {
-      const bmp = await createImageBitmap(file);
+      // big photos are made smaller first (see-through parts are kept)
+      const img = await prepareImage(file, 'jewellery');
+      const bmp = await createImageBitmap(img.blob);
       const c = document.createElement('canvas');
       c.width = bmp.width; c.height = bmp.height;
       const x = c.getContext('2d')!;
@@ -134,7 +137,7 @@ function Editor({ product, slot: startSlot, row, onClose, onSaved }: { product: 
       // a cut-out needs a see-through background: check the corners
       const corners = [[0, 0], [bmp.width - 1, 0], [0, bmp.height - 1], [bmp.width - 1, bmp.height - 1]].map(([px, py]) => x.getImageData(px, py, 1, 1).data[3]);
       if (corners.some((al) => al > 24)) setWarn('This image does not look see-through at the corners. Remove the background first, or the piece will show a box around it.');
-      const m = await api.uploadMedia(file, { name: `${product.name} try-on`, kind: 'jewellery', alt: `${product.name} try-on cut-out`, width: bmp.width, height: bmp.height, type: file.type });
+      const m = await api.uploadMedia(img.blob, { name: `${product.name} try-on`, kind: 'jewellery', alt: `${product.name} try-on cut-out`, width: bmp.width, height: bmp.height, type: img.type });
       const aspect = Math.round((bmp.height / bmp.width) * 1000) / 1000;
       set({ image_url: m.url, aspect, ...(row || bundled ? {} : defaultPlacement(a.slot, aspect)) });
       bmp.close();
@@ -187,7 +190,7 @@ function Editor({ product, slot: startSlot, row, onClose, onSaved }: { product: 
           <div>
             <Button onClick={() => fileRef.current?.click()} busy={busy === 'Uploading…'}>{a.image_url ? 'Replace image' : 'Upload transparent image'}</Button>
             <input ref={fileRef} type="file" accept="image/png,image/webp" className="hidden" aria-label="Try-on image" onChange={(e) => void upload(e.target.files?.[0])} />
-            <p className="mt-1 text-[11.5px] text-a-muted">PNG or WebP with the background removed, up to 5 MB. {a.slot === 'earrings' ? 'One earring (worn on her right ear); the other ear is mirrored.' : 'Photographed straight on.'}</p>
+            <p className="mt-1 text-[11.5px] text-a-muted">PNG or WebP with the background removed. Large photos are made smaller automatically. {a.slot === 'earrings' ? 'One earring (worn on her right ear); the other ear is mirrored.' : 'Photographed straight on.'}</p>
             {errors.image_url && <p className="text-[12.5px] text-a-danger">{errors.image_url}</p>}
             {warn && <p className="mt-1 text-[12.5px] text-a-warn" role="alert">{warn}</p>}
           </div>

@@ -1,3 +1,4 @@
+import { prepareImage } from '../utils/prepareImage';
 import { useEffect, useRef, useState } from 'react';
 import { PushToggle } from '../notify/PushToggle';
 import { HumanCheck } from '../security/HumanCheck';
@@ -169,7 +170,9 @@ function UpiPay({ o, payTo, onChanged }: { o: OrderView; payTo: { upi_id: string
     setBusy(true);
     try {
       const backend = await getBackend();
-      await backend.submitPaymentProof(o.token, r, file);
+      // a phone photo can be many MB: send a smaller copy (the screenshot stays readable)
+      const small = file ? await prepareImage(file, 'proof').then((p) => new File([p.blob], 'payment.webp', { type: p.type })) : file;
+      await backend.submitPaymentProof(o.token, r, small);
       toast('ok', 'Payment details sent');
       onChanged();
     } catch (e) {
