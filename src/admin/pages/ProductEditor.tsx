@@ -354,7 +354,7 @@ export default function ProductEditor({ id }: { id: string }) {
 
           {p && (
             <Card title="Model preview">
-              <p className="text-[13px] text-a-muted">{p.has_model_preview ? 'This piece has a placement on the brand model.' : 'No model placement yet. The studio shows the product photo instead. Placement Studio arrives in Part B.'}</p>
+              <p className="text-[13px] text-a-muted">{p.has_model_preview ? 'This piece has a placement on the brand model.' : 'No model photo yet. Add one in Placement Studio, or publish a try-on image in Try-On Assets so the showroom model can wear it.'}</p>
             </Card>
           )}
         </div>
