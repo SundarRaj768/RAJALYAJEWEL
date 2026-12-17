@@ -35,3 +35,14 @@ test('a new piece without a model photo is worn from its try-on image', async ({
   await expect(page.getByTestId('model-figure')).toHaveAttribute('data-wearing', 'nk-rani-kundan');
   await expect(page.getByTestId('brand-wear')).toHaveAttribute('data-product', 'nk-rani-kundan');
 });
+
+test('magic mirror: the arch glints and the live try-on opens, asking before the camera starts', async ({ page, viewport }) => {
+  test.skip((viewport?.width ?? 1440) < 900, 'desktop showroom');
+  await page.goto('/?skipintro#/');
+  await page.getByTestId('magic-mirror').first().click();
+  await expect(page.getByTestId('mirror-glint')).toHaveCount(1);
+  await expect(page.getByTestId('try-on')).toBeVisible();
+  await expect(page).toHaveURL(/#\/try-on\?.*m=camera/);
+  await expect(page.getByTestId('camera-notice')).toBeVisible();
+  await expect(page.getByTestId('camera-live')).toHaveCount(0);
+});

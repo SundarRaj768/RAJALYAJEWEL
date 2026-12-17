@@ -52,7 +52,8 @@ export default function TryOn({ productId, mode: startMode, onClose }: { product
   const [notice, setNotice] = useState<string | null>(productId && !firstPick ? 'This piece is not ready for virtual try-on yet. You can still view and buy it as usual.' : null);
   const [busy, setBusy] = useState<string | null>(null);
   const [cameraOn, setCameraOn] = useState(false);
-  const [askCamera, setAskCamera] = useState(false);
+  // opened as a mirror (camera mode): ask for the camera straight away; it still starts only on "Start camera"
+  const [askCamera, setAskCamera] = useState(startMode === 'camera');
   const [photo, setPhoto] = useState<HTMLCanvasElement | null>(null);
   const [frame, setFrame] = useState<Frame | null>(null);
   const [saved, setSaved] = useState(false);

@@ -1,4 +1,5 @@
-import { forwardRef } from 'react';
+import { forwardRef, useEffect, useState } from 'react';
+import { MIRROR_EVENT } from './mirror';
 import type { DisplaySpot } from './layout';
 import { CABINET_SLOTS } from './layout';
 import { getProduct, productsFor } from '../data/catalog';
@@ -155,6 +156,13 @@ function ModelFigure({ wearId }: { wearId: string | null }) {
   const how = wearMode(worn);
   const photo = (how === 'look' && worn?.look) || current;
   const reduced = usePrefersReducedMotion();
+  // the magic mirror makes the arch glint like glass before the camera opens
+  const [glint, setGlint] = useState(0);
+  useEffect(() => {
+    const on = () => setGlint((g) => g + 1);
+    window.addEventListener(MIRROR_EVENT, on);
+    return () => window.removeEventListener(MIRROR_EVENT, on);
+  }, []);
   return (
     <div className="absolute inset-0">
       <div className="absolute inset-0" style={{ clipPath: arch, WebkitClipPath: arch }}>
@@ -165,6 +173,7 @@ function ModelFigure({ wearId }: { wearId: string | null }) {
         </div>
         {/* warm spotlight from above so the photo sits in the room's light */}
         <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_50%_0%,rgba(255,236,200,0.18),transparent_60%)]" />
+        {glint > 0 && <div key={glint} className="mirror-glint absolute inset-0" data-testid="mirror-glint" />}
       </div>
       <img src={asset('images/showroom/counter.webp')} alt="" draggable={false} className="absolute" style={{ left: 0, top: 330, width: 360, height: 185 }} />
       {counterItems.map((p, i) => (

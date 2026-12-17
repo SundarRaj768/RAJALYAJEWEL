@@ -7,6 +7,7 @@ import { TryOnButton } from '../tryon/TryOnButton';
 import { ZoomImage } from '../components/ZoomImage';
 import { WearButton } from '../components/WearButton';
 import { wearMode } from './wear';
+import { MirrorButton } from './MirrorButton';
 import { useShowroom } from '../state/ShowroomContext';
 import { useLook } from '../state/lookStore';
 import { asset, formatPrice } from '../utils/format';
@@ -112,7 +113,12 @@ export function ProductPanel({ category, index, onIndex, onClose }: Props) {
                 <TryOnButton productId={product.id} className="mt-2 w-full border border-on-night/30 text-on-night hover:border-gold" />
                 <WearButton product={product} className="w-full" />
                 {wearId === product.id && (
-                  <p className="text-center text-[11.5px] text-on-night/75">Shown as photographed on our model. A styling reference, not a virtual try-on.</p>
+                  <>
+                    <p className="text-center text-[11.5px] text-on-night/75">
+                      {wearMode(product) === 'look' ? 'Shown as photographed on our model. A styling reference, not a virtual try-on.' : 'Placed on our model from its try-on image. A styling preview; sizes are approximate.'}
+                    </p>
+                    <MirrorButton className="w-full justify-center" />
+                  </>
                 )}
               </motion.div>
             </motion.div>

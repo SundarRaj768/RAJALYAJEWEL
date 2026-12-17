@@ -8,6 +8,7 @@ import { useIsMobile, usePrefersReducedMotion } from '../hooks/useMediaQuery';
 import { useDeviceProfile } from '../hooks/useDeviceProfile';
 import { fadeUp, stagger } from '../animations/motion';
 import { useSiteSettings } from '../state/siteSettings';
+import { MirrorButton } from './MirrorButton';
 
 export function Showroom({ revealed }: { revealed: boolean }) {
   const site = useSiteSettings();
@@ -41,6 +42,7 @@ export function Showroom({ revealed }: { revealed: boolean }) {
               Step inside {site.name}
             </motion.h1>
           </motion.div>
+          {revealed && <MirrorButton className="absolute top-3 right-3 min-h-10 px-3 text-[12px]" />}
         </div>
         <div className="pt-4">
           <CategoryNav active={category} onSelect={selectCategory} variant="chips" />
@@ -79,6 +81,7 @@ export function Showroom({ revealed }: { revealed: boolean }) {
             <motion.p variants={fadeUp} className="mt-3 text-[15px] leading-relaxed text-on-night/80">
               Walk the room, open a vitrine and see each piece up close. Choose a collection below or select any display.
             </motion.p>
+            <motion.div variants={fadeUp} className="mt-4"><MirrorButton /></motion.div>
           </motion.div>
         )}
       </AnimatePresence>

@@ -340,3 +340,12 @@ select:not([multiple]):not([size]) {
 select:not([multiple]):not([size]):disabled { cursor: default; }
 select option { color: initial; }
 .admin-root[data-mode='dark'] select option { color: var(--a-text); background: var(--a-surface); }
+
+/* ------------------------------------------------------------------ magic mirror glint on the arch */
+.mirror-glint {
+  background: linear-gradient(115deg, transparent 30%, rgba(255,255,255,0.75) 48%, rgba(255,241,214,0.4) 52%, transparent 70%);
+  background-size: 250% 100%;
+  animation: mirrorGlint 0.75s ease-out forwards;
+}
+@keyframes mirrorGlint { from { background-position: 120% 0; opacity: 1; } to { background-position: -60% 0; opacity: 0.9; } }
+@media (prefers-reduced-motion: reduce) { .mirror-glint { animation: none; } }
