@@ -1,0 +1,65 @@
+import { expect, test } from '@playwright/test';
+
+test.beforeEach(async ({ page }) => {
+  await page.addInitScript(() => sessionStorage.setItem('ai-intro-seen', '1'));
+});
+
+const layer = (page: import('@playwright/test').Page, id: string) => page.locator(`[data-testid="dress-layer"][data-product="${id}"]`);
+
+test('first screen: tap a piece in the tray and it flies onto the model; tap again to take it off', async ({ page }) => {
+  await page.goto('/?skipintro#/');
+  await expect(page.getByTestId('dress-stage')).toBeVisible();
+  await expect(page.getByTestId('dress-frame')).toBeVisible();
+  await page.getByTestId('dress-clear').click();
+  await expect(page.locator('[data-testid="dress-layer"]')).toHaveCount(0);
+
+  const necklace = page.getByTestId('tray-nk-lakshmi-emerald');
+  await necklace.click();
+  await expect(necklace).toHaveAttribute('aria-pressed', 'true');
+  await expect(layer(page, 'nk-lakshmi-emerald')).toBeVisible();
+  await expect(page.getByTestId('dress-current')).toContainText('Lakshmi Emerald Temple Necklace');
+
+  // earrings join her; another necklace replaces the first
+  await page.getByTestId('tray-er-tara-drops').click();
+  await page.getByTestId('tray-nk-tara-riviera').click();
+  await expect(layer(page, 'er-tara-drops')).toBeVisible();
+  await expect(layer(page, 'nk-tara-riviera')).toBeVisible();
+  await expect(layer(page, 'nk-lakshmi-emerald')).toHaveCount(0);
+
+  await page.getByTestId('tray-er-tara-drops').click();
+  await expect(layer(page, 'er-tara-drops')).toHaveCount(0);
+
+  // the look goes into the bag in one tap
+  await page.getByTestId('dress-add-look').click();
+});
+
+test('a piece with only a real photo shows that photo; the tray filters by kind', async ({ page }) => {
+  await page.goto('/?skipintro#/');
+  await page.getByRole('tab', { name: 'Bangles' }).click();
+  await expect(page.getByTestId('tray-nk-lakshmi-emerald')).toHaveCount(0);
+  const bangles = page.getByTestId('tray-bg-navaratna');
+  await expect(bangles).toHaveAttribute('data-wear', 'photo');
+  await bangles.click();
+  await expect(page.getByTestId('dress-photo')).toHaveAttribute('data-look', 'maroon-temple');
+  await page.getByTestId('dress-photo-back').click();
+  await expect(page.getByTestId('dress-photo')).toHaveCount(0);
+});
+
+test('the tray lists the shop\'s own products, and the room is one tap away', async ({ page }) => {
+  await page.goto('/?skipintro#/');
+  await page.waitForFunction(() => !!localStorage.getItem('ai-demo-db-v1'));
+  // as if the owner renamed a piece in the admin
+  await page.evaluate(() => {
+    const db = JSON.parse(localStorage.getItem('ai-demo-db-v1')!);
+    db.products.find((x: { legacy_id: string }) => x.legacy_id === 'nk-tara-riviera').name = 'Owner Uploaded Riviera';
+    localStorage.setItem('ai-demo-db-v1', JSON.stringify(db));
+    localStorage.removeItem('ai-catalogue-v2');
+  });
+  await page.reload();
+  await expect(page.getByTestId('tray-nk-tara-riviera')).toContainText('Owner Uploaded Riviera');
+
+  await page.getByTestId('view-room').click();
+  await expect(page.getByTestId('dress-stage')).toHaveCount(0);
+  await page.getByTestId('view-dress').first().click();
+  await expect(page.getByTestId('dress-stage')).toBeVisible();
+});

@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 
 test.beforeEach(async ({ page }) => {
-  await page.addInitScript(() => sessionStorage.setItem('ai-intro-seen', '1'));
+  await page.addInitScript(() => { sessionStorage.setItem('ai-intro-seen', '1'); sessionStorage.setItem('ai-showroom-view', 'room'); });
 });
 
 test('tap a piece in an open vitrine and the arch model wears it', async ({ page, viewport }) => {

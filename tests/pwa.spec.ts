@@ -106,6 +106,7 @@ test('the installed app plays the door opening on every launch, but not on a rel
 
 test('phones: nothing covers the model in the arch; the tools sit under the room', async ({ page, viewport }) => {
   test.skip((viewport?.width ?? 1440) >= 900, 'phone layout');
+  await page.addInitScript(() => sessionStorage.setItem('ai-showroom-view', 'room'));
   await page.goto('/?skipintro#/');
   const room = page.getByTestId('showroom-stage');
   const mirror = page.getByTestId('magic-mirror').first();

@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 
 test.beforeEach(async ({ context }) => {
-  await context.addInitScript(() => sessionStorage.setItem('ai-intro-seen', '1'));
+  await context.addInitScript(() => { sessionStorage.setItem('ai-intro-seen', '1'); sessionStorage.setItem('ai-showroom-view', 'room'); });
 });
 
 const archPhoto = (page: import('@playwright/test').Page) => page.getByTestId('model-figure').locator('img').first();

@@ -13,6 +13,8 @@ import { useEffect, useState } from 'react';
 import { Move3d } from 'lucide-react';
 import { askTilt, tiltAvailable } from './tilt';
 import { safeStorage } from '../utils/format';
+import { DressStage } from './DressStage';
+import { Sparkles } from 'lucide-react';
 
 const TILT_KEY = 'ai-showroom-tilt';
 /** Tilt to look around: off until the visitor taps it; iPhone and iPad ask permission on that tap. */
@@ -35,7 +37,35 @@ function useTilt(enabled: boolean) {
   return { on, toggle, available: enabled && tiltAvailable() };
 }
 
+const VIEW_KEY = 'ai-showroom-view';
+type View = 'dress' | 'room';
+/** First screen: dressing the model (default) or walking the room; kept for the visit. */
+function useView() {
+  const [view, setView] = useState<View>(() => (safeStorage('session')?.getItem(VIEW_KEY) === 'room' ? 'room' : 'dress'));
+  const change = (v: View) => {
+    setView(v);
+    safeStorage('session')?.setItem(VIEW_KEY, v);
+    document.getElementById('showroom')?.scrollIntoView({ block: 'start' });
+  };
+  return [view, change] as const;
+}
+
+function DressButton({ onClick, className = '' }: { onClick: () => void; className?: string }) {
+  return (
+    <button type="button" onClick={onClick} data-testid="view-dress"
+      className={`pointer-events-auto inline-flex min-h-10 items-center gap-1.5 rounded-full border border-gold/60 bg-night/80 px-3 text-[12px] text-on-night hover:border-gold hover:text-gold-light ${className}`}>
+      <Sparkles size={14} aria-hidden="true" /> Dress the model
+    </button>
+  );
+}
+
 export function Showroom({ revealed }: { revealed: boolean }) {
+  const [view, setView] = useView();
+  if (view === 'dress') return <DressStage revealed={revealed} onWalk={() => setView('room')} />;
+  return <RoomShowroom revealed={revealed} onDress={() => setView('dress')} />;
+}
+
+function RoomShowroom({ revealed, onDress }: { revealed: boolean; onDress: () => void }) {
   const site = useSiteSettings();
   const { category, selectCategory, productIndex, setProductIndex, wearId } = useShowroom();
   const mobile = useIsMobile();
@@ -80,7 +110,8 @@ export function Showroom({ revealed }: { revealed: boolean }) {
                 className={`inline-flex min-h-10 items-center gap-1.5 rounded-full border px-3 text-[12px] ${tilt.on ? 'border-gold/70 bg-gold/20 text-gold-light' : 'border-on-night/30 bg-night/80 text-on-night'}`}>
                 <Move3d size={15} aria-hidden="true" /> {tilt.on ? 'Tilt on' : 'Tilt to look'}
               </button>
-            ) : <span />}
+            ) : <DressButton onClick={onDress} />}
+            {tilt.available && <DressButton onClick={onDress} />}
             <MirrorButton className="min-h-10 px-3 text-[12px]" />
           </div>
         )}
@@ -122,7 +153,7 @@ export function Showroom({ revealed }: { revealed: boolean }) {
             <motion.p variants={fadeUp} className="mt-3 text-[15px] leading-relaxed text-on-night/80">
               Walk the room, open a vitrine and see each piece up close. Choose a collection below or select any display.
             </motion.p>
-            <motion.div variants={fadeUp} className="mt-4"><MirrorButton /></motion.div>
+            <motion.div variants={fadeUp} className="mt-4 flex flex-wrap gap-2"><MirrorButton /><DressButton onClick={onDress} className="min-h-11 px-4 text-[13px]" /></motion.div>
           </motion.div>
         )}
       </AnimatePresence>

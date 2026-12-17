@@ -333,6 +333,8 @@ test.describe('Alignment and accessibility', () => {
     await gallery.evaluate((el) => el.scrollBy({ left: 400 }));
     await page.waitForTimeout(400);
     expect(await gallery.evaluate((el) => el.scrollLeft)).toBeGreaterThan(100);
+    // the tile must already be on screen, so any scroll after the tap would come from the page
+    await gallery.getByRole('button', { name: /^Mayil Grand Jhumkas/ }).scrollIntoViewIfNeeded();
     const before = await page.evaluate(() => window.scrollY);
     await gallery.getByRole('button', { name: /^Mayil Grand Jhumkas/ }).tap();
     await expect(model(page)).toHaveAttribute('data-photo', 'ivory-ruby');

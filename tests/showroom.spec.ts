@@ -13,7 +13,7 @@ function watchErrors(page: Page) {
   return errors;
 }
 
-const skipIntro = (page: Page) => page.addInitScript(() => sessionStorage.setItem('ai-intro-seen', '1'));
+const skipIntro = (page: Page) => page.addInitScript(() => { sessionStorage.setItem('ai-intro-seen', '1'); sessionStorage.setItem('ai-showroom-view', 'room'); });
 const isPhoneLayout = (page: Page) => (page.viewportSize()?.width ?? 1440) < 900;
 
 async function chooseCategory(page: Page, name: string) {
@@ -32,7 +32,8 @@ test.describe('Entry animation', () => {
     await page.waitForTimeout(1200);
     await page.screenshot({ path: `${SHOTS}/${info.project.name}-02-intro-doors.png` });
     await expect(intro).toBeHidden({ timeout: 6000 });
-    await expect(page.getByTestId('showroom-stage')).toBeVisible();
+    // the first screen: the model and the jewellery tray
+    await expect(page.getByTestId('dress-stage')).toBeVisible();
     await page.waitForTimeout(1500);
     await page.screenshot({ path: `${SHOTS}/${info.project.name}-03-showroom.png` });
 
