@@ -51,6 +51,9 @@ test('phones: tilting moves the showroom layers, and it can be turned off', asyn
   test.skip((viewport?.width ?? 1440) >= 900, 'phone showroom');
   await page.goto('/?skipintro#/');
   const toggle = page.getByTestId('tilt-toggle');
+  // off until the visitor turns it on
+  await expect(toggle).toHaveAttribute('aria-pressed', 'false');
+  await toggle.click();
   await expect(toggle).toHaveAttribute('aria-pressed', 'true');
   const front = page.getByTestId('showroom-stage').locator('img[src*="foreground"]').locator('..');
   const tiltTo = (gamma: number) => page.evaluate((g) => {

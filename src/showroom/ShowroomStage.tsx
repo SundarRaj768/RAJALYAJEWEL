@@ -102,16 +102,14 @@ export function ShowroomStage({ category, onSelect, wearId = null, focusAt, para
     }
   }, [category, wearId, vp, focusAt.x, focusAt.y, reducedMotion]);
 
-  // tilt parallax (phones): the same layers, moved by how the phone is held
+  // tilt parallax (phones): the same layers, moved by how the phone is held (already smoothed in watchTilt)
   useEffect(() => {
     if (!tilt || reducedMotion) return;
-    const depths: Record<string, number> = { room: 10, displays: 22, model: 28, front: 52 };
-    const movers = Object.entries(depths).map(([k, d]) => {
-      const node = layerRefs.current[k];
-      return node ? { d, x: gsap.quickTo(node, 'x', { duration: 0.9, ease: 'power3' }), y: gsap.quickTo(node, 'y', { duration: 0.9, ease: 'power3' }) } : null;
-    });
-    const stop = watchTilt(({ x, y }) => movers.forEach((m) => { if (m) { m.x(-x * m.d); m.y(-y * m.d * 0.5); } }));
-    return () => { stop(); movers.forEach((m) => { if (m) { m.x(0); m.y(0); } }); };
+    const depths: Record<string, number> = { room: 6, displays: 14, model: 18, front: 30 };
+    const layers = Object.entries(depths).map(([k, d]) => ({ d, node: layerRefs.current[k] })).filter((l) => l.node);
+    layers.forEach((l) => { l.node!.style.willChange = 'transform'; });
+    const stop = watchTilt(({ x, y }) => layers.forEach((l) => gsap.set(l.node!, { x: -x * l.d, y: -y * l.d * 0.5, force3D: true })));
+    return () => { stop(); layers.forEach((l) => { gsap.set(l.node!, { x: 0, y: 0 }); l.node!.style.willChange = ''; }); };
   }, [tilt, reducedMotion]);
 
   // pointer parallax (desktop only)

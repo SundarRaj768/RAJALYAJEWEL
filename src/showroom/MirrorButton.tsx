@@ -12,7 +12,7 @@ export function MirrorButton({ className = '' }: { className?: string }) {
   const reduced = usePrefersReducedMotion();
   return (
     <button type="button" data-testid="magic-mirror" onClick={() => openMirror(mirrorPiece(wearId, category), reduced)}
-      className={`pointer-events-auto inline-flex min-h-11 items-center gap-2 rounded-full border border-gold/60 bg-night/55 px-4 text-[13px] font-medium text-on-night backdrop-blur hover:border-gold hover:text-gold-light ${className}`}>
+      className={`pointer-events-auto inline-flex min-h-11 items-center gap-2 rounded-full border border-gold/60 bg-night/80 px-4 text-[13px] font-medium text-on-night hover:border-gold hover:text-gold-light ${className}`}>
       <Sparkles size={15} aria-hidden="true" /> Magic mirror · see it on you
     </button>
   );

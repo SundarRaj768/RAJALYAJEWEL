@@ -11,19 +11,17 @@ import { useSiteSettings } from '../state/siteSettings';
 import { MirrorButton } from './MirrorButton';
 import { useEffect, useState } from 'react';
 import { Move3d } from 'lucide-react';
-import { askTilt, tiltAvailable, tiltNeedsPermission } from './tilt';
+import { askTilt, tiltAvailable } from './tilt';
 import { safeStorage } from '../utils/format';
 
 const TILT_KEY = 'ai-showroom-tilt';
-/** Tilt is on by default where the browser allows it without asking (Android); iPhone asks once on a tap. */
+/** Tilt to look around: off until the visitor taps it; iPhone and iPad ask permission on that tap. */
 function useTilt(enabled: boolean) {
   const [on, setOn] = useState(false);
+  // on only when the visitor turns it on (remembered on this device); iPhone and iPad then ask permission
   useEffect(() => {
     if (!enabled || !tiltAvailable()) return;
-    const saved = safeStorage('local')?.getItem(TILT_KEY);
-    if (saved === 'off') return;
-    // where no question is needed it simply starts; iPhone and iPad refuse without a tap, so it waits for one
-    if (!tiltNeedsPermission()) { setOn(true); return; }
+    if (safeStorage('local')?.getItem(TILT_KEY) !== 'on') return;
     let live = true;
     askTilt().then((ok) => { if (live && ok) setOn(true); }).catch(() => {});
     return () => { live = false; };
@@ -75,7 +73,7 @@ export function Showroom({ revealed }: { revealed: boolean }) {
           {revealed && tilt.available && (
             <button type="button" onClick={() => void tilt.toggle()} aria-pressed={tilt.on} data-testid="tilt-toggle"
               aria-label={tilt.on ? 'Turn off tilt to look around' : 'Tilt your phone to look around'}
-              className={`absolute top-3 left-3 inline-flex min-h-10 items-center gap-1.5 rounded-full border px-3 text-[12px] backdrop-blur ${tilt.on ? 'border-gold/70 bg-gold/20 text-gold-light' : 'border-on-night/30 bg-night/55 text-on-night'}`}>
+              className={`absolute top-3 left-3 inline-flex min-h-10 items-center gap-1.5 rounded-full border px-3 text-[12px] ${tilt.on ? 'border-gold/70 bg-gold/20 text-gold-light' : 'border-on-night/30 bg-night/80 text-on-night'}`}>
               <Move3d size={15} aria-hidden="true" /> {tilt.on ? 'Tilt on' : 'Tilt to look'}
             </button>
           )}

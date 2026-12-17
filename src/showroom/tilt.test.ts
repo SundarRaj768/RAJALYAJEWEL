@@ -14,3 +14,14 @@ describe('tilt to look around', () => {
     expect(v.y).toBeCloseTo(0);
   });
 });
+
+import { steady } from './tilt';
+describe('steady tilt', () => {
+  it('ignores sensor jitter and eases towards real movement', () => {
+    const p = { x: 0.1, y: 0 };
+    expect(steady(p, { x: 0.105, y: 0.004 })).toBe(p);
+    const n = steady(p, { x: 0.3, y: 0 });
+    expect(n.x).toBeGreaterThan(0.1);
+    expect(n.x).toBeLessThan(0.3);
+  });
+});

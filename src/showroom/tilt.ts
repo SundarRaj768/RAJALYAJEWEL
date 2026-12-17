@@ -25,16 +25,37 @@ export function tiltVector(beta: number, gamma: number, base: { beta: number; ga
   return { x: clamp(x), y: clamp(y) };
 }
 
-/** Listens to orientation; returns a stop function. The neutral position drifts slowly towards how it is held now. */
+/** Steadies a noisy sensor: eases towards the reading and ignores tiny changes, so the room never shimmers. */
+export function steady(prev: { x: number; y: number }, next: { x: number; y: number }, ease = 0.12, dead = 0.015) {
+  const dx = next.x - prev.x, dy = next.y - prev.y;
+  if (Math.abs(dx) < dead && Math.abs(dy) < dead) return prev;
+  return { x: prev.x + dx * ease, y: prev.y + dy * ease };
+}
+
+/**
+ * Listens to orientation; returns a stop function. Readings are smoothed and applied at most once per screen
+ * frame; the neutral position drifts slowly towards how the phone is held now.
+ */
 export function watchTilt(on: (v: { x: number; y: number }) => void): () => void {
   let base: { beta: number; gamma: number } | null = null;
+  let target = { x: 0, y: 0 }, shown = { x: 0, y: 0 };
+  let raf = 0;
+  const frame = () => {
+    raf = 0;
+    const next = steady(shown, target);
+    if (next === shown) return;
+    shown = next;
+    on({ x: Math.round(shown.x * 1000) / 1000, y: Math.round(shown.y * 1000) / 1000 });
+    raf = requestAnimationFrame(frame);
+  };
   const handler = (e: DeviceOrientationEvent) => {
     if (e.beta == null || e.gamma == null) return;
     if (!base) base = { beta: e.beta, gamma: e.gamma };
-    base = { beta: base.beta + (e.beta - base.beta) * 0.01, gamma: base.gamma + (e.gamma - base.gamma) * 0.01 };
+    base = { beta: base.beta + (e.beta - base.beta) * 0.005, gamma: base.gamma + (e.gamma - base.gamma) * 0.005 };
     const angle = (screen.orientation?.angle ?? (window as Window & { orientation?: number }).orientation ?? 0) as number;
-    on(tiltVector(e.beta, e.gamma, base, angle));
+    target = tiltVector(e.beta, e.gamma, base, angle);
+    if (!raf) raf = requestAnimationFrame(frame);
   };
   window.addEventListener('deviceorientation', handler);
-  return () => window.removeEventListener('deviceorientation', handler);
+  return () => { window.removeEventListener('deviceorientation', handler); if (raf) cancelAnimationFrame(raf); };
 }
