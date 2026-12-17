@@ -10,8 +10,8 @@ import previewRaw from '../placement/preview.json';
 import { applyStock, can, discountPercent, promoActive, stockStatus, StockError, validateProduct } from '../domain/rules';
 import type { Capability, ProductInput, ProductStatus, Role, StockTxnType } from '../domain/rules';
 import { DEFAULT_THEME, sanitizeTheme } from '../theme/presets';
-import { DEFAULT_CHECKOUT, quoteCart, validateCheckoutSettings } from '../domain/checkout';
-import type { CartItemIn, CheckoutSettings } from '../domain/checkout';
+import { DEFAULT_CHECKOUT, quoteCart, validateCheckoutSettings, validateCoupon } from '../domain/checkout';
+import type { CartItemIn, CheckoutSettings, Coupon, CouponInput } from '../domain/checkout';
 import { canMove, formatOrderNumber, istYear, newToken, PAYMENT_REF_RE, validateContact } from '../domain/orders';
 import type { AdminOrder, OrderStatus, OrderSummary, OrderView, PaymentOptions, PlaceOrderInput, PlaceOrderResult } from '../domain/orders';
 import { demoCustomerSession, validateAddress } from './customer';
@@ -69,6 +69,8 @@ interface DB {
   paymentProofs?: Record<string, string>;
   // Phase 4.6
   couriers?: Courier[];
+  // Phase 4.7a
+  coupons?: Omit<Coupon, 'used'>[];
 }
 interface DOrder extends AdminOrder {
   idempotency_key: string;
@@ -855,17 +857,25 @@ export class DemoBackend implements Backend {
     return rows.length;
   }
   // ---------------------------------------------------------------- Phase 4.2: checkout
-  async quoteCart(items: CartItemIn[], state?: string | null) {
+  async quoteCart(items: CartItemIn[], state?: string | null, coupon?: string | null) {
     const db = load();
-    const cats = new Set(db.categories.filter((c) => c.is_active && !c.deleted_at).map((c) => c.id));
-    const byId = new Map(this.live(db).filter((p) => p.status === 'active' && cats.has(p.category_id)).map((p) => [p.id, p]));
+    const catById = new Map(db.categories.filter((c) => c.is_active && !c.deleted_at).map((c) => [c.id, c.slug]));
+    const byId = new Map(this.live(db).filter((p) => p.status === 'active' && catById.has(p.category_id)).map((p) => [p.id, p]));
+    const code = coupon?.trim().toUpperCase() ?? '';
+    const c = code ? (db.coupons ?? []).find((x) => x.code === code) : undefined;
     const q = quoteCart(items, (id) => {
       const p = byId.get(id);
       if (!p) return undefined;
       const inv = db.inventory[p.id] ?? { on_hand: 0, reserved: 0, damaged: 0 };
-      return { id: p.id, name: p.name, sku: p.sku, effective_price_minor: promoActive(p) ? p.promo_price_minor! : p.price_minor, tax_rate_bp: p.tax_rate_bp, available: inv.on_hand - inv.reserved, made_to_order: p.made_to_order };
-    }, { ...DEFAULT_CHECKOUT, ...db.checkout }, state);
+      return { id: p.id, name: p.name, sku: p.sku, effective_price_minor: promoActive(p) ? p.promo_price_minor! : p.price_minor, tax_rate_bp: p.tax_rate_bp,
+        available: inv.on_hand - inv.reserved, made_to_order: p.made_to_order, category: catById.get(p.category_id) ?? null };
+    }, { ...DEFAULT_CHECKOUT, ...db.checkout }, state,
+    code ? { code, found: c ? { ...c, categories: c.category_slugs, used: this.couponUsed(db, c.code) } : null } : null);
     return delay(q);
+  }
+  /** uses on orders that were not cancelled (as the database counts them) */
+  private couponUsed(db: DB, code: string, email?: string) {
+    return (db.orders ?? []).filter((o) => o.coupon_code === code && o.status !== 'cancelled' && (!email || o.contact.email.toLowerCase() === email.toLowerCase())).length;
   }
   async getCheckoutSettings() {
     const db = load();
@@ -913,7 +923,7 @@ export class DemoBackend implements Backend {
       order_number: o.order_number, token: o.token, status: o.status, payment_status: o.payment_status, placed_at: o.placed_at,
       reservation_expires_at: o.reservation_expires_at, contact: o.contact, address: o.address, items: o.items,
       subtotal_minor: o.subtotal_minor, shipping_minor: o.shipping_minor, tax_minor: o.tax_minor, tax_included: o.tax_included, total_minor: o.total_minor,
-      events: o.events, shipment: o.shipment ?? null,
+      events: o.events, shipment: o.shipment ?? null, discount_minor: o.discount_minor ?? 0, coupon_code: o.coupon_code ?? null,
     };
   }
   async placeOrder(input: PlaceOrderInput): Promise<PlaceOrderResult> {
@@ -937,7 +947,8 @@ export class DemoBackend implements Backend {
       return delay({ ok: false, reason: 'too_many_pending', message: 'You already have unpaid orders waiting. Please complete or wait for them before placing another.' });
     }
     save(db);
-    const q = await this.quoteCart(input.items, input.address.state);
+    const q = await this.quoteCart(input.items, input.address.state, input.coupon_code);
+    if (q.coupon?.problem) return { ok: false, reason: 'coupon', message: `The code ${q.coupon.code} cannot be used: please remove it or try another.`, quote: q };
     if (!q.can_checkout) return { ok: false, reason: 'quote', message: 'Your bag needs a look before ordering', quote: q };
     if (q.total_minor !== input.expected_total_minor) return { ok: false, reason: 'total_changed', message: 'The total has changed. Please check it before ordering.', quote: q };
 
@@ -950,6 +961,11 @@ export class DemoBackend implements Backend {
     if (cod && s.cod_max_order_minor != null && q.total_minor > s.cod_max_order_minor) return { ok: false, reason: 'payment', message: 'Cash on delivery is not available for this amount. Please choose another way to pay.' };
     if (input.payment_method === 'upi_manual' && !(s.upi_enabled && s.upi_id)) return { ok: false, reason: 'payment', message: 'UPI payment is not available. Please choose another way to pay.' };
     if (!cod && input.payment_method !== 'upi_manual') return { ok: false, reason: 'payment', message: 'Choose how you would like to pay.' };
+    if (q.coupon) {
+      const cp = (db2.coupons ?? []).find((x) => x.code === q.coupon!.code)!;
+      if (cp.usage_limit != null && this.couponUsed(db2, cp.code) >= cp.usage_limit) return { ok: false, reason: 'coupon', message: 'This code has just been fully used. Please remove it to continue.', quote: q };
+      if (cp.per_customer_limit != null && this.couponUsed(db2, cp.code, email) >= cp.per_customer_limit) return { ok: false, reason: 'coupon', message: 'You have already used this code. Please remove it to continue.', quote: q };
+    }
     const year = istYear();
     const n = (db2.orderCounters[year] ?? 0) + 1;
     db2.orderCounters[year] = n;
@@ -972,7 +988,7 @@ export class DemoBackend implements Backend {
       placed_at: t, reservation_expires_at: cod ? null : new Date(Date.now() + s.reservation_minutes * 60_000).toISOString(),
       contact: { full_name: input.contact.full_name.trim(), email, phone: input.contact.phone.trim() }, address: { ...input.address },
       items: q.lines.map((l) => ({ product_id: l.product_id, sku: l.sku, name: l.name, unit_price_minor: l.unit_price_minor, quantity: l.quantity, line_total_minor: l.line_total_minor })),
-      subtotal_minor: q.subtotal_minor, shipping_minor: q.shipping_minor ?? 0, tax_minor: q.tax_minor, tax_included: q.tax_included, total_minor: q.total_minor,
+      subtotal_minor: q.subtotal_minor, discount_minor: q.discount_minor, coupon_code: q.coupon?.code ?? null, shipping_minor: q.shipping_minor ?? 0, tax_minor: q.tax_minor, tax_included: q.tax_included, total_minor: q.total_minor,
       events: [], notifications: [], shipment: null, cancel_reason: '', reserved,
     };
     db2.orders.unshift(order);
@@ -1220,6 +1236,24 @@ export class DemoBackend implements Backend {
       return delay(undefined);
     }
     throw new ApiError('Message not found', 'not_found');
+  }
+  // ---------------------------------------------------------------- Phase 4.7a: coupons
+  async listCoupons(): Promise<Coupon[]> {
+    const db = load();
+    this.require(db, 'catalogue.read');
+    return delay((db.coupons ?? []).map((c) => ({ ...clone(c), used: this.couponUsed(db, c.code) })));
+  }
+  async saveCoupon(c: CouponInput, id?: string) {
+    const db = load();
+    const u = this.require(db, 'settings.write');
+    const errors = validateCoupon(c);
+    if (Object.keys(errors).length) throw new ApiError(Object.values(errors)[0], 'invalid', errors);
+    db.coupons ??= [];
+    if (db.coupons.some((x) => x.code === c.code && x.id !== id)) throw new ApiError('This code already exists', 'conflict', { code: 'Already used' });
+    if (id) Object.assign(db.coupons.find((x) => x.id === id) ?? {}, c);
+    else db.coupons.push({ id: uid(), ...c });
+    this.audit(db, u, id ? 'coupon.update' : 'coupon.create', 'coupons', id ?? c.code, null, c);
+    save(db);
   }
 }
 

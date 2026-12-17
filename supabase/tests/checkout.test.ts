@@ -7,13 +7,14 @@ import pg from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { quoteCart } from '../../src/domain/checkout';
 import type { CheckoutSettings } from '../../src/domain/checkout';
-import { CASES, FIXTURE } from '../../src/domain/checkout.cases';
+import { CASES, caseCoupon, FIXTURE } from '../../src/domain/checkout.cases';
 import type { Key } from '../../src/domain/checkout.cases';
 
 const DB = 'aurum_checkout_test';
 const conn = { host: process.env.PGHOST ?? '/tmp/pg', port: Number(process.env.PGPORT ?? 54329), user: 'postgres', database: DB };
 let admin: pg.Client;
 const ids = {} as Record<Key, string>;
+let catSlug = '';
 const users: Record<string, string> = {};
 
 async function as<T>(who: string | null, fn: (c: pg.Client) => Promise<T>): Promise<T> {
@@ -52,7 +53,9 @@ beforeAll(async () => {
   execFileSync('scripts/db-reset.sh', [DB], { env: { ...process.env, PGHOST: conn.host, PGPORT: String(conn.port) }, stdio: 'pipe' });
   admin = new pg.Client(conn);
   await admin.connect();
-  const cat = (await admin.query(`select id from public.product_categories where is_active and deleted_at is null order by display_order limit 1`)).rows[0].id;
+  const catRow = (await admin.query(`select id, slug from public.product_categories where is_active and deleted_at is null order by display_order limit 1`)).rows[0];
+  const cat = catRow.id;
+  catSlug = catRow.slug;
   for (const [key, f] of Object.entries(FIXTURE) as [Key, (typeof FIXTURE)[Key]][]) {
     const { rows } = await admin.query(
       `insert into public.products (sku, slug, name, category_id, price_minor, tax_rate_bp, made_to_order, status)
@@ -77,17 +80,28 @@ afterAll(async () => {
 describe('quote_cart matches the TypeScript rules', () => {
   const find = (id: string) => {
     const key = (Object.keys(ids) as Key[]).find((k) => ids[k] === id);
-    return key ? { id, ...FIXTURE[key] } : undefined;
+    return key ? { id, ...FIXTURE[key], category: catSlug } : undefined;
   };
   for (const c of CASES) {
     it(c.name, async () => {
       await setSettings(c.settings);
+      if (c.coupon?.create) {
+        const k = c.coupon.create;
+        await admin.query(`insert into public.coupons (code, kind, value, min_order_minor, max_discount_minor, starts_at, ends_at, usage_limit, category_slugs, is_active)
+          values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10) on conflict (code) do nothing`,
+          [c.coupon.code, k.kind, k.value, k.min_order_minor, k.max_discount_minor, k.starts_at, k.ends_at, k.usage_limit,
+            k.category === 'fixture' ? [catSlug] : k.category === 'other' ? ['no-such-category'] : [], k.is_active ?? true]);
+      }
       const items = c.items.map(({ key, ...rest }) => ({ product_id: key === 'missing' ? 'missing' : ids[key], ...rest }));
-      const expected = quoteCart(items, find, c.settings, c.state);
-      const got = await as(null, async (db) => (await db.query(`select public.quote_cart($1::jsonb, $2) as q`, [JSON.stringify(items), c.state ?? null])).rows[0].q);
+      const expected = quoteCart(items, find, c.settings, c.state, caseCoupon(c.coupon, catSlug));
+      const got = await as(null, async (db) => (await db.query(`select public.quote_cart($1::jsonb, $2, $3) as q`, [JSON.stringify(items), c.state ?? null, c.coupon?.code ?? null])).rows[0].q);
       expect(got).toEqual(expected);
     });
   }
+  it('visitors cannot list coupon codes', async () => {
+    await as(null, async (db) => expect(await code(db, `select code from public.coupons`)).toBe('42501'));
+    await as('shopper', async (db) => expect((await db.query(`select count(*)::int as n from public.coupons`)).rows[0].n).toBe(0));
+  });
 
   it('prices only published products', async () => {
     await setSettings({ ...CASES[2].settings });

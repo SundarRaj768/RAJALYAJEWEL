@@ -9,7 +9,7 @@ import { startCustomerSync, useCustomer } from '../account/sync';
 import { Badge, Button, Card, FeedbackProvider, TextInput, useToast } from '../admin/ui';
 import { getProduct } from '../data/catalog';
 import { idsReady, refreshCatalogue, siteIdOf } from '../data/live';
-import { LINE_PROBLEM_TEXT, QUOTE_PROBLEM_TEXT } from '../domain/checkout';
+import { COUPON_PROBLEM_TEXT, LINE_PROBLEM_TEXT, QUOTE_PROBLEM_TEXT } from '../domain/checkout';
 import type { Quote, QuoteLine } from '../domain/checkout';
 import type { PaymentOptions } from '../domain/orders';
 import { isLook } from '../state/bagReducer';
@@ -94,6 +94,8 @@ function Checkout() {
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [guest, setGuest] = useState({ full_name: '', email: '', phone: '' });
   const [placing, setPlacing] = useState(false);
+  const [couponInput, setCouponInput] = useState('');
+  const [coupon, setCoupon] = useState<string | null>(null);
   const [payOptions, setPayOptions] = useState<PaymentOptions | null>(null);
   const [method, setMethod] = useState<'cod' | 'upi_manual' | null>(null);
   useEffect(() => void getBackend().then((b) => b.getPaymentOptions()).then(setPayOptions, () => setPayOptions(null)), []);
@@ -135,13 +137,13 @@ function Checkout() {
     try {
       await idsReady;
       const backend = await getBackend();
-      setQuote(await backend.quoteCart(cartItems(lines, withSeen), state));
+      setQuote(await backend.quoteCart(cartItems(lines, withSeen), state, coupon));
     } catch (e) {
       setQuoteError((e as Error).message || 'Could not check prices. Please try again.');
     } finally {
       setPricing(false);
     }
-  }, [state]);
+  }, [state, coupon]);
   useEffect(() => {
     if (catalogueReady) void price(bag);
   }, [bag, price, catalogueReady]);
@@ -193,6 +195,7 @@ function Checkout() {
       const r = await backend.placeOrder({
         items: cartItems(bag, false).map(({ product_id, quantity }) => ({ product_id, quantity })),
         contact, address, expected_total_minor: quote.total_minor, idempotency_key: orderKey, payment_method: method,
+        coupon_code: quote.coupon && !quote.coupon.problem ? quote.coupon.code : null,
       });
       if (r.ok) {
         if (customer && chosen === 'new' && saveToAccount && api) await api.saveAddress(draft).catch(() => {});
@@ -309,6 +312,26 @@ function Checkout() {
                 onUseAvailable={(siteId, n) => changeBag(setPieceQuantity(bag, siteId, n))}
                 canSetQty={(siteId) => !!standaloneQty(siteId)} />
             )}
+            {quote && (
+              <div className="mt-3 border-t border-a-border pt-3" data-testid="coupon-box">
+                {coupon && quote.coupon ? (
+                  <div className="flex items-start justify-between gap-2 text-[13px]">
+                    <p>
+                      Code <b className="font-medium">{quote.coupon.code}</b>
+                      {quote.coupon.problem
+                        ? <span role="alert" className="block text-a-danger" data-testid="coupon-problem">{COUPON_PROBLEM_TEXT[quote.coupon.problem]}</span>
+                        : <span className="block text-a-ok">You save {rupees(quote.coupon.discount_minor)}</span>}
+                    </p>
+                    <Button tone="ghost" onClick={() => { setCoupon(null); setCouponInput(''); }}>Remove</Button>
+                  </div>
+                ) : (
+                  <form className="flex items-end gap-2" onSubmit={(e) => { e.preventDefault(); if (couponInput.trim()) setCoupon(couponInput.trim().toUpperCase()); }}>
+                    <div className="min-w-0 flex-1"><TextInput label="Have a code?" autoCapitalize="characters" autoComplete="off" maxLength={20} value={couponInput} onChange={(e) => setCouponInput(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, ''))} /></div>
+                    <Button type="submit" disabled={!couponInput.trim()}>Apply</Button>
+                  </form>
+                )}
+              </div>
+            )}
             <PlaceOrder quote={quote} placing={placing} onPlace={placeOrder} method={method} />
           </div>
           <p className="mt-3 flex items-center gap-1.5 px-1 text-[12px] text-a-muted"><Lock size={12} /> Prices and stock are checked by the store, not by your browser.</p>
@@ -339,6 +362,7 @@ function Summary({ quote, onAccept, onRemove, onUseAvailable, canSetQty }: {
       )}
       <dl className="mt-4 grid gap-1.5 border-t border-a-border pt-4 text-[14px]">
         <Row label="Subtotal" value={rupees(quote.subtotal_minor)} testid="quote-subtotal" />
+        {quote.discount_minor > 0 && <Row label={`Discount${quote.coupon ? ` (${quote.coupon.code})` : ''}`} value={`−${rupees(quote.discount_minor)}`} testid="quote-discount" />}
         <Row label="Delivery" value={quote.shipping_minor == null ? 'Set by the store' : quote.shipping_minor === 0 ? 'Free' : rupees(quote.shipping_minor)} testid="quote-shipping" />
         {quote.tax_minor != null && (quote.tax_included
           ? <Row label="Includes GST" value={rupees(quote.tax_minor)} muted testid="quote-tax" />

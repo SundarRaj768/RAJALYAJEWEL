@@ -77,6 +77,8 @@ export interface PricedProduct {
   tax_rate_bp: number;
   available: number;
   made_to_order: boolean;
+  /** for coupons limited to some categories */
+  category?: string | null;
 }
 
 export type LineProblem = 'unavailable' | 'out_of_stock' | 'not_enough_stock' | 'bad_quantity' | 'price_changed';
@@ -98,6 +100,10 @@ export interface QuoteLine {
 export interface Quote {
   lines: QuoteLine[];
   subtotal_minor: number;
+  /** coupon discount (0 without a coupon) */
+  discount_minor: number;
+  /** the coupon the shopper entered, and why it did not apply if it did not */
+  coupon: { code: string; discount_minor: number; problem: CouponProblem | null } | null;
   /** null when the owner has not set delivery charges yet */
   shipping_minor: number | null;
   /** GST: null when the business is not registered for GST */
@@ -112,7 +118,36 @@ export interface Quote {
 /** Same rounding as PostgreSQL round() on positive numbers. */
 const roundDiv = (n: number, d: number) => Math.floor((2 * n + d) / (2 * d));
 
-export function quoteCart(items: CartItemIn[], find: (id: string) => PricedProduct | undefined, s: CheckoutSettings, state?: string | null): Quote {
+/** A coupon as the backend found it, with how often it has been used on orders that were not cancelled. */
+export interface CouponForQuote {
+  code: string;
+  kind: 'percent' | 'fixed';
+  /** percent: 1–90; fixed: paise */
+  value: number;
+  min_order_minor: number;
+  max_discount_minor: number | null;
+  starts_at: string | null;
+  ends_at: string | null;
+  usage_limit: number | null;
+  used: number;
+  /** category slugs; empty = every category */
+  categories: string[];
+  is_active: boolean;
+}
+export type CouponProblem = 'invalid' | 'not_started' | 'expired' | 'used_up' | 'not_eligible' | 'min_order';
+export const COUPON_PROBLEM_TEXT: Record<CouponProblem, string> = {
+  invalid: 'This code is not valid.',
+  not_started: 'This code is not active yet.',
+  expired: 'This code has expired.',
+  used_up: 'This code has been fully used.',
+  not_eligible: 'This code does not apply to the pieces in your bag.',
+  min_order: 'Add more to your bag to use this code.',
+};
+
+export function quoteCart(
+  items: CartItemIn[], find: (id: string) => PricedProduct | undefined, s: CheckoutSettings, state?: string | null,
+  coupon?: { code: string; found: CouponForQuote | null } | null, nowIso = new Date().toISOString(),
+): Quote {
   const problems: QuoteProblem[] = [];
   if (items.length > MAX_LINES) problems.push('too_many_lines');
 
@@ -125,13 +160,13 @@ export function quoteCart(items: CartItemIn[], find: (id: string) => PricedProdu
   }
 
   const lines: QuoteLine[] = [];
+  const priced: { total: number; rate: number; category: string | null }[] = [];
   let subtotal = 0;
-  let taxIncluded = 0;
-  let taxAdded = 0;
   for (const it of merged.values()) {
     const p = find(it.product_id);
     if (!p) {
       lines.push({ product_id: it.product_id, name: '', sku: '', unit_price_minor: 0, quantity: it.quantity || 0, line_total_minor: 0, available: 0, problem: 'unavailable', previous_price_minor: null });
+      priced.push({ total: 0, rate: 0, category: null });
       continue;
     }
     const qtyOk = Number.isInteger(it.quantity) && it.quantity >= 1 && it.quantity <= MAX_QTY;
@@ -147,12 +182,49 @@ export function quoteCart(items: CartItemIn[], find: (id: string) => PricedProdu
       product_id: p.id, name: p.name, sku: p.sku, unit_price_minor: unit, quantity, line_total_minor: total, available: Math.max(0, p.available), problem,
       previous_price_minor: it.seen_price_minor != null && it.seen_price_minor !== unit ? it.seen_price_minor : null,
     });
+    priced.push({ total, rate: p.tax_rate_bp, category: p.category ?? null });
     subtotal += total;
-    if (s.gst_registered) {
-      if (s.prices_include_tax) taxIncluded += roundDiv(total * p.tax_rate_bp, 10000 + p.tax_rate_bp);
-      else taxAdded += roundDiv(total * p.tax_rate_bp, 10000);
+  }
+
+  // coupon: checked and worked out here, never in the browser
+  let discount = 0;
+  let couponOut: Quote['coupon'] = null;
+  if (coupon && coupon.code) {
+    const c = coupon.found;
+    const eligible = priced.map((l) => (c && (!c.categories.length || (l.category && c.categories.includes(l.category))) ? l.total : 0));
+    const eligibleSubtotal = eligible.reduce((a, b) => a + b, 0);
+    let problem: CouponProblem | null = null;
+    if (!c || !c.is_active) problem = 'invalid';
+    else if (c.starts_at && nowIso < c.starts_at) problem = 'not_started';
+    else if (c.ends_at && nowIso > c.ends_at) problem = 'expired';
+    else if (c.usage_limit != null && c.used >= c.usage_limit) problem = 'used_up';
+    else if (eligibleSubtotal === 0) problem = 'not_eligible';
+    else if (subtotal < c.min_order_minor) problem = 'min_order';
+    if (c && !problem) {
+      discount = c.kind === 'percent' ? Math.floor((eligibleSubtotal * c.value) / 100) : Math.min(c.value, eligibleSubtotal);
+      if (c.kind === 'percent' && c.max_discount_minor != null) discount = Math.min(discount, c.max_discount_minor);
+      // spread the discount over the eligible pieces (for GST on the discounted value)
+      let left = discount;
+      const lastIdx = eligible.reduce((last, v, i) => (v > 0 ? i : last), -1);
+      eligible.forEach((v, i) => {
+        if (!v) return;
+        const share = i === lastIdx ? left : Math.floor((discount * v) / eligibleSubtotal);
+        priced[i].total -= share;
+        left -= share;
+      });
+    }
+    couponOut = { code: c ? c.code : coupon.code.toUpperCase(), discount_minor: discount, problem };
+  }
+
+  let taxIncluded = 0;
+  let taxAdded = 0;
+  if (s.gst_registered) {
+    for (const l of priced) {
+      if (s.prices_include_tax) taxIncluded += roundDiv(l.total * l.rate, 10000 + l.rate);
+      else taxAdded += roundDiv(l.total * l.rate, 10000);
     }
   }
+  const afterDiscount = subtotal - discount;
 
   if (!lines.length) problems.push('empty');
   if (lines.some((l) => l.problem)) problems.push('line_problems');
@@ -160,19 +232,21 @@ export function quoteCart(items: CartItemIn[], find: (id: string) => PricedProdu
 
   let shipping: number | null = null;
   if (s.shipping_fee_minor == null) problems.push('shipping_not_set');
-  else shipping = s.free_shipping_above_minor != null && subtotal >= s.free_shipping_above_minor ? 0 : s.shipping_fee_minor;
+  else shipping = s.free_shipping_above_minor != null && afterDiscount >= s.free_shipping_above_minor ? 0 : s.shipping_fee_minor;
 
   if (state && s.ship_states.length && !s.ship_states.includes(state)) problems.push('state_not_served');
-  if (lines.length && subtotal < s.min_order_minor) problems.push('below_minimum');
+  if (lines.length && afterDiscount < s.min_order_minor) problems.push('below_minimum');
 
   const tax = s.gst_registered ? (s.prices_include_tax ? taxIncluded : taxAdded) : null;
   return {
     lines,
     subtotal_minor: subtotal,
+    discount_minor: discount,
+    coupon: couponOut,
     shipping_minor: shipping,
     tax_minor: tax,
     tax_included: s.gst_registered && s.prices_include_tax,
-    total_minor: subtotal + (shipping ?? 0) + (s.gst_registered && !s.prices_include_tax ? taxAdded : 0),
+    total_minor: afterDiscount + (shipping ?? 0) + (s.gst_registered && !s.prices_include_tax ? taxAdded : 0),
     problems,
     can_checkout: problems.length === 0,
   };
@@ -212,5 +286,40 @@ export function validateCheckoutSettings(s: CheckoutSettings): Record<string, st
   if (s.site_url && !/^https:\/\/[A-Za-z0-9.-]+(\/[^\s<>"]*)?$/.test(s.site_url)) e.site_url = 'Use the full https:// address of your website';
   if (!/^[A-Z]{2,5}$/.test(s.order_prefix)) e.order_prefix = 'Use 2 to 5 capital letters, e.g. EL';
   if (!Number.isInteger(s.reservation_minutes) || s.reservation_minutes < 5 || s.reservation_minutes > 1440) e.reservation_minutes = 'Between 5 and 1440 minutes';
+  return e;
+}
+
+/** What the owner edits in Admin › Coupons. Amounts in paise. */
+export interface Coupon {
+  id: string;
+  code: string;
+  description: string;
+  kind: 'percent' | 'fixed';
+  value: number;
+  min_order_minor: number;
+  max_discount_minor: number | null;
+  starts_at: string | null;
+  ends_at: string | null;
+  usage_limit: number | null;
+  per_customer_limit: number | null;
+  category_slugs: string[];
+  is_active: boolean;
+  /** uses on orders that were not cancelled */
+  used: number;
+}
+export type CouponInput = Omit<Coupon, 'id' | 'used'>;
+export const COUPON_CODE_RE = /^[A-Z0-9]{3,20}$/;
+
+export function validateCoupon(c: CouponInput): Record<string, string> {
+  const e: Record<string, string> = {};
+  if (!COUPON_CODE_RE.test(c.code)) e.code = '3 to 20 capital letters or numbers';
+  if (c.description.length > 200 || /[<>]/.test(c.description)) e.description = 'Up to 200 characters, no < >';
+  if (!Number.isInteger(c.value) || c.value <= 0) e.value = 'Enter the discount';
+  else if (c.kind === 'percent' && c.value > 90) e.value = 'Up to 90%';
+  if (!Number.isInteger(c.min_order_minor) || c.min_order_minor < 0) e.min_order_minor = 'Enter an amount from ₹0';
+  if (c.max_discount_minor != null && (!Number.isInteger(c.max_discount_minor) || c.max_discount_minor <= 0)) e.max_discount_minor = 'Enter an amount above ₹0, or leave empty';
+  if (c.usage_limit != null && (!Number.isInteger(c.usage_limit) || c.usage_limit <= 0)) e.usage_limit = 'A whole number above 0, or leave empty';
+  if (c.per_customer_limit != null && (!Number.isInteger(c.per_customer_limit) || c.per_customer_limit <= 0)) e.per_customer_limit = 'A whole number above 0, or leave empty';
+  if (c.starts_at && c.ends_at && c.ends_at <= c.starts_at) e.ends_at = 'Must be after the start';
   return e;
 }

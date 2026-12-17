@@ -1,8 +1,8 @@
 import { validateCourier } from '../domain/shipping';
 import type { Courier, TrackingKind } from '../domain/shipping';
 import type { AdminOrder, OrderStatus, OrderSummary, OrderView, PaymentOptions, PlaceOrderInput, PlaceOrderResult } from '../domain/orders';
-import { validateCheckoutSettings } from '../domain/checkout';
-import type { CartItemIn, CheckoutSettings, Quote } from '../domain/checkout';
+import { validateCheckoutSettings, validateCoupon } from '../domain/checkout';
+import type { CartItemIn, CheckoutSettings, Coupon, CouponInput, Quote } from '../domain/checkout';
 /**
  * Supabase backend. Uses only the anon key in the browser; every rule is
  * enforced by Row Level Security and the SQL functions in supabase/migrations.
@@ -481,8 +481,8 @@ export class SupabaseBackend implements Backend {
     return Number(check(await this.db.rpc('import_products', { p_rows: payload })));
   }
   // ---------------------------------------------------------------- Phase 4.2: checkout
-  async quoteCart(items: CartItemIn[], state?: string | null) {
-    const r = await this.db.rpc('quote_cart', { p_items: items, p_state: state ?? null });
+  async quoteCart(items: CartItemIn[], state?: string | null, coupon?: string | null) {
+    const r = await this.db.rpc('quote_cart', { p_items: items, p_state: state ?? null, p_coupon: coupon?.trim() || null });
     return check(r) as Quote;
   }
   async getCheckoutSettings() {
@@ -500,7 +500,7 @@ export class SupabaseBackend implements Backend {
   async placeOrder(input: PlaceOrderInput) {
     const r = await this.db.rpc('place_order', {
       p_items: input.items, p_contact: input.contact, p_address: input.address, p_expected_total: input.expected_total_minor, p_key: input.idempotency_key,
-      p_payment_method: input.payment_method,
+      p_payment_method: input.payment_method, p_coupon: input.coupon_code?.trim() || null,
     });
     return check(r) as PlaceOrderResult;
   }
@@ -598,6 +598,24 @@ export class SupabaseBackend implements Backend {
   }
   async markMessageSent(id: string, via: 'email' | 'whatsapp' | 'other') {
     check(await this.db.rpc('mark_notification_sent', { p_id: id, p_via: via }));
+  }
+  // ---------------------------------------------------------------- Phase 4.7a: coupons
+  async listCoupons() {
+    const rows = check(await this.db.from('coupons')
+      .select('id, code, description, kind, value, min_order_minor, max_discount_minor, starts_at, ends_at, usage_limit, per_customer_limit, category_slugs, is_active, coupon_redemptions(orders(status))')
+      .order('created_at', { ascending: false })) as unknown as (Omit<Coupon, 'used'> & { coupon_redemptions: { orders: { status: string } | { status: string }[] | null }[] })[];
+    return rows.map(({ coupon_redemptions, ...c }) => ({
+      ...c, value: Number(c.value), min_order_minor: Number(c.min_order_minor), max_discount_minor: c.max_discount_minor == null ? null : Number(c.max_discount_minor),
+      used: coupon_redemptions.filter((r) => { const o = Array.isArray(r.orders) ? r.orders[0] : r.orders; return o && o.status !== 'cancelled'; }).length,
+    }));
+  }
+  async saveCoupon(c: CouponInput, id?: string) {
+    const errors = validateCoupon(c);
+    if (Object.keys(errors).length) throw new ApiError(Object.values(errors)[0], 'invalid', errors);
+    const r = id ? await this.db.from('coupons').update(c).eq('id', id).select('id') : await this.db.from('coupons').insert(c).select('id');
+    if (r.error?.code === '23505') throw new ApiError('This code already exists', 'conflict', { code: 'Already used' });
+    const rows = check(r) as unknown[];
+    if (!rows.length) throw new ApiError('Only the owner can change coupons', 'forbidden');
   }
 }
 

@@ -73,8 +73,9 @@ export interface PlaceOrderInput {
   /** one per checkout visit, so a double tap never makes two orders */
   idempotency_key: string;
   payment_method: 'cod' | 'upi_manual';
+  coupon_code?: string | null;
 }
-export type PlaceOrderRefusal = 'quote' | 'total_changed' | 'stock_changed' | 'invalid' | 'too_many_pending' | 'payment';
+export type PlaceOrderRefusal = 'quote' | 'total_changed' | 'stock_changed' | 'invalid' | 'too_many_pending' | 'payment' | 'coupon';
 export interface PaymentOptions { cod_enabled: boolean; cod_max_order_minor: number | null; upi_enabled: boolean }
 export type PlaceOrderResult =
   | { ok: true; order_number: string; token: string }
@@ -100,6 +101,8 @@ export interface OrderView {
   address: AddressInput;
   items: OrderItem[];
   subtotal_minor: number;
+  discount_minor: number;
+  coupon_code: string | null;
   shipping_minor: number;
   tax_minor: number | null;
   tax_included: boolean;

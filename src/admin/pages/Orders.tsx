@@ -138,6 +138,7 @@ function OrderDetail({ id, onClose, onChanged }: { id: string; onClose: () => vo
             </ul>
             <dl className="mt-2 grid gap-1">
               <div className="flex justify-between"><dt>Subtotal</dt><dd>{rupees(o.subtotal_minor)}</dd></div>
+              {o.discount_minor > 0 && <div className="flex justify-between"><dt>Discount{o.coupon_code ? ` (${o.coupon_code})` : ''}</dt><dd>−{rupees(o.discount_minor)}</dd></div>}
               <div className="flex justify-between"><dt>Delivery</dt><dd>{o.shipping_minor ? rupees(o.shipping_minor) : 'Free'}</dd></div>
               {o.tax_minor != null && <div className="flex justify-between text-a-muted"><dt>{o.tax_included ? 'Includes GST' : 'GST'}</dt><dd>{rupees(o.tax_minor)}</dd></div>}
               <div className="flex justify-between font-medium"><dt>Total</dt><dd>{rupees(o.total_minor)}</dd></div>

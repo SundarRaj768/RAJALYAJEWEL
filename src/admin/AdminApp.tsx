@@ -1,7 +1,7 @@
 import { Suspense, lazy, useEffect, useState } from 'react';
 import type { ComponentType } from 'react';
 import {
-  Boxes, ExternalLink, FileSpreadsheet, FolderTree, Gem, History, Images, KeyRound, Layers, LayoutDashboard, LogOut, Menu, Moon, Palette, Receipt, ShoppingBag, Mail,
+  Boxes, ExternalLink, FileSpreadsheet, FolderTree, Gem, History, Images, KeyRound, Layers, LayoutDashboard, LogOut, Menu, Moon, Palette, Receipt, ShoppingBag, Mail, Ticket,
   PanelLeftClose, PanelLeftOpen, Store, Sun, Tag, Type, UserRound, Users, Wand2,
 } from 'lucide-react';
 import { backendMode } from '../api';
@@ -30,6 +30,7 @@ const ImportExport = lazy(() => import('./pages/ImportExport'));
 const CheckoutPage = lazy(() => import('./pages/Checkout'));
 const OrdersPage = lazy(() => import('./pages/Orders'));
 const MessagesPage = lazy(() => import('./pages/Messages'));
+const CouponsPage = lazy(() => import('./pages/Coupons'));
 
 interface NavItem { key: string; label: string; icon: ComponentType<{ size?: number }>; cap: Capability }
 const NAV: NavItem[] = [
@@ -49,6 +50,7 @@ const NAV: NavItem[] = [
   { key: 'branding', label: 'Branding & theme', icon: Palette, cap: 'catalogue.read' },
   { key: 'import', label: 'Import & export', icon: FileSpreadsheet, cap: 'catalogue.read' },
   { key: 'checkout', label: 'Checkout', icon: ShoppingBag, cap: 'catalogue.read' },
+  { key: 'coupons', label: 'Coupons', icon: Ticket, cap: 'catalogue.read' },
   { key: 'users', label: 'Users & roles', icon: Users, cap: 'users.manage' },
   { key: 'audit', label: 'Audit log', icon: History, cap: 'audit.read' },
 ];
@@ -212,6 +214,7 @@ function Page({ section, id }: { section: string; id?: string }) {
     case 'checkout': return <CheckoutPage />;
     case 'orders': return <OrdersPage />;
     case 'messages': return <MessagesPage />;
+    case 'coupons': return <CouponsPage />;
     case 'users': return <UsersPage />;
     case 'audit': return <Audit />;
     default: return <NoAccess />;

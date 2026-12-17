@@ -1,6 +1,6 @@
 import type { Courier, OrderNotification, TrackingKind } from '../domain/shipping';
 import type { AdminOrder, OrderStatus, OrderSummary, OrderView, PaymentOptions, PaymentStatus, PlaceOrderInput, PlaceOrderResult } from '../domain/orders';
-import type { CartItemIn, CheckoutSettings, Quote } from '../domain/checkout';
+import type { CartItemIn, CheckoutSettings, Coupon, CouponInput, Quote } from '../domain/checkout';
 import type { ProductInput, ProductStatus, Role, StockTxnType } from '../domain/rules';
 import type { ThemeSetting } from '../theme/presets';
 
@@ -328,7 +328,7 @@ export interface Backend {
   importProducts(rows: ProductInput[]): Promise<number>;
   // Phase 4.2: checkout. Prices come from the database, never from the browser.
   /** items use database product ids */
-  quoteCart(items: CartItemIn[], state?: string | null): Promise<Quote>;
+  quoteCart(items: CartItemIn[], state?: string | null, coupon?: string | null): Promise<Quote>;
   getCheckoutSettings(): Promise<CheckoutSettings>;
   saveCheckoutSettings(s: CheckoutSettings): Promise<void>;
   // Phase 4.3: orders
@@ -357,6 +357,9 @@ export interface Backend {
   addTrackingUpdate(orderId: string, kind: TrackingKind, note: string): Promise<void>;
   listMessages(q: { status: 'queued' | 'all'; page: number; pageSize: number }): Promise<Page<MessageRow>>;
   markMessageSent(id: string, via: 'email' | 'whatsapp' | 'other'): Promise<void>;
+  // Phase 4.7a: coupons (owner)
+  listCoupons(): Promise<Coupon[]>;
+  saveCoupon(c: CouponInput, id?: string): Promise<void>;
 }
 
 export type CourierInput = Pick<Courier, 'name' | 'tracking_url_template' | 'needs_tracking_number' | 'is_active' | 'display_order'>;

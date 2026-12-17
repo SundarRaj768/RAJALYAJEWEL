@@ -91,6 +91,7 @@ function Order({ o, reload }: { o: OrderView; reload: () => void }) {
           </ul>
           <dl className="mt-3 grid gap-1 border-t border-a-border pt-3 text-[14px]">
             <div className="flex justify-between"><dt>Subtotal</dt><dd>{rupees(o.subtotal_minor)}</dd></div>
+            {o.discount_minor > 0 && <div className="flex justify-between"><dt>Discount{o.coupon_code ? ` (${o.coupon_code})` : ''}</dt><dd>−{rupees(o.discount_minor)}</dd></div>}
             <div className="flex justify-between"><dt>Delivery</dt><dd>{o.shipping_minor ? rupees(o.shipping_minor) : 'Free'}</dd></div>
             {o.tax_minor != null && <div className={`flex justify-between ${o.tax_included ? 'text-a-muted' : ''}`}><dt>{o.tax_included ? 'Includes GST' : 'GST'}</dt><dd>{rupees(o.tax_minor)}</dd></div>}
             <div className="mt-1 flex items-baseline justify-between border-t border-a-border pt-2"><dt className="font-medium">Total</dt><dd className="font-serif text-[24px]" data-testid="order-total">{rupees(o.total_minor)}</dd></div>
