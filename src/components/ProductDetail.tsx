@@ -1,4 +1,6 @@
 import { AnimatePresence, motion } from 'framer-motion';
+import { Reviews } from './Reviews';
+import { uuidOf } from '../data/live';
 import { ArrowRight, X } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { useShowroom } from '../state/ShowroomContext';
@@ -156,6 +158,8 @@ export function ProductDetail() {
                 </div>
               </div>
             </motion.div>
+
+            {uuidOf(product.id) && <Reviews productId={uuidOf(product.id)!} />}
 
             {groups.map((g) => (
               <div key={g.title} className="mt-14">

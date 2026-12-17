@@ -4,6 +4,8 @@ import type { AdminOrder, OrderStatus, OrderSummary, OrderView, PaymentOptions, 
 import { validateCheckoutSettings, validateCoupon } from '../domain/checkout';
 import type { CartItemIn, CheckoutSettings, Coupon, CouponInput, Quote } from '../domain/checkout';
 import type { Invoice, InvoiceSettings } from '../domain/invoice';
+import type { AdminReview, PublicReview, ReviewInput, ReviewState, ReviewStatus } from '../domain/reviews';
+import { summarise, validateReview } from '../domain/reviews';
 import { DEFAULT_INVOICE_SETTINGS, validateInvoiceSettings } from '../domain/invoice';
 /**
  * Supabase backend. Uses only the anon key in the browser; every rule is
@@ -635,6 +637,28 @@ export class SupabaseBackend implements Backend {
   }
   async getInvoice(token: string) {
     return (check(await this.db.rpc('get_invoice', { p_token: token })) as Invoice | null) ?? null;
+  }
+  // ---------------------------------------------------------------- Phase 4.7c: reviews
+  async getReviews(productId: string) {
+    const rows = check(await this.db.from('product_reviews').select('id, rating, title, body, author_name, created_at')
+      .eq('product_id', productId).eq('status', 'published').order('created_at', { ascending: false }).limit(200)) as PublicReview[];
+    return summarise(rows);
+  }
+  async getReviewState(productId: string) {
+    const { data: s } = await this.db.auth.getSession();
+    if (!s.session) return { state: 'sign_in' } as ReviewState;
+    return check(await this.db.rpc('review_state', { p_product: productId })) as ReviewState;
+  }
+  async submitReview(productId: string, r: ReviewInput) {
+    const errors = validateReview(r);
+    if (Object.keys(errors).length) throw new ApiError(Object.values(errors)[0], 'invalid', errors);
+    check(await this.db.rpc('submit_review', { p_product: productId, p_rating: r.rating, p_title: r.title.trim(), p_body: r.body.trim() }));
+  }
+  async listReviews(status: ReviewStatus) {
+    return ((check(await this.db.rpc('admin_reviews', { p_status: status })) as AdminReview[] | null) ?? []);
+  }
+  async moderateReview(id: string, status: 'published' | 'rejected', reason = '') {
+    check(await this.db.rpc('moderate_review', { p_id: id, p_status: status, p_reason: reason }));
   }
 }
 

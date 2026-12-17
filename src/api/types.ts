@@ -1,3 +1,4 @@
+import type { AdminReview, ReviewInput, ReviewState, ReviewStatus, ReviewSummary } from '../domain/reviews';
 import type { Invoice, InvoiceSettings } from '../domain/invoice';
 import type { Courier, OrderNotification, TrackingKind } from '../domain/shipping';
 import type { AdminOrder, OrderStatus, OrderSummary, OrderView, PaymentOptions, PaymentStatus, PlaceOrderInput, PlaceOrderResult } from '../domain/orders';
@@ -368,6 +369,12 @@ export interface Backend {
   issueInvoice(orderNumber: string): Promise<{ number: string; token: string }>;
   /** by the order's secret link */
   getInvoice(token: string): Promise<Invoice | null>;
+  // Phase 4.7c: reviews (product ids are database ids)
+  getReviews(productId: string): Promise<ReviewSummary>;
+  getReviewState(productId: string): Promise<ReviewState>;
+  submitReview(productId: string, r: ReviewInput): Promise<void>;
+  listReviews(status: ReviewStatus): Promise<AdminReview[]>;
+  moderateReview(id: string, status: 'published' | 'rejected', reason?: string): Promise<void>;
 }
 
 export type CourierInput = Pick<Courier, 'name' | 'tracking_url_template' | 'needs_tracking_number' | 'is_active' | 'display_order'>;

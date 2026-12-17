@@ -28,11 +28,12 @@ export type Capability =
   | 'orders.read'
   | 'orders.manage'
   /** marking an order paid after checking the bank / UPI account: the owner only */
-  | 'payments.confirm';
+  | 'payments.confirm'
+  | 'reviews.moderate';
 
 const MATRIX: Record<Role, Capability[]> = {
-  owner: ['catalogue.read', 'catalogue.write', 'catalogue.delete', 'cost.read', 'cost.write', 'stock.adjust', 'users.manage', 'settings.write', 'audit.read', 'orders.read', 'orders.manage', 'payments.confirm'],
-  product_manager: ['catalogue.read', 'catalogue.write', 'cost.read', 'cost.write'],
+  owner: ['catalogue.read', 'catalogue.write', 'catalogue.delete', 'cost.read', 'cost.write', 'stock.adjust', 'users.manage', 'settings.write', 'audit.read', 'orders.read', 'orders.manage', 'payments.confirm', 'reviews.moderate'],
+  product_manager: ['catalogue.read', 'catalogue.write', 'cost.read', 'cost.write', 'reviews.moderate'],
   // orders hold customers' addresses: only the people who pack and ship them (and read-only viewers) see them
   inventory_manager: ['catalogue.read', 'stock.adjust', 'orders.read', 'orders.manage'],
   viewer: ['catalogue.read', 'orders.read'],

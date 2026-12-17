@@ -13,6 +13,8 @@ import { DEFAULT_THEME, sanitizeTheme } from '../theme/presets';
 import { DEFAULT_CHECKOUT, quoteCart, validateCheckoutSettings, validateCoupon } from '../domain/checkout';
 import type { CartItemIn, CheckoutSettings, Coupon, CouponInput } from '../domain/checkout';
 import type { Invoice, InvoiceSettings } from '../domain/invoice';
+import type { AdminReview, ReviewInput, ReviewState, ReviewStatus } from '../domain/reviews';
+import { authorName, summarise, validateReview } from '../domain/reviews';
 import { DEFAULT_INVOICE_SETTINGS, buildInvoiceLines, financialYear, invoiceNumber, splitDiscount, validateInvoiceSettings } from '../domain/invoice';
 import { canMove, formatOrderNumber, istYear, newToken, PAYMENT_REF_RE, validateContact } from '../domain/orders';
 import type { AdminOrder, OrderStatus, OrderSummary, OrderView, PaymentOptions, PlaceOrderInput, PlaceOrderResult } from '../domain/orders';
@@ -73,6 +75,8 @@ interface DB {
   couriers?: Courier[];
   // Phase 4.7a
   coupons?: Omit<Coupon, 'used'>[];
+  // Phase 4.7c
+  reviews?: DReview[];
   // Phase 4.7b
   invoiceSettings?: InvoiceSettings;
   invoiceCounters?: Record<string, number>;
@@ -86,6 +90,7 @@ interface DOrder extends AdminOrder {
   line_extras?: { discount_minor: number; tax_rate_bp: number }[];
   invoice?: Invoice;
 }
+interface DReview { id: string; product_id: string; user_id: string; order_id: string; rating: number; title: string; body: string; author_name: string; status: ReviewStatus; reject_reason: string; created_at: string }
 type PartB = Required<Pick<DB, 'media' | 'models' | 'poses' | 'placements' | 'content' | 'showroom'>>;
 
 const STUDIO_MODEL = 'a0000000-0000-4000-8000-000000000001';
@@ -1325,6 +1330,57 @@ export class DemoBackend implements Backend {
   async getInvoice(token: string): Promise<Invoice | null> {
     const o = (load().orders ?? []).find((x) => x.token === token) as DOrder | undefined;
     return delay(o?.invoice ? clone(o.invoice) : null);
+  }
+  // ---------------------------------------------------------------- Phase 4.7c: reviews
+  async getReviews(productId: string) {
+    const db = load();
+    return delay(summarise((db.reviews ?? []).filter((r) => r.product_id === productId && r.status === 'published')
+      .map(({ id, rating, title, body, author_name, created_at }) => ({ id, rating, title, body, author_name, created_at }))));
+  }
+  private deliveredOrderWith(db: DB, userId: string, productId: string) {
+    return (db.orders ?? []).find((o) => o.user_id === userId && o.status === 'delivered' && o.items.some((i) => i.product_id === productId));
+  }
+  async getReviewState(productId: string): Promise<ReviewState> {
+    const db = load();
+    const me = demoCustomerSession();
+    if (!me) return delay({ state: 'sign_in' });
+    const r = (db.reviews ?? []).find((x) => x.product_id === productId && x.user_id === me.id);
+    if (r) return delay({ state: r.status, review: { rating: r.rating, title: r.title, body: r.body, reject_reason: r.reject_reason } });
+    return delay({ state: this.deliveredOrderWith(db, me.id, productId) ? 'can_write' : 'not_bought' });
+  }
+  async submitReview(productId: string, input: ReviewInput) {
+    const db = load();
+    const me = demoCustomerSession();
+    if (!me) throw new ApiError('Sign in with your customer account to write a review', 'forbidden');
+    const o = this.deliveredOrderWith(db, me.id, productId);
+    if (!o) throw new ApiError('Reviews are open to customers once their order with this piece is delivered', 'forbidden');
+    const errors = validateReview(input);
+    if (Object.keys(errors).length) throw new ApiError(Object.values(errors)[0], 'invalid', errors);
+    db.reviews ??= [];
+    const fields = { rating: input.rating, title: input.title.trim().slice(0, 80), body: input.body.trim(), author_name: authorName(o.contact.full_name), status: 'pending' as const, reject_reason: '' };
+    const r = db.reviews.find((x) => x.product_id === productId && x.user_id === me.id);
+    if (r) Object.assign(r, fields);
+    else db.reviews.push({ id: uid(), product_id: productId, user_id: me.id, order_id: o.id, created_at: now(), ...fields });
+    save(db);
+  }
+  async listReviews(status: ReviewStatus): Promise<AdminReview[]> {
+    const db = load();
+    this.require(db, 'catalogue.read');
+    return delay((db.reviews ?? []).filter((r) => r.status === status).sort((a, b) => b.created_at.localeCompare(a.created_at)).map((r) => ({
+      id: r.id, product_id: r.product_id, product_name: db.products.find((p) => p.id === r.product_id)?.name ?? '', rating: r.rating, title: r.title, body: r.body,
+      author_name: r.author_name, status: r.status, reject_reason: r.reject_reason, created_at: r.created_at,
+      order_number: (db.orders ?? []).find((o) => o.id === r.order_id)?.order_number ?? '',
+    })));
+  }
+  async moderateReview(id: string, status: 'published' | 'rejected', reason = '') {
+    const db = load();
+    const u = this.require(db, 'reviews.moderate');
+    const r = (db.reviews ?? []).find((x) => x.id === id);
+    if (!r) throw new ApiError('Review not found', 'not_found');
+    r.status = status;
+    r.reject_reason = status === 'rejected' ? reason.trim().slice(0, 200) : '';
+    this.audit(db, u, `review.${status}`, 'product_reviews', id, null, { reason });
+    save(db);
   }
 }
 
