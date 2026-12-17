@@ -71,6 +71,20 @@ export function promoActive(p: { promo_price_minor: number | null; promo_starts_
 // ---------------------------------------------------------------- identifiers
 export const SLUG_RE = /^[a-z0-9]+(-[a-z0-9]+)*$/;
 export const SKU_RE = /^[A-Z0-9][A-Z0-9-]{2,39}$/;
+
+/** SKU start for a category (same as the database's sku_prefix): NECK, EAR, BANG … */
+const SKU_PREFIX: Record<string, string> = {
+  necklaces: 'NECK', earrings: 'EAR', bangles: 'BANG', rings: 'RING', bracelets: 'BRAC', bridal: 'BRID',
+  anklets: 'ANKL', pendants: 'PEND', chains: 'CHAIN',
+};
+export const skuPrefix = (slug: string) => SKU_PREFIX[slug] ?? (slug.replace(/[^a-zA-Z0-9]/g, '').slice(0, 4).toUpperCase() || 'ITEM');
+/** The next SKU for a category, after every SKU already used (removed products included). */
+export function nextSkuFor(slug: string, used: string[]) {
+  const pre = skuPrefix(slug);
+  const re = new RegExp(`^${pre}-(\\d+)$`);
+  const n = Math.max(0, ...used.map((s) => Number(re.exec(s)?.[1] ?? 0))) + 1;
+  return `${pre}-${String(n).padStart(3, '0')}`;
+}
 export const slugify = (s: string) =>
   s.toLowerCase().normalize('NFKD').replace(/[̀-ͯ]/g, '').replace(/&/g, ' and ').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 80);
 
@@ -120,7 +134,8 @@ export function validateProduct(p: ProductInput): FieldErrors {
   const e: FieldErrors = {};
   if (!p.name.trim()) e.name = 'Enter a product name';
   else if (p.name.length > 120) e.name = 'Keep the name under 120 characters';
-  if (!SKU_RE.test(p.sku)) e.sku = 'Use 3–40 capital letters, numbers or dashes (e.g. AI-NK-0301)';
+  // an empty SKU is made from the category when the product is saved
+  if (p.sku && !SKU_RE.test(p.sku)) e.sku = 'Use 3–40 capital letters, numbers or dashes (e.g. AI-NK-0301)';
   if (!SLUG_RE.test(p.slug)) e.slug = 'Use lowercase words joined by dashes';
   if (!p.category_id) e.category_id = 'Choose a category';
   if (p.description.length > 4000) e.description = 'Keep the description under 4000 characters';

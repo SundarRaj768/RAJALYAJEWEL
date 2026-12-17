@@ -136,6 +136,20 @@ test('product manager creates a draft, publishes it, and archives it', async ({ 
   expect(errors).toEqual([]);
 });
 
+test('an empty SKU is made from the category: the editor shows it first, and the next one counts on', async ({ page }) => {
+  await signIn(page, 'products');
+  for (const [name, expected] of [['Auto Sku Bangle One', 'BANG-001'], ['Auto Sku Bangle Two', 'BANG-002']] as const) {
+    await page.goto('/#/admin/products/new');
+    await page.getByLabel('Product name').fill(name);
+    await page.getByLabel('Category').selectOption({ label: 'Bangles' });
+    await expect(page.getByLabel('SKU')).toHaveAttribute('placeholder', `${expected} (automatic)`);
+    await page.getByLabel('Selling price (₹)').fill('4500');
+    await page.getByRole('button', { name: 'Create product' }).click();
+    expect(await toast(page)).toContain('Product created');
+    await expect(page.getByLabel('SKU')).toHaveValue(expected);
+  }
+});
+
 test('publishing needs a main photo and prices are validated', async ({ page }) => {
   await signIn(page, 'products');
   await page.goto('/#/admin/products/new');

@@ -289,6 +289,8 @@ export interface Backend {
   listProducts(q: ProductQuery): Promise<Page<AdminProduct>>;
   getProduct(id: string): Promise<AdminProduct>;
   saveProduct(input: ProductInput, id?: string): Promise<AdminProduct>;
+  /** The SKU an unsaved product of this category would get (NECK-001 …). */
+  nextSku(categoryId: string): Promise<string>;
   duplicateProduct(id: string): Promise<AdminProduct>;
   setStatus(ids: string[], status: ProductStatus): Promise<void>;
   setCategory(ids: string[], categoryId: string): Promise<void>;

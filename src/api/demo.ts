@@ -7,7 +7,7 @@
  */
 import seedRaw from '../data/seed.json';
 import previewRaw from '../placement/preview.json';
-import { applyStock, can, discountPercent, promoActive, stockStatus, StockError, validateProduct } from '../domain/rules';
+import { applyStock, can, discountPercent, nextSkuFor, promoActive, stockStatus, StockError, validateProduct } from '../domain/rules';
 import type { Capability, ProductInput, ProductStatus, Role, StockTxnType } from '../domain/rules';
 import { DEFAULT_THEME, sanitizeTheme } from '../theme/presets';
 import { DEFAULT_CHECKOUT, quoteCart, validateCheckoutSettings, validateCoupon } from '../domain/checkout';
@@ -426,11 +426,23 @@ export class DemoBackend implements Backend {
     return delay(this.adminProduct(db, p, can(u.role, 'cost.read')));
   }
 
+  async nextSku(categoryId: string) {
+    const db = load();
+    this.require(db, 'catalogue.read');
+    const slug = db.categories.find((c) => c.id === categoryId)?.slug ?? '';
+    return delay(nextSkuFor(slug, db.products.map((p) => p.sku)));
+  }
   async saveProduct(input: ProductInput, id?: string) {
     const db = load();
     const u = this.require(db, 'catalogue.write');
     const errors = validateProduct(input);
     if (Object.keys(errors).length) throw new ApiError('Please correct the highlighted fields', 'invalid', errors as Record<string, string>);
+    if (!input.sku) {
+      // left empty: made from the category, or the product keeps the SKU it has
+      const had = id ? db.products.find((p) => p.id === id)?.sku : undefined;
+      const slug = db.categories.find((c) => c.id === input.category_id)?.slug ?? '';
+      input = { ...input, sku: had ?? nextSkuFor(slug, db.products.map((p) => p.sku)) };
+    }
     if (this.live(db).some((p) => p.sku === input.sku && p.id !== id) || db.products.some((p) => p.sku === input.sku && p.id !== id)) {
       throw new ApiError('Another product already uses this SKU', 'conflict', { sku: 'This SKU is already used' });
     }

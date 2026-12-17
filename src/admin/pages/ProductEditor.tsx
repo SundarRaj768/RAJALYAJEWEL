@@ -90,6 +90,14 @@ export default function ProductEditor({ id }: { id: string }) {
   const [dirty, setDirty] = useState(false);
   const [newImg, setNewImg] = useState('');
   const [picker, setPicker] = useState(false);
+  // the SKU a new product will get from its category, shown before saving
+  const [autoSku, setAutoSku] = useState('');
+  useEffect(() => {
+    if (!isNew || !f.category_id) { setAutoSku(''); return; }
+    let live = true;
+    api.nextSku(f.category_id).then((s) => { if (live) setAutoSku(s); }).catch(() => { if (live) setAutoSku(''); });
+    return () => { live = false; };
+  }, [api, isNew, f.category_id]);
 
   useEffect(() => {
     if (prod.data) {
@@ -216,7 +224,10 @@ export default function ProductEditor({ id }: { id: string }) {
           <Card title="Details">
             <div className="grid gap-4 md:grid-cols-2">
               <div className="md:col-span-2"><TextInput label="Product name" required value={f.name} error={errors.name} onChange={(e) => upd('name', e.target.value)} /></div>
-              <TextInput label="SKU" required value={f.sku} error={errors.sku} hint="Capital letters, numbers and dashes" onChange={(e) => upd('sku', e.target.value.toUpperCase())} />
+              <TextInput label="SKU" value={f.sku} error={errors.sku} data-testid="sku-input"
+                placeholder={autoSku ? `${autoSku} (automatic)` : 'Automatic'}
+                hint={p ? 'Your own code for this piece. Not shown to customers.' : autoSku ? `Leave empty and it becomes ${autoSku}, from the category. Not shown to customers.` : 'Leave empty: made from the category when you save (e.g. NECK-001). Not shown to customers.'}
+                onChange={(e) => upd('sku', e.target.value.toUpperCase())} />
               <TextInput label="URL slug" required value={f.slug} error={errors.slug} onChange={(e) => { setSlugTouched(true); upd('slug', e.target.value.toLowerCase()); }} />
               <Select label="Category" required value={f.category_id} error={errors.category_id} onChange={(e) => upd('category_id', e.target.value)}>
                 <option value="">Choose…</option>

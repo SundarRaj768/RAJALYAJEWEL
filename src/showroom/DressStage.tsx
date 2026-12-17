@@ -50,7 +50,7 @@ interface Flight { key: number; productId: string; src: string; from: DOMRect; t
 type Place = 'rings' | 'necklaces' | 'counterLeft' | 'counterRight';
 function placeOf(category: string): Place {
   if (category === 'rings') return 'rings';
-  if (category === 'necklaces') return 'necklaces';
+  if (category === 'necklaces' || category === 'chains' || category === 'pendants') return 'necklaces';
   if (category === 'earrings' || category === 'bridal') return 'counterLeft';
   return 'counterRight'; // bangles, bracelets and any kind the owner adds later
 }
@@ -172,7 +172,7 @@ export function DressStage({ revealed, onWalk }: { revealed: boolean; onWalk: ()
 
       <motion.div className="relative z-10 grid min-h-0 flex-1 grid-cols-[72px_minmax(0,1fr)_72px] gap-2 px-2 pt-2 md:grid-cols-[132px_minmax(0,1fr)_132px] md:gap-5 md:px-[3vw] md:pt-14 lg:grid-cols-[minmax(160px,240px)_auto_minmax(160px,240px)] lg:justify-center lg:gap-8 lg:px-[4vw] lg:pt-16"
         initial={{ opacity: 0 }} animate={revealed ? { opacity: 1, transition: { duration: reduced ? 0 : 0.9 } } : {}}>
-        <Rail glow={glow === 'rings'} testId="vitrine-rings" title={label(['rings'])} side="left">{at('rings').map((p) => tile(p, 'sm'))}</Rail>
+        <Rail glow={glow === 'rings'} testId="vitrine-rings" title={label(at('rings').length ? [...new Set(at('rings').map((p) => p.category))] : ['rings'])} side="left">{at('rings').map((p) => tile(p, 'sm'))}</Rail>
 
         {/* centre: she stands in the arch */}
         <div ref={cellRef} className="relative flex min-h-0 min-w-0 items-end justify-center lg:w-[min(46vw,calc((100svh-330px)*0.64))]">
@@ -194,7 +194,7 @@ export function DressStage({ revealed, onWalk }: { revealed: boolean; onWalk: ()
           )}
         </div>
 
-        <Rail glow={glow === 'necklaces'} testId="vitrine-necklaces" title={label(['necklaces'])} side="right">{at('necklaces').map((p) => tile(p, 'sm'))}</Rail>
+        <Rail glow={glow === 'necklaces'} testId="vitrine-necklaces" title={label(at('necklaces').length ? [...new Set(at('necklaces').map((p) => p.category))] : ['necklaces'])} side="right">{at('necklaces').map((p) => tile(p, 'sm'))}</Rail>
       </motion.div>
 
       {/* counters below: earrings and sets on the left, bangles, bracelets and the rest on the right */}
