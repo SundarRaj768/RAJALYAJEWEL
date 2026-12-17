@@ -91,3 +91,26 @@ test.describe('iPhone', () => {
     await expect(steps).toHaveCount(0);
   });
 });
+
+test('the installed app plays the door opening on every launch, but not on a reload inside the app', async ({ page }) => {
+  // the session flag is already set, as when an app is reopened from the Home Screen
+  await page.goto('/?source=app');
+  await expect(page.getByTestId('intro')).toBeVisible();
+  await expect.poll(() => page.url()).not.toContain('source=app');
+  await page.reload();
+  await expect(page.getByTestId('intro')).toHaveCount(0);
+  // a Home Screen shortcut to try-on or a product opens straight there
+  await page.goto('/?source=app#/product/er-tara-drops');
+  await expect(page.getByTestId('intro')).toHaveCount(0);
+});
+
+test('phones: nothing covers the model in the arch; the tools sit under the room', async ({ page, viewport }) => {
+  test.skip((viewport?.width ?? 1440) >= 900, 'phone layout');
+  await page.goto('/?skipintro#/');
+  const room = page.getByTestId('showroom-stage');
+  const mirror = page.getByTestId('magic-mirror').first();
+  await expect(mirror).toBeVisible();
+  const r = (await room.boundingBox())!;
+  const m = (await mirror.boundingBox())!;
+  expect(m.y).toBeGreaterThanOrEqual(r.y + r.height - 1);
+});

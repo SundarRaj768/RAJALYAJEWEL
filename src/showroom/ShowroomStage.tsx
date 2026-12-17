@@ -16,6 +16,8 @@ interface Props {
   /** where the focused display sits on screen (fraction of the viewport) */
   focusAt: { x: number; y: number };
   parallax: boolean;
+  /** where the room view rests (phones zoom in a little on the model arch, a little above the title) */
+  home?: { x: number; y: number; zoom: number; fx?: number; fy?: number };
   /** phones: the device's tilt moves the layers (on only after the visitor allows it) */
   tilt?: boolean;
   reducedMotion: boolean;
@@ -28,7 +30,10 @@ interface Props {
  * "camera" that GSAP moves between displays. Layers sit at different
  * depths so pointer movement gives a gentle parallax.
  */
-export function ShowroomStage({ category, onSelect, wearId = null, focusAt, parallax, tilt = false, reducedMotion, revealed }: Props) {
+const HOME = { x: 800, y: 450, zoom: 1 };
+
+export function ShowroomStage({ category, onSelect, wearId = null, focusAt, parallax, tilt = false, reducedMotion, revealed, home = HOME }: Props) {
+  const homeCam = (vp: { w: number; h: number }) => cameraFor(vp, home, home.zoom, home.fx ?? 0.5, home.fy ?? 0.5);
   const rootRef = useRef<HTMLDivElement>(null);
   const cameraRef = useRef<HTMLDivElement>(null);
   const layerRefs = useRef<Record<string, HTMLDivElement | null>>({});
@@ -62,7 +67,7 @@ export function ShowroomStage({ category, onSelect, wearId = null, focusAt, para
   useEffect(() => {
     if (!revealed || entered.current || !cameraRef.current) return;
     entered.current = true;
-    const target = cameraFor(vp, { x: 800, y: 450 }, 1);
+    const target = homeCam(vp);
     const displays = rootRef.current!.querySelectorAll('.sr-display');
     if (reducedMotion) {
       gsap.set(cameraRef.current, target);
@@ -86,7 +91,7 @@ export function ShowroomStage({ category, onSelect, wearId = null, focusAt, para
       ? cameraFor(vp, MODEL_FOCUS, MODEL_FOCUS.zoom, focusAt.x, focusAt.y)
       : spot
         ? cameraFor(vp, spot.focus, spot.focus.zoom, focusAt.x, focusAt.y)
-        : cameraFor(vp, { x: 800, y: 450 }, 1);
+        : homeCam(vp);
     gsap.to(cameraRef.current, {
       ...target,
       duration: reducedMotion ? 0 : 1.4,

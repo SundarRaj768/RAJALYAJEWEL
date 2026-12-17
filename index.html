@@ -18,6 +18,7 @@
         var q = location.search;
         var seen = sessionStorage.getItem('ai-intro-seen') === '1' || /[?&]skipintro/.test(q) || location.hash.indexOf('#/product/') === 0;
         if (/[?&]intro/.test(q)) seen = false;
+        if (/[?&]source=app/.test(q) && /^(#\/?)?$/.test(location.hash)) seen = false;
         document.documentElement.dataset.visit = seen ? 'returning' : 'first';
         var t = JSON.parse(localStorage.getItem('ai-theme-boot') || 'null');
         if (t) for (var k in t) if (/^--t-[a-z0-9-]+$/.test(k) && /^[#a-z0-9(),.% -]+$/i.test(t[k])) document.documentElement.style.setProperty(k, t[k]);

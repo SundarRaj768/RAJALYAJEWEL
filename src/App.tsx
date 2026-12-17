@@ -28,8 +28,13 @@ function introAlreadySeen() {
   // the owner can switch the intro animation off (Showroom settings)
   if (!useSiteSettings.getState().introEnabled) return true;
   if (window.location.hash.startsWith('#/product/') || isTryOn()) return true;
+  // opened from the Home Screen app icon: the doors open every launch (an app keeps its session between launches)
+  if (appLaunch()) return false;
   return safeStorage('session')?.getItem(INTRO_KEY) === '1';
 }
+
+/** The installed app starts at /?source=app (manifest start_url), at the showroom. */
+const appLaunch = () => new URLSearchParams(window.location.search).get('source') === 'app' && ['', '#', '#/'].includes(window.location.hash);
 
 export default function App() {
   const reduced = usePrefersReducedMotion();
@@ -40,6 +45,11 @@ export default function App() {
     return backendMode === 'demo' ? watchDemoChanges() : undefined;
   }, []);
   const [showIntro, setShowIntro] = useState(() => !introAlreadySeen());
+  // once read, drop ?source=app so a reload inside the app does not replay the doors
+  useEffect(() => {
+    const u = new URL(window.location.href);
+    if (u.searchParams.get('source') === 'app') { u.searchParams.delete('source'); window.history.replaceState(window.history.state, '', u.pathname + u.search + u.hash); }
+  }, []);
   const [revealed, setRevealed] = useState(() => !showIntro);
   const [tryOn, setTryOn] = useState(isTryOn);
   useEffect(preloadTryOnAssets, []);

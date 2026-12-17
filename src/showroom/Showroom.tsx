@@ -52,6 +52,7 @@ export function Showroom({ revealed }: { revealed: boolean }) {
             onSelect={selectCategory}
             wearId={wearId}
             focusAt={{ x: 0.5, y: 0.52 }}
+            home={{ x: 800, y: 405, zoom: 1.14, fy: 0.44 }}
             parallax={false}
             tilt={tilt.on}
             reducedMotion={reduced}
@@ -69,16 +70,21 @@ export function Showroom({ revealed }: { revealed: boolean }) {
               Step inside {site.name}
             </motion.h1>
           </motion.div>
-          {revealed && <MirrorButton className="absolute top-3 right-3 min-h-10 px-3 text-[12px]" />}
-          {revealed && tilt.available && (
-            <button type="button" onClick={() => void tilt.toggle()} aria-pressed={tilt.on} data-testid="tilt-toggle"
-              aria-label={tilt.on ? 'Turn off tilt to look around' : 'Tilt your phone to look around'}
-              className={`absolute top-3 left-3 inline-flex min-h-10 items-center gap-1.5 rounded-full border px-3 text-[12px] ${tilt.on ? 'border-gold/70 bg-gold/20 text-gold-light' : 'border-on-night/30 bg-night/80 text-on-night'}`}>
-              <Move3d size={15} aria-hidden="true" /> {tilt.on ? 'Tilt on' : 'Tilt to look'}
-            </button>
-          )}
         </div>
-        <div className="pt-4">
+        {/* tools under the room, so nothing covers the model */}
+        {revealed && (
+          <div className="flex items-center justify-between gap-2 px-5 pt-3">
+            {tilt.available ? (
+              <button type="button" onClick={() => void tilt.toggle()} aria-pressed={tilt.on} data-testid="tilt-toggle"
+                aria-label={tilt.on ? 'Turn off tilt to look around' : 'Tilt your phone to look around'}
+                className={`inline-flex min-h-10 items-center gap-1.5 rounded-full border px-3 text-[12px] ${tilt.on ? 'border-gold/70 bg-gold/20 text-gold-light' : 'border-on-night/30 bg-night/80 text-on-night'}`}>
+                <Move3d size={15} aria-hidden="true" /> {tilt.on ? 'Tilt on' : 'Tilt to look'}
+              </button>
+            ) : <span />}
+            <MirrorButton className="min-h-10 px-3 text-[12px]" />
+          </div>
+        )}
+        <div className="pt-3">
           <CategoryNav active={category} onSelect={selectCategory} variant="chips" />
         </div>
         <MobileRail category={category} onIndex={setProductIndex} />
