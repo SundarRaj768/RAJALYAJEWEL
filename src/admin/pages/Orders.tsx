@@ -4,6 +4,9 @@ import type { AdminOrderRow, OrderQuery } from '../../api';
 import { istDateTime, NEXT_STATUS, ORDER_STATUS_LABEL, PAYMENT_METHOD_LABEL, PAYMENT_STATUS_LABEL } from '../../domain/orders';
 import type { AdminOrder, OrderStatus } from '../../domain/orders';
 import { STATUS_TONE } from '../../checkout/OrderPage';
+import { OrderMessages } from './Messages';
+import { TRACKING_KIND_LABEL } from '../../domain/shipping';
+import type { Courier, TrackingKind } from '../../domain/shipping';
 import { useApi, useSession } from '../session';
 import { Badge, Button, Empty, ErrorNote, Modal, PageHeader, Pagination, Select, TableSkeleton, TextArea, TextInput, rupees, useLoad, useToast } from '../ui';
 
@@ -77,6 +80,7 @@ function OrderDetail({ id, onClose, onChanged }: { id: string; onClose: () => vo
   const { can } = useSession();
   const toast = useToast();
   const order = useLoad(() => api.getAdminOrder(id), [id]);
+  const settings = useLoad(() => api.getCheckoutSettings(), []);
   const [note, setNote] = useState('');
   const [busy, setBusy] = useState<OrderStatus | null>(null);
   const [noteError, setNoteError] = useState('');
@@ -140,6 +144,8 @@ function OrderDetail({ id, onClose, onChanged }: { id: string; onClose: () => vo
             </dl>
           </section>
           <PaymentPanel o={o} onChanged={() => { order.reload(); onChanged(); }} />
+          <ShippingPanel o={o} onChanged={() => { order.reload(); onChanged(); }} />
+          <OrderMessages order={o} siteUrl={settings.data?.site_url ?? null} onChanged={order.reload} />
           <section>
             <h3 className="mb-1 font-medium">History</h3>
             <ol className="grid gap-1.5">
@@ -152,7 +158,7 @@ function OrderDetail({ id, onClose, onChanged }: { id: string; onClose: () => vo
               <TextArea label="Note (optional; required to cancel)" rows={2} maxLength={500} value={note} error={noteError} onChange={(e) => setNote(e.target.value)}
                 hint="The customer sees this note on their order page." />
               <div className="mt-3 flex flex-wrap gap-2">
-                {NEXT_STATUS[o.status].map((to) => (
+                {NEXT_STATUS[o.status].filter((to) => to !== 'shipped').map((to) => (
                   <Button key={to} tone={to === 'cancelled' ? 'danger' : 'primary'} busy={busy === to} disabled={!!busy} onClick={() => move(to)}>{ACTION_LABEL[to]}</Button>
                 ))}
               </div>
@@ -253,6 +259,99 @@ function PaymentPanel({ o, onChanged }: { o: AdminOrder; onChanged: () => void }
         </div>
       )}
       {!can('payments.confirm') && o.payment_status !== 'paid' && <p className="mt-2 text-[12.5px] text-a-muted">Only the owner marks orders as paid.</p>}
+    </section>
+  );
+}
+
+/** Packed → shipped with the courier and tracking number; then the store's own delivery updates. */
+function ShippingPanel({ o, onChanged }: { o: AdminOrder; onChanged: () => void }) {
+  const api = useApi();
+  const { can } = useSession();
+  const toast = useToast();
+  const couriers = useLoad<Courier[]>(() => (can('orders.manage') && ['packed', 'shipped'].includes(o.status) ? api.listCouriers() : Promise.resolve([])), [o.status]);
+  const [editing, setEditing] = useState(false);
+  const [f, setF] = useState({ courier: o.shipment?.courier_id ?? '', tracking: o.shipment?.tracking_number ?? '', expected: o.shipment?.expected_delivery ?? '', note: '' });
+  const [upd, setUpd] = useState<{ kind: TrackingKind; note: string }>({ kind: 'in_transit', note: '' });
+  const [errors, setErrors] = useState<Record<string, string>>({});
+  const [busy, setBusy] = useState(false);
+  const active = (couriers.data ?? []).filter((c) => c.is_active);
+  const chosen = active.find((c) => c.id === f.courier);
+
+  async function ship() {
+    const e: Record<string, string> = {};
+    if (!chosen) e.courier = 'Choose a courier';
+    if (chosen?.needs_tracking_number && !/^[A-Za-z0-9-]{4,40}$/.test(f.tracking.trim())) e.tracking = 'Enter the tracking number (AWB) from the courier receipt';
+    setErrors(e);
+    if (Object.keys(e).length) return;
+    setBusy(true);
+    try {
+      await api.saveShipment(o.id, f.courier, f.tracking.trim(), f.expected || null, f.note.trim());
+      toast('ok', o.status === 'packed' ? `${o.order_number}: Shipped` : 'Courier details saved');
+      setEditing(false);
+      onChanged();
+    } catch (err) {
+      toast('error', (err as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+  async function update() {
+    setBusy(true);
+    try {
+      await api.addTrackingUpdate(o.id, upd.kind, upd.note.trim());
+      toast('ok', 'Update added');
+      setUpd({ kind: 'in_transit', note: '' });
+      onChanged();
+    } catch (err) {
+      toast('error', (err as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const form = (
+    <div className="grid gap-3 sm:grid-cols-2" data-testid="ship-form">
+      <Select label="Courier" value={f.courier} error={errors.courier} onChange={(e) => setF({ ...f, courier: e.target.value })}>
+        <option value="">Choose…</option>
+        {active.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+      </Select>
+      <TextInput label={chosen && !chosen.needs_tracking_number ? 'Tracking number (optional)' : 'Tracking number (AWB)'} value={f.tracking} error={errors.tracking} maxLength={40}
+        onChange={(e) => setF({ ...f, tracking: e.target.value.toUpperCase().replace(/\s/g, '') })} />
+      <TextInput label="Expected delivery (optional)" type="date" value={f.expected} onChange={(e) => setF({ ...f, expected: e.target.value })} />
+      <TextInput label="Note for the customer (optional)" maxLength={300} value={f.note} onChange={(e) => setF({ ...f, note: e.target.value })} />
+      {chosen && !chosen.tracking_url_template && <p className="text-[12.5px] text-a-muted sm:col-span-2">No tracking page is set for {chosen.name}, so the customer sees the tracking number without a link. The owner can add the courier’s page in Checkout › Couriers.</p>}
+      <div className="sm:col-span-2 flex gap-2">
+        <Button tone="primary" busy={busy} onClick={ship} data-testid="ship-save">{o.status === 'packed' ? 'Ship order' : 'Save courier details'}</Button>
+        {editing && <Button onClick={() => setEditing(false)}>Cancel</Button>}
+      </div>
+    </div>
+  );
+
+  if (!o.shipment && o.status !== 'packed') return null;
+  return (
+    <section className="rounded-2xl border border-a-border p-4" data-testid="shipping-panel">
+      <h3 className="mb-2 font-medium">Shipping</h3>
+      {o.shipment && (
+        <p className="mb-2">
+          {o.shipment.courier}{o.shipment.tracking_number && <> · <b className="font-medium">{o.shipment.tracking_number}</b></>}
+          {o.shipment.tracking_url && <> · <a className="text-a-accent" href={o.shipment.tracking_url} target="_blank" rel="noreferrer">Courier page</a></>}
+          <span className="block text-[12.5px] text-a-muted">Shipped {istDateTime(o.shipment.shipped_at)}{o.shipment.expected_delivery ? ` · expected ${o.shipment.expected_delivery}` : ''}{o.shipment.delivered_at ? ` · delivered ${istDateTime(o.shipment.delivered_at)}` : ''}</span>
+        </p>
+      )}
+      {can('orders.manage') && o.status === 'packed' && form}
+      {can('orders.manage') && o.status === 'shipped' && (editing ? form : (
+        <div className="grid gap-3">
+          <Button tone="ghost" className="justify-self-start -ml-3" onClick={() => setEditing(true)}>Edit courier details</Button>
+          <div className="grid gap-2 border-t border-a-border pt-3 sm:grid-cols-[200px_minmax(0,1fr)_auto] sm:items-end">
+            <Select label="Delivery update" value={upd.kind} onChange={(e) => setUpd({ ...upd, kind: e.target.value as TrackingKind })}>
+              {(Object.keys(TRACKING_KIND_LABEL) as TrackingKind[]).map((k) => <option key={k} value={k}>{TRACKING_KIND_LABEL[k]}</option>)}
+            </Select>
+            <TextInput label="Details (optional)" maxLength={300} value={upd.note} onChange={(e) => setUpd({ ...upd, note: e.target.value })} />
+            <Button busy={busy} onClick={update} data-testid="tracking-add">Add update</Button>
+          </div>
+          <p className="text-[12.5px] text-a-muted">Add only what the courier or customer told you; the website does not track parcels by itself.</p>
+        </div>
+      ))}
     </section>
   );
 }

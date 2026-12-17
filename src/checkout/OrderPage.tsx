@@ -69,6 +69,7 @@ function Order({ o, reload }: { o: OrderView; reload: () => void }) {
       </header>
 
       <Payment o={o} onChanged={reload} />
+      {o.shipment && <ShipmentCard s={o.shipment} delivered={o.status === 'delivered'} />}
 
       <div className="mt-4 grid gap-4 md:grid-cols-[minmax(0,1fr)_300px]">
         <section className="a-card p-5" aria-labelledby="items-title">
@@ -110,7 +111,7 @@ function Order({ o, reload }: { o: OrderView; reload: () => void }) {
             <ol className="mt-2 grid gap-2" data-testid="order-history">
               {o.events.map((e, i) => (
                 <li key={i}>
-                  <p className="font-medium">{e.to_status ? ORDER_STATUS_LABEL[e.to_status] : 'Note'}</p>
+                  <p className="font-medium">{e.to_status ? ORDER_STATUS_LABEL[e.to_status] : e.kind === 'payment' ? 'Payment' : e.kind === 'shipping' ? 'Delivery update' : 'Note'}</p>
                   <p className="text-[12.5px] text-a-muted">{istDateTime(e.at)} IST{e.note && e.note !== 'Order placed' ? ` · ${e.note}` : ''}</p>
                 </li>
               ))}
@@ -212,5 +213,30 @@ function OrderHelp({ orderNumber }: { orderNumber: string }) {
     <p className="mt-4 text-center text-[13.5px]">
       Questions about this order? <a href={href} target="_blank" rel="noreferrer" className="text-a-accent underline-offset-4 hover:underline" data-testid="order-whatsapp">Message the store on WhatsApp</a>
     </p>
+  );
+}
+
+/** Courier details as the store entered them. The website does not track parcels by itself. */
+function ShipmentCard({ s, delivered }: { s: NonNullable<OrderView['shipment']>; delivered: boolean }) {
+  const toast = useToast();
+  const date = (d: string) => new Date(`${d}T00:00:00+05:30`).toLocaleDateString('en-IN', { day: 'numeric', month: 'long', year: 'numeric' });
+  return (
+    <section className="a-card mt-4 p-5 text-[13.5px]" data-testid="shipment-card" aria-labelledby="ship-title2">
+      <h2 id="ship-title2" className="font-serif text-[22px]">{delivered ? 'Delivered' : 'On its way'}</h2>
+      <p className="mt-1">
+        Courier: <b className="font-medium">{s.courier}</b>
+        {s.tracking_number && <>
+          <br />Tracking number: <b className="font-medium" data-testid="tracking-number">{s.tracking_number}</b>
+          <button type="button" className="ml-1 inline-flex h-9 w-9 items-center justify-center rounded-full align-middle hover:bg-a-accent-soft" aria-label="Copy tracking number"
+            onClick={() => navigator.clipboard?.writeText(s.tracking_number).then(() => toast('ok', 'Tracking number copied'), () => {})}><Copy size={15} /></button>
+        </>}
+        {!delivered && s.expected_delivery && <><br />Expected by {date(s.expected_delivery)}</>}
+        {s.delivered_at && <><br />Delivered on {istDateTime(s.delivered_at)} IST</>}
+      </p>
+      {s.tracking_url && !delivered && (
+        <a href={s.tracking_url} target="_blank" rel="noreferrer" className="mt-3 inline-flex min-h-11 items-center rounded-full border border-a-border px-5 hover:border-a-accent" data-testid="tracking-link">Track on the courier’s website</a>
+      )}
+      <p className="mt-2 text-[12px] text-a-muted">Updates below come from the store. For the courier’s latest scan, use their website.</p>
+    </section>
   );
 }

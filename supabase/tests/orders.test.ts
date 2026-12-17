@@ -218,7 +218,11 @@ describe('moving an order along', () => {
     const id = await orderId(r.order_number);
     const held = await stock('necklace');
     await as('owner', async (db) => {
-      for (const s of ['confirmed', 'packed', 'shipped', 'delivered']) expect(await code(db, `select public.set_order_status($1, $2, '')`, [id, s])).toBe('ok');
+      for (const s of ['confirmed', 'packed']) expect(await code(db, `select public.set_order_status($1, $2, '')`, [id, s])).toBe('ok');
+      // shipping needs courier details (Phase 4.6)
+      const courier = (await db.query(`select id from public.couriers where name = 'India Post'`)).rows[0].id;
+      expect(await code(db, `select public.save_shipment($1, $2, 'EE123456789IN', null, '')`, [id, courier])).toBe('ok');
+      expect(await code(db, `select public.set_order_status($1, 'delivered', '')`, [id])).toBe('ok');
       expect(await code(db, `select public.set_order_status($1, 'cancelled', 'too late')`, [id])).toBe('22023');
     });
     expect(await stock('necklace')).toEqual({ on_hand: held.on_hand - 1, reserved: held.reserved - 1 });

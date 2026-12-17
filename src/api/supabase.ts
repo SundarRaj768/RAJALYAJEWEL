@@ -1,3 +1,5 @@
+import { validateCourier } from '../domain/shipping';
+import type { Courier, TrackingKind } from '../domain/shipping';
 import type { AdminOrder, OrderStatus, OrderSummary, OrderView, PaymentOptions, PlaceOrderInput, PlaceOrderResult } from '../domain/orders';
 import { validateCheckoutSettings } from '../domain/checkout';
 import type { CartItemIn, CheckoutSettings, Quote } from '../domain/checkout';
@@ -13,7 +15,7 @@ import type { ProductInput, ProductStatus, Role, StockTxnType } from '../domain/
 import { sanitizeTheme } from '../theme/presets';
 import { ApiError } from './types';
 import type {
-  AdminOrderRow, OrderQuery, AdminCategory, AdminCollection, AdminProduct, AuditEntry, Backend, BrandModel, BrandSettings, ContentEntry, DashboardMetrics,
+  AdminOrderRow, OrderQuery, CourierInput, MessageRow, AdminCategory, AdminCollection, AdminProduct, AuditEntry, Backend, BrandModel, BrandSettings, ContentEntry, DashboardMetrics,
   MediaAsset, MediaKind, ModelPose, Page, Placement, PlacementInput, ProductQuery, PublicCatalogue, PublicPlacement, PublicProduct,
   ShowroomConfig, ShowroomSettings, StaffUser, StockTxn, UploadMeta,
 } from './types';
@@ -485,7 +487,7 @@ export class SupabaseBackend implements Backend {
   }
   async getCheckoutSettings() {
     const r = check(await this.db.from('checkout_settings')
-      .select('checkout_enabled, shipping_fee_minor, free_shipping_above_minor, ship_states, gst_registered, prices_include_tax, min_order_minor, order_prefix, reservation_minutes').eq('id', 1).single());
+      .select('checkout_enabled, shipping_fee_minor, free_shipping_above_minor, ship_states, gst_registered, prices_include_tax, min_order_minor, order_prefix, reservation_minutes, cod_enabled, cod_max_order_minor, upi_enabled, upi_id, upi_payee_name, site_url').eq('id', 1).single());
     return r as CheckoutSettings;
   }
   async saveCheckoutSettings(next: CheckoutSettings) {
@@ -566,6 +568,36 @@ export class SupabaseBackend implements Backend {
     const r = await this.db.storage.from('payment-proofs').createSignedUrl(path, 300);
     if (r.error || !r.data) throw new ApiError('Could not open the screenshot', 'forbidden');
     return r.data.signedUrl;
+  }
+  // ---------------------------------------------------------------- Phase 4.6: shipping and customer messages
+  async listCouriers() {
+    return check(await this.db.from('couriers').select('id, name, tracking_url_template, needs_tracking_number, is_active, display_order').order('display_order')) as Courier[];
+  }
+  async saveCourier(c: CourierInput, id?: string) {
+    const errors = validateCourier(c);
+    if (Object.keys(errors).length) throw new ApiError(Object.values(errors)[0], 'invalid', errors);
+    const row = { ...c, name: c.name.trim(), tracking_url_template: c.tracking_url_template?.trim() || null };
+    const r = id ? await this.db.from('couriers').update(row).eq('id', id).select('id') : await this.db.from('couriers').insert(row).select('id');
+    const rows = check(r) as unknown[];
+    if (!rows.length) throw new ApiError('Only the owner can change couriers', 'forbidden');
+  }
+  async saveShipment(orderId: string, courierId: string, tracking: string, expected: string | null, note: string) {
+    check(await this.db.rpc('save_shipment', { p_order: orderId, p_courier: courierId, p_tracking: tracking, p_expected: expected, p_note: note }));
+  }
+  async addTrackingUpdate(orderId: string, kind: TrackingKind, note: string) {
+    check(await this.db.rpc('add_tracking_update', { p_order: orderId, p_kind: kind, p_note: note }));
+  }
+  async listMessages(q: { status: 'queued' | 'all'; page: number; pageSize: number }) {
+    let query = this.db.from('notifications')
+      .select('id, kind, status, sent_via, sent_at, created_at, order_id, to_email, to_phone, orders(order_number)', { count: 'exact' })
+      .order('created_at', { ascending: false }).range((q.page - 1) * q.pageSize, q.page * q.pageSize - 1);
+    if (q.status === 'queued') query = query.eq('status', 'queued');
+    const r = await query;
+    const rows = check(r) as unknown as (Omit<MessageRow, 'order_number'> & { orders: { order_number: string } | { order_number: string }[] | null })[];
+    return { rows: rows.map(({ orders, ...m }) => ({ ...m, order_number: (Array.isArray(orders) ? orders[0]?.order_number : orders?.order_number) ?? '' })), total: r.count ?? rows.length };
+  }
+  async markMessageSent(id: string, via: 'email' | 'whatsapp' | 'other') {
+    check(await this.db.rpc('mark_notification_sent', { p_id: id, p_via: via }));
   }
 }
 

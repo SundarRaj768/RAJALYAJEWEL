@@ -15,10 +15,13 @@ import type { CartItemIn, CheckoutSettings } from '../domain/checkout';
 import { canMove, formatOrderNumber, istYear, newToken, PAYMENT_REF_RE, validateContact } from '../domain/orders';
 import type { AdminOrder, OrderStatus, OrderSummary, OrderView, PaymentOptions, PlaceOrderInput, PlaceOrderResult } from '../domain/orders';
 import { demoCustomerSession, validateAddress } from './customer';
+import { notificationFor, TRACKING_RE, trackingNote, trackingUrl, validateCourier } from '../domain/shipping';
+import type { Courier, OrderNotification, TrackingKind } from '../domain/shipping';
+import type { OrderEvent } from '../domain/orders';
 import { brand as defaults } from '../config/brand';
 import { ApiError } from './types';
 import type {
-  AdminOrderRow, OrderQuery,
+  AdminOrderRow, OrderQuery, CourierInput, MessageRow,
   AdminCategory, AdminCollection, AdminProduct, AuditEntry, Backend, BrandModel, BrandSettings, ContentEntry, DashboardMetrics,
   MediaAsset, MediaKind, ModelPose, Page, Placement, PlacementInput, ProductQuery, PublicCatalogue, ShowroomSettings, StaffUser, StockTxn, UploadMeta,
 } from './types';
@@ -64,9 +67,12 @@ interface DB {
   orderCounters?: Record<string, number>;
   // Phase 4.4: payment screenshots (private: only staff screens read them)
   paymentProofs?: Record<string, string>;
+  // Phase 4.6
+  couriers?: Courier[];
 }
 interface DOrder extends AdminOrder {
   idempotency_key: string;
+  notifications: (OrderNotification & { sent_by?: string | null })[];
   /** pieces held from stock, per product */
   reserved: Record<string, number>;
 }
@@ -893,7 +899,7 @@ export class DemoBackend implements Backend {
         o.status = 'cancelled';
         o.cancel_reason = 'Payment was not received in time';
         o.reservation_expires_at = null;
-        o.events.push({ at: now(), kind: 'expired', to_status: 'cancelled', note: 'Payment was not received in time; the pieces were released.' });
+        this.addEvent(db, o, { at: now(), kind: 'expired', to_status: 'cancelled', note: 'Payment was not received in time; the pieces were released.' });
         n++;
       }
     }
@@ -907,7 +913,7 @@ export class DemoBackend implements Backend {
       order_number: o.order_number, token: o.token, status: o.status, payment_status: o.payment_status, placed_at: o.placed_at,
       reservation_expires_at: o.reservation_expires_at, contact: o.contact, address: o.address, items: o.items,
       subtotal_minor: o.subtotal_minor, shipping_minor: o.shipping_minor, tax_minor: o.tax_minor, tax_included: o.tax_included, total_minor: o.total_minor,
-      events: o.events,
+      events: o.events, shipment: o.shipment ?? null,
     };
   }
   async placeOrder(input: PlaceOrderInput): Promise<PlaceOrderResult> {
@@ -967,9 +973,10 @@ export class DemoBackend implements Backend {
       contact: { full_name: input.contact.full_name.trim(), email, phone: input.contact.phone.trim() }, address: { ...input.address },
       items: q.lines.map((l) => ({ product_id: l.product_id, sku: l.sku, name: l.name, unit_price_minor: l.unit_price_minor, quantity: l.quantity, line_total_minor: l.line_total_minor })),
       subtotal_minor: q.subtotal_minor, shipping_minor: q.shipping_minor ?? 0, tax_minor: q.tax_minor, tax_included: q.tax_included, total_minor: q.total_minor,
-      events: [{ at: t, kind: 'placed', to_status: cod ? 'confirmed' : 'pending_payment', note: cod ? 'Order placed · cash on delivery' : 'Order placed · UPI' }], cancel_reason: '', reserved,
+      events: [], notifications: [], shipment: null, cancel_reason: '', reserved,
     };
     db2.orders.unshift(order);
+    this.addEvent(db2, order, { at: t, kind: 'placed', to_status: cod ? 'confirmed' : 'pending_payment', note: cod ? 'Order placed · cash on delivery' : 'Order placed · UPI' });
     this.audit(db2, null, 'order.placed', 'orders', order.id, null, { order_number: number, total_minor: q.total_minor });
     save(db2);
     return { ok: true, order_number: number, token: order.token };
@@ -1021,6 +1028,8 @@ export class DemoBackend implements Backend {
     if (/[<>]/.test(note) || note.length > 500) throw new ApiError('Notes cannot contain < or > and must be under 500 characters', 'invalid');
     if (!canMove(o.status, to)) throw new ApiError(`An order that is ${o.status.replace('_', ' ')} cannot become ${to.replace('_', ' ')}`, 'invalid');
     if (to === 'cancelled' && note.trim().length < 3) throw new ApiError('Give a reason for cancelling', 'invalid', { note: 'Give a reason for cancelling' });
+    if (to === 'shipped' && !o.shipment) throw new ApiError('Add the courier and tracking number to ship the order', 'invalid');
+    if (to === 'delivered' && o.shipment) o.shipment.delivered_at = now();
     if (to === 'cancelled' || to === 'shipped') {
       for (const [pid, q] of Object.entries(o.reserved)) this.moveOrderStock(db, pid, to === 'cancelled' ? 'released' : 'sold', q, `Order ${o.order_number} ${to}`);
       o.reserved = {};
@@ -1029,7 +1038,7 @@ export class DemoBackend implements Backend {
     o.status = to;
     if (to !== 'pending_payment') o.reservation_expires_at = null;
     if (to === 'cancelled') o.cancel_reason = note.trim();
-    o.events.push({ at: now(), kind: 'status', to_status: to, note: note.trim() });
+    this.addEvent(db, o, { at: now(), kind: 'status', to_status: to, note: note.trim() });
     this.audit(db, u, `order.${to}`, 'orders', o.id, { status: before }, { status: to, note });
     save(db);
   }
@@ -1056,7 +1065,7 @@ export class DemoBackend implements Backend {
     o.payment_reference = reference;
     o.payment_proof_path = path;
     o.payment_submitted_at = now();
-    o.events.push({ at: now(), kind: 'payment', to_status: null, note: `Payment details sent by the customer (reference ${reference}). The store is checking its account.` });
+    this.addEvent(db, o, { at: now(), kind: 'payment', to_status: null, note: `Payment details sent by the customer (reference ${reference}). The store is checking its account.` });
     save(db);
     await delay(null);
   }
@@ -1078,7 +1087,7 @@ export class DemoBackend implements Backend {
     o.payment_note = note.trim();
     if (wasPending) o.status = 'confirmed';
     o.reservation_expires_at = null;
-    o.events.push({ at: now(), kind: 'payment', to_status: wasPending ? 'confirmed' : null, note: o.payment_method === 'cod' ? 'Cash payment received' : 'Payment received' });
+    this.addEvent(db, o, { at: now(), kind: 'payment', to_status: wasPending ? 'confirmed' : null, note: o.payment_method === 'cod' ? 'Cash payment received' : 'Payment received' });
     this.audit(db, u, 'order.paid', 'orders', o.id, { payment_status: 'unpaid' }, { payment_status: 'paid', reference, note });
     save(db);
     await delay(null);
@@ -1094,7 +1103,7 @@ export class DemoBackend implements Backend {
     o.payment_status = 'unpaid';
     o.payment_note = reason.trim();
     o.reservation_expires_at = new Date(Date.now() + s.reservation_minutes * 60_000).toISOString();
-    o.events.push({ at: now(), kind: 'payment', to_status: null, note: `Payment not found: ${reason.trim()}` });
+    this.addEvent(db, o, { at: now(), kind: 'payment', to_status: null, note: `Payment not found: ${reason.trim()}` });
     this.audit(db, u, 'order.payment_rejected', 'orders', o.id, null, { reason });
     save(db);
     await delay(null);
@@ -1105,6 +1114,112 @@ export class DemoBackend implements Backend {
     const url = db.paymentProofs?.[path];
     if (!url) throw new ApiError('Screenshot not found', 'not_found');
     return delay(url);
+  }
+  // ---------------------------------------------------------------- Phase 4.6: shipping and customer messages
+  /** Records an order event and queues the customer message it calls for (same mapping as the database trigger). */
+  private addEvent(db: DB, o: DOrder, e: OrderEvent) {
+    o.events.push(e);
+    o.notifications ??= [];
+    const kind = notificationFor(e);
+    if (!kind) return;
+    let wants = true;
+    if (o.user_id) {
+      try {
+        const all = JSON.parse(localStorage.getItem('ai-demo-customers-v1') ?? '[]') as { id: string; order_updates_email?: boolean }[];
+        wants = all.find((c) => c.id === o.user_id)?.order_updates_email !== false;
+      } catch {
+        /* default: send */
+      }
+    }
+    void db;
+    o.notifications.push({ id: uid(), kind, status: wants ? 'queued' : 'skipped', sent_via: null, sent_at: null, created_at: e.at });
+  }
+  private couriers(db: DB): Courier[] {
+    db.couriers ??= ['India Post', 'Blue Dart', 'DTDC', 'Delhivery', 'Ekart', 'Xpressbees', 'Shadowfax', 'Professional Couriers', 'Hand delivery by the store'].map((name, i) => ({
+      id: uid(), name, tracking_url_template: null, needs_tracking_number: i < 8, is_active: true, display_order: i + 1,
+    }));
+    return db.couriers;
+  }
+  async listCouriers() {
+    const db = load();
+    this.require(db, 'orders.read');
+    const list = this.couriers(db);
+    save(db);
+    return delay(clone([...list].sort((a, b) => a.display_order - b.display_order)));
+  }
+  async saveCourier(c: CourierInput, id?: string) {
+    const db = load();
+    const u = this.require(db, 'settings.write');
+    const errors = validateCourier(c);
+    if (Object.keys(errors).length) throw new ApiError(Object.values(errors)[0], 'invalid', errors);
+    const list = this.couriers(db);
+    if (list.some((x) => x.name.toLowerCase() === c.name.trim().toLowerCase() && x.id !== id)) throw new ApiError('A courier with this name exists', 'conflict', { name: 'Already in the list' });
+    const row = { ...c, name: c.name.trim(), tracking_url_template: c.tracking_url_template?.trim() || null };
+    if (id) Object.assign(list.find((x) => x.id === id) ?? {}, row);
+    else list.push({ id: uid(), ...row });
+    this.audit(db, u, id ? 'courier.update' : 'courier.create', 'couriers', id ?? row.name, null, row);
+    save(db);
+  }
+  async saveShipment(orderId: string, courierId: string, tracking: string, expected: string | null, note: string) {
+    const db = load();
+    this.require(db, 'orders.manage');
+    const o = (db.orders ?? []).find((x) => x.id === orderId);
+    if (!o) throw new ApiError('Order not found', 'not_found');
+    if (!['packed', 'shipped'].includes(o.status)) throw new ApiError('Only packed or shipped orders can have courier details', 'invalid');
+    const c = this.couriers(db).find((x) => x.id === courierId && x.is_active);
+    if (!c) throw new ApiError('Choose a courier', 'invalid', { courier: 'Choose a courier' });
+    const trk = tracking.trim().toUpperCase();
+    if (c.needs_tracking_number && !TRACKING_RE.test(trk)) throw new ApiError('Enter the tracking number (AWB) from the courier receipt', 'invalid', { tracking: 'Enter the tracking number (AWB)' });
+    if (trk && !TRACKING_RE.test(trk)) throw new ApiError('The tracking number can only contain letters, numbers and -', 'invalid', { tracking: 'Letters, numbers and - only' });
+    if (expected) {
+      const today = new Date(Date.now() + 5.5 * 3600_000).toISOString().slice(0, 10);
+      const max = new Date(Date.now() + 5.5 * 3600_000 + 60 * 86400_000).toISOString().slice(0, 10);
+      if (expected < today || expected > max) throw new ApiError('The expected delivery date must be within the next 60 days', 'invalid', { expected: 'Within the next 60 days' });
+    }
+    const first = o.status === 'packed';
+    o.shipment = { courier: c.name, courier_id: c.id, tracking_number: trk, tracking_url: trackingUrl(c.tracking_url_template, trk), expected_delivery: expected,
+      shipped_at: o.shipment?.shipped_at ?? now(), delivered_at: null };
+    save(db);
+    if (first) await this.setOrderStatus(orderId, 'shipped', note);
+    else {
+      const db2 = load();
+      const o2 = db2.orders!.find((x) => x.id === orderId)!;
+      this.addEvent(db2, o2, { at: now(), kind: 'shipping', to_status: null, note: `Courier details updated: ${c.name}${trk ? ` · ${trk}` : ''}` });
+      save(db2);
+    }
+  }
+  async addTrackingUpdate(orderId: string, kind: TrackingKind, note: string) {
+    const db = load();
+    this.require(db, 'orders.manage');
+    const o = (db.orders ?? []).find((x) => x.id === orderId);
+    if (!o) throw new ApiError('Order not found', 'not_found');
+    if (/[<>]/.test(note) || note.length > 300) throw new ApiError('Notes cannot contain < or > and must be under 300 characters', 'invalid');
+    if (kind === 'note' && note.trim().length < 3) throw new ApiError('Write the update', 'invalid', { note: 'Write the update' });
+    if (o.status !== 'shipped') throw new ApiError('Updates can be added while the order is on its way', 'invalid');
+    this.addEvent(db, o, { at: now(), kind: 'shipping', to_status: null, note: trackingNote(kind, note) });
+    save(db);
+    await delay(null);
+  }
+  async listMessages(q: { status: 'queued' | 'all'; page: number; pageSize: number }) {
+    const db = load();
+    this.require(db, 'orders.manage');
+    const rows: MessageRow[] = (db.orders ?? []).flatMap((o) => (o.notifications ?? []).map((n) => ({
+      ...n, order_id: o.id, order_number: o.order_number, to_email: o.contact.email, to_phone: o.contact.phone,
+    }))).filter((n) => q.status === 'all' || n.status === 'queued').sort((a, b) => b.created_at.localeCompare(a.created_at));
+    return delay({ rows: rows.slice((q.page - 1) * q.pageSize, q.page * q.pageSize), total: rows.length });
+  }
+  async markMessageSent(id: string, via: 'email' | 'whatsapp' | 'other') {
+    const db = load();
+    const u = this.require(db, 'orders.manage');
+    for (const o of db.orders ?? []) {
+      const n = (o.notifications ?? []).find((x) => x.id === id);
+      if (!n) continue;
+      if (n.status !== 'queued') throw new ApiError('This message is not waiting to be sent', 'invalid');
+      Object.assign(n, { status: 'sent', sent_via: via, sent_at: now(), sent_by: u.id });
+      save(db);
+      return delay(undefined);
+    }
+    throw new ApiError('Message not found', 'not_found');
   }
 }
 

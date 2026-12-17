@@ -168,10 +168,14 @@ test('shipping takes the held pieces out of stock', async ({ page, viewport }) =
   await staff(page, 'owner');
   await page.getByRole('link', { name: 'Orders', exact: true }).click();
   await page.getByTestId('orders-table').getByRole('button', { name: `EL-${year}-000001` }).click();
-  for (const step of ['Confirm order', 'Mark packed', 'Mark shipped']) {
+  for (const step of ['Confirm order', 'Mark packed']) {
     await page.getByRole('button', { name: step }).click();
     await expect(page.getByRole('button', { name: step })).toHaveCount(0);
   }
+  await page.getByTestId('ship-form').getByLabel('Courier').selectOption({ label: 'India Post' });
+  await page.getByLabel('Tracking number (AWB)').fill('EE123456789IN');
+  await page.getByTestId('ship-save').click();
+  await expect(page.getByTestId('shipping-panel')).toContainText('EE123456789IN');
   expect(await stockOf(page, 'nk-tara-riviera')).toMatchObject({ on_hand: 3, reserved: 0 });
   await expect(page.getByRole('button', { name: 'Cancel order' })).toHaveCount(0);
 });

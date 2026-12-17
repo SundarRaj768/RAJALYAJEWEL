@@ -35,6 +35,8 @@ export interface CheckoutSettings {
   upi_enabled: boolean;
   upi_id: string | null;
   upi_payee_name: string | null;
+  /** website address used for order links in customer messages */
+  site_url: string | null;
 }
 
 export const DEFAULT_CHECKOUT: CheckoutSettings = {
@@ -52,6 +54,7 @@ export const DEFAULT_CHECKOUT: CheckoutSettings = {
   upi_enabled: false,
   upi_id: null,
   upi_payee_name: null,
+  site_url: null,
 };
 export const UPI_ID_RE = /^[a-zA-Z0-9._-]{2,255}@[a-zA-Z0-9]{2,64}$/;
 
@@ -206,6 +209,7 @@ export function validateCheckoutSettings(s: CheckoutSettings): Record<string, st
   if (s.upi_payee_name && (s.upi_payee_name.trim().length > 60 || /[<>&]/.test(s.upi_payee_name))) e.upi_payee_name = 'Up to 60 characters, no < > &';
   if (s.cod_max_order_minor != null && !(Number.isInteger(s.cod_max_order_minor) && s.cod_max_order_minor > 0)) e.cod_max_order_minor = 'Enter an amount above ₹0, or leave empty';
   if (s.checkout_enabled && !s.cod_enabled && !s.upi_enabled) e.checkout_enabled = e.checkout_enabled ?? 'Turn on at least one way to pay first';
+  if (s.site_url && !/^https:\/\/[A-Za-z0-9.-]+(\/[^\s<>"]*)?$/.test(s.site_url)) e.site_url = 'Use the full https:// address of your website';
   if (!/^[A-Z]{2,5}$/.test(s.order_prefix)) e.order_prefix = 'Use 2 to 5 capital letters, e.g. EL';
   if (!Number.isInteger(s.reservation_minutes) || s.reservation_minutes < 5 || s.reservation_minutes > 1440) e.reservation_minutes = 'Between 5 and 1440 minutes';
   return e;

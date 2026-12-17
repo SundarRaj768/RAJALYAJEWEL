@@ -10,9 +10,9 @@ Built on top of the existing showroom, studio and admin. Nothing is rebuilt. Eac
 | 4.2 | Bag, checkout, server-side price and stock checks | **Done.** Live on Supabase since 16 Dec 2026; ordering stays closed until the owner sets it up. |
 | 4.3 | Orders, order numbers, stock reservation | **Done.** Live on Supabase since 16 Dec 2026. |
 | 4.4 | Cash on delivery, manual UPI (private payment proof), WhatsApp enquiry | **Done.** Live on Supabase since 16 Dec 2026. |
-| 4.5 | Razorpay in **test mode only** (stays off until merchant keys and owner approval) | Next |
-| 4.6 | Shipping, tracking (manual entries, no paid courier APIs), order emails | Planned |
-| 4.7 | Coupons, invoices (no invented GST details), reviews from real buyers only, returns workflow (owner sets the policy) | Planned |
+| 4.5 | Razorpay in **test mode only** (stays off until merchant keys and owner approval) | **Deferred by the owner** (transaction fees; revisit when orders grow) |
+| 4.6 | Shipping, tracking (manual entries, no paid courier APIs), order emails | **Done.** Live on Supabase since 17 Dec 2026. Messages are sent by staff; automatic sending needs a provider. |
+| 4.7 | Coupons, invoices (no invented GST details), reviews from real buyers only, returns workflow (owner sets the policy) | Next |
 | 4.8 | Sales reports in IST (pending and collected money kept apart), security review, full QA | Planned |
 
 ## Rules carried through every step

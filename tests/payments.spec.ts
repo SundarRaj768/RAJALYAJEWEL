@@ -132,10 +132,12 @@ test('cash on delivery: confirmed at once; the cash is recorded only after deliv
   await owner(page);
   const panel = page.getByTestId('payment-panel');
   await expect(panel.getByRole('button', { name: 'Record cash received' })).toHaveCount(0);
-  for (const step of ['Mark packed', 'Mark shipped', 'Mark delivered']) {
-    await page.getByRole('button', { name: step }).click();
-    await expect(page.getByRole('button', { name: step })).toHaveCount(0);
-  }
+  await page.getByRole('button', { name: 'Mark packed' }).click();
+  await page.getByTestId('ship-form').getByLabel('Courier').selectOption({ label: 'India Post' });
+  await page.getByLabel('Tracking number (AWB)').fill('EE123456789IN');
+  await page.getByTestId('ship-save').click();
+  await page.getByRole('button', { name: 'Mark delivered' }).click();
+  await expect(page.getByRole('button', { name: 'Mark delivered' })).toHaveCount(0);
   await panel.getByTestId('checked-account').check();
   await panel.getByRole('button', { name: 'Record cash received' }).click();
   await expectToast(page, 'marked paid');

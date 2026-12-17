@@ -1,3 +1,4 @@
+import type { Courier, OrderNotification, TrackingKind } from '../domain/shipping';
 import type { AdminOrder, OrderStatus, OrderSummary, OrderView, PaymentOptions, PaymentStatus, PlaceOrderInput, PlaceOrderResult } from '../domain/orders';
 import type { CartItemIn, CheckoutSettings, Quote } from '../domain/checkout';
 import type { ProductInput, ProductStatus, Role, StockTxnType } from '../domain/rules';
@@ -348,7 +349,18 @@ export interface Backend {
   rejectPayment(orderId: string, reason: string): Promise<void>;
   /** short-lived link to a private payment screenshot (staff only) */
   paymentProofUrl(path: string): Promise<string>;
+  // Phase 4.6: shipping and customer messages
+  listCouriers(): Promise<Courier[]>;
+  saveCourier(c: CourierInput, id?: string): Promise<void>;
+  /** packed → shipped with courier details, or correct them later */
+  saveShipment(orderId: string, courierId: string, tracking: string, expected: string | null, note: string): Promise<void>;
+  addTrackingUpdate(orderId: string, kind: TrackingKind, note: string): Promise<void>;
+  listMessages(q: { status: 'queued' | 'all'; page: number; pageSize: number }): Promise<Page<MessageRow>>;
+  markMessageSent(id: string, via: 'email' | 'whatsapp' | 'other'): Promise<void>;
 }
+
+export type CourierInput = Pick<Courier, 'name' | 'tracking_url_template' | 'needs_tracking_number' | 'is_active' | 'display_order'>;
+export interface MessageRow extends OrderNotification { order_id: string; order_number: string; to_email: string; to_phone: string }
 
 export interface OrderQuery { status?: OrderStatus | 'open'; search?: string; page: number; pageSize: number }
 export interface AdminOrderRow {

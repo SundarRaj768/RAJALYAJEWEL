@@ -5,6 +5,7 @@
 import { PHONE_RE } from '../api/customer';
 import type { AddressInput } from '../api/customer';
 import type { Quote } from './checkout';
+import type { OrderNotification, Shipment } from './shipping';
 
 export type OrderStatus = 'pending_payment' | 'confirmed' | 'packed' | 'shipped' | 'delivered' | 'cancelled';
 export type PaymentStatus = 'unpaid' | 'pending_verification' | 'paid' | 'refunded' | 'failed';
@@ -80,7 +81,7 @@ export type PlaceOrderResult =
   | { ok: false; reason: PlaceOrderRefusal; message: string; quote?: Quote; fields?: Record<string, string> };
 
 export interface OrderItem { product_id: string | null; sku: string; name: string; unit_price_minor: number; quantity: number; line_total_minor: number }
-export interface OrderEvent { at: string; kind: 'placed' | 'status' | 'note' | 'expired' | 'payment'; to_status: OrderStatus | null; note: string }
+export interface OrderEvent { at: string; kind: 'placed' | 'status' | 'note' | 'expired' | 'payment' | 'shipping'; to_status: OrderStatus | null; note: string }
 export interface OrderView {
   order_number: string;
   token: string;
@@ -104,10 +105,12 @@ export interface OrderView {
   tax_included: boolean;
   total_minor: number;
   events: OrderEvent[];
+  /** courier details once shipped */
+  shipment: Shipment | null;
 }
 export interface OrderSummary { order_number: string; token: string; status: OrderStatus; payment_status: PaymentStatus; placed_at: string; total_minor: number; items: number }
 /** What staff see: the customer view plus the internal id and every event. */
-export interface AdminOrder extends OrderView { id: string; user_id: string | null; cancel_reason: string; payment_proof_path: string | null }
+export interface AdminOrder extends OrderView { id: string; user_id: string | null; cancel_reason: string; payment_proof_path: string | null; notifications: OrderNotification[] }
 
 /** upi://pay link that opens the shopper's UPI app with the amount and order number filled in. */
 export function upiLink(payTo: { upi_id: string; payee_name: string }, amountMinor: number, orderNumber: string) {

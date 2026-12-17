@@ -83,7 +83,10 @@ describe('cash on delivery', () => {
     const r = await place('cod');
     await as('owner', async (db) => {
       expect(await code(db, `select public.confirm_payment($1, '', true, '')`, [r.id])).toBe('22023');
-      for (const s of ['packed', 'shipped', 'delivered']) await db.query(`select public.set_order_status($1, $2, '')`, [r.id, s]);
+      await db.query(`select public.set_order_status($1, 'packed', '')`, [r.id]);
+      const courier = (await db.query(`select id from public.couriers where name = 'India Post'`)).rows[0].id;
+      await db.query(`select public.save_shipment($1, $2, 'EE123456789IN', null, '')`, [r.id, courier]);
+      await db.query(`select public.set_order_status($1, 'delivered', '')`, [r.id]);
     });
     await as('stock', async (db) => expect(await code(db, `select public.confirm_payment($1, '', true, '')`, [r.id])).toBe('42501'));
     await as('owner', async (db) => {

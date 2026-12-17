@@ -3,6 +3,7 @@ import { ApiError } from '../../api';
 import { INDIAN_STATES } from '../../api/customer';
 import { DEFAULT_CHECKOUT } from '../../domain/checkout';
 import type { CheckoutSettings } from '../../domain/checkout';
+import type { Courier } from '../../domain/shipping';
 import { useApi, useSession } from '../session';
 import { Button, Card, ErrorNote, PageHeader, Skeleton, TextInput, Toggle, useLoad, useToast } from '../ui';
 
@@ -129,6 +130,13 @@ export default function CheckoutSettingsPage() {
           </div>
         </Card>
 
+        <Card title="Website address">
+          <TextInput label="Your website address" placeholder="https://yourshop.example" disabled={!editable} value={s.site_url ?? ''} error={errors.site_url}
+            hint="Used for order links in messages to customers." onChange={(e) => set({ site_url: e.target.value.trim() || null })} />
+        </Card>
+
+        {can('orders.read') && <Couriers editable={editable} />}
+
         <Card title="States you deliver to">
           <p className="mb-3 text-[13px] text-a-muted">{s.ship_states.length ? `${s.ship_states.length} selected` : 'None selected: all of India.'}</p>
           <div className="flex flex-wrap gap-1.5" role="group" aria-label="States you deliver to">
@@ -161,5 +169,57 @@ export default function CheckoutSettingsPage() {
         <p className="mt-4 text-[13px] text-a-muted">Nothing is set yet. Until you set a delivery charge and open ordering, shoppers see their bag total and can enquire with you.</p>
       )}
     </>
+  );
+}
+
+/** Couriers you ship with. Add each courier's real tracking page; no addresses are assumed. */
+function Couriers({ editable }: { editable: boolean }) {
+  const api = useApi();
+  const toast = useToast();
+  const list = useLoad(() => api.listCouriers(), []);
+  const [edit, setEdit] = useState<{ id?: string; name: string; tracking_url_template: string; needs_tracking_number: boolean; is_active: boolean; display_order: number } | null>(null);
+  const [errors, setErrors] = useState<Record<string, string>>({});
+  const [busy, setBusy] = useState(false);
+  async function save() {
+    if (!edit) return;
+    setBusy(true);
+    try {
+      const { id, ...c } = edit;
+      await api.saveCourier({ ...c, tracking_url_template: c.tracking_url_template.trim() || null }, id);
+      toast('ok', 'Courier saved');
+      setEdit(null);
+      setErrors({});
+      list.reload();
+    } catch (e) {
+      if (e instanceof ApiError && e.fields) setErrors(e.fields);
+      toast('error', (e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <Card title="Couriers">
+      <p className="mb-3 text-[12.5px] text-a-muted">Add each courier’s tracking page with {'{awb}'} where the tracking number goes (copy it from the courier’s website). Without it, customers see the tracking number only.</p>
+      {!list.data ? <Skeleton className="h-24" /> : (
+        <ul className="grid gap-1.5 text-[13.5px]" data-testid="courier-list">
+          {list.data.map((c: Courier) => (
+            <li key={c.id} className="flex items-center justify-between gap-2">
+              <span className={c.is_active ? '' : 'text-a-muted line-through'}>{c.name}{c.tracking_url_template ? ' · tracking link set' : ''}</span>
+              {editable && <Button tone="ghost" onClick={() => setEdit({ id: c.id, name: c.name, tracking_url_template: c.tracking_url_template ?? '', needs_tracking_number: c.needs_tracking_number, is_active: c.is_active, display_order: c.display_order })}>Edit</Button>}
+            </li>
+          ))}
+        </ul>
+      )}
+      {editable && !edit && <Button className="mt-3" onClick={() => setEdit({ name: '', tracking_url_template: '', needs_tracking_number: true, is_active: true, display_order: (list.data?.length ?? 0) + 1 })}>Add courier</Button>}
+      {edit && (
+        <div className="mt-3 grid gap-3 rounded-2xl border border-a-border p-3" data-testid="courier-form">
+          <TextInput label="Courier name" value={edit.name} error={errors.name} maxLength={60} onChange={(e) => setEdit({ ...edit, name: e.target.value })} />
+          <TextInput label="Tracking page (optional)" placeholder="https://…{awb}…" value={edit.tracking_url_template} error={errors.tracking_url_template} onChange={(e) => setEdit({ ...edit, tracking_url_template: e.target.value })} />
+          <Toggle label="Needs a tracking number" checked={edit.needs_tracking_number} onChange={(v) => setEdit({ ...edit, needs_tracking_number: v })} />
+          <Toggle label="Show when shipping" checked={edit.is_active} onChange={(v) => setEdit({ ...edit, is_active: v })} />
+          <div className="flex gap-2"><Button tone="primary" busy={busy} onClick={save}>Save courier</Button><Button onClick={() => { setEdit(null); setErrors({}); }}>Cancel</Button></div>
+        </div>
+      )}
+    </Card>
   );
 }

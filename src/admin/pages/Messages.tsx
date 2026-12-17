@@ -1,0 +1,123 @@
+import { useState } from 'react';
+import { Mail, MessageCircle } from 'lucide-react';
+import type { MessageRow } from '../../api';
+import { istDateTime } from '../../domain/orders';
+import type { AdminOrder } from '../../domain/orders';
+import { composeMessage, mailtoLink, NOTIFICATION_LABEL, whatsappLink } from '../../domain/shipping';
+import type { OrderNotification } from '../../domain/shipping';
+import { useSiteSettings } from '../../state/siteSettings';
+import { useApi } from '../session';
+import { Badge, Button, Empty, ErrorNote, PageHeader, Pagination, Select, TableSkeleton, useLoad, useToast } from '../ui';
+
+const PAGE = 20;
+
+/** Open the message in the store's own email or WhatsApp, then mark it sent. Nothing is sent automatically. */
+export function MessageActions({ n, order, siteUrl, onDone }: { n: OrderNotification; order: AdminOrder; siteUrl: string | null; onDone: () => void }) {
+  const api = useApi();
+  const toast = useToast();
+  const shop = useSiteSettings((s) => s.name);
+  const [via, setVia] = useState<'email' | 'whatsapp' | null>(null);
+  const [busy, setBusy] = useState(false);
+  const m = composeMessage(n.kind, order, shop, siteUrl);
+  async function done() {
+    setBusy(true);
+    try {
+      await api.markMessageSent(n.id, via ?? 'other');
+      toast('ok', 'Marked as sent');
+      onDone();
+    } catch (e) {
+      toast('error', (e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <div className="flex flex-wrap items-center gap-1.5">
+      <a href={mailtoLink(order.contact.email, m)} onClick={() => setVia('email')} className="inline-flex min-h-9 items-center gap-1.5 rounded-full border border-a-border px-3 text-[12.5px] hover:border-a-accent" data-testid="msg-email">
+        <Mail size={14} /> Email
+      </a>
+      <a href={whatsappLink(order.contact.phone, m)} target="_blank" rel="noreferrer" onClick={() => setVia('whatsapp')} className="inline-flex min-h-9 items-center gap-1.5 rounded-full border border-a-border px-3 text-[12.5px] hover:border-a-accent" data-testid="msg-whatsapp">
+        <MessageCircle size={14} /> WhatsApp
+      </a>
+      <Button tone="ghost" busy={busy} onClick={done} data-testid="msg-done">Mark sent</Button>
+      <details className="w-full text-[12.5px]">
+        <summary className="cursor-pointer text-a-muted">Preview message</summary>
+        <pre className="mt-1 rounded-xl bg-a-raised p-2 whitespace-pre-wrap" data-testid="msg-preview">{m.body}</pre>
+      </details>
+    </div>
+  );
+}
+
+export function OrderMessages({ order, siteUrl, onChanged }: { order: AdminOrder; siteUrl: string | null; onChanged: () => void }) {
+  if (!order.notifications?.length) return null;
+  return (
+    <section className="rounded-2xl border border-a-border p-4" data-testid="order-messages">
+      <h3 className="mb-1 font-medium">Messages to the customer</h3>
+      <p className="mb-2 text-[12.5px] text-a-muted">Sent from your own email or WhatsApp. Automatic sending needs an email or WhatsApp service, which is not set up.</p>
+      <ul className="grid gap-3">
+        {order.notifications.map((n) => (
+          <li key={n.id} className="grid gap-1.5 border-t border-a-border pt-2 first:border-0 first:pt-0">
+            <p className="flex flex-wrap items-center gap-2">
+              <b className="font-medium">{NOTIFICATION_LABEL[n.kind]}</b>
+              <Badge tone={n.status === 'queued' ? 'warn' : n.status === 'sent' ? 'ok' : 'neutral'}>
+                {n.status === 'queued' ? 'To send' : n.status === 'sent' ? `Sent${n.sent_via ? ` by ${n.sent_via}` : ''}` : 'Customer turned off order emails'}
+              </Badge>
+              <span className="text-[12px] text-a-muted">{istDateTime(n.created_at)}</span>
+            </p>
+            {n.status === 'queued' && <MessageActions n={n} order={order} siteUrl={siteUrl} onDone={onChanged} />}
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+export default function Messages() {
+  const api = useApi();
+  const [status, setStatus] = useState<'queued' | 'all'>('queued');
+  const [page, setPage] = useState(1);
+  const [open, setOpen] = useState<string | null>(null);
+  const list = useLoad(() => api.listMessages({ status, page, pageSize: PAGE }), [status, page]);
+  const settings = useLoad(() => api.getCheckoutSettings(), []);
+  return (
+    <>
+      <PageHeader title="Customer messages" sub="Order updates waiting to be sent from your own email or WhatsApp. Times are in IST." />
+      <div className="mb-4 max-w-[240px]">
+        <Select label="Show" value={status} onChange={(e) => { setStatus(e.target.value as 'queued' | 'all'); setPage(1); }}>
+          <option value="queued">Waiting to be sent</option>
+          <option value="all">All messages</option>
+        </Select>
+      </div>
+      {list.error ? <ErrorNote message={list.error} onRetry={list.reload} /> : !list.data ? <TableSkeleton /> : !list.data.rows.length ? (
+        <Empty title={status === 'queued' ? 'Nothing waiting' : 'No messages yet'}>Messages appear here when orders are placed, paid, shipped, delivered or cancelled.</Empty>
+      ) : (
+        <>
+          <ul className="grid gap-3" data-testid="messages-list">
+            {list.data.rows.map((m: MessageRow) => (
+              <li key={m.id} className="a-card p-4 text-[13.5px]">
+                <p className="flex flex-wrap items-center gap-2">
+                  <b className="font-medium">{NOTIFICATION_LABEL[m.kind]}</b> · {m.order_number}
+                  <Badge tone={m.status === 'queued' ? 'warn' : m.status === 'sent' ? 'ok' : 'neutral'}>{m.status === 'queued' ? 'To send' : m.status === 'sent' ? 'Sent' : 'Skipped'}</Badge>
+                  <span className="text-[12px] text-a-muted">{istDateTime(m.created_at)}</span>
+                </p>
+                <p className="text-a-muted">{m.to_email} · {m.to_phone}</p>
+                {m.status === 'queued' && (open === m.id
+                  ? <Composer row={m} siteUrl={settings.data?.site_url ?? null} onDone={() => { setOpen(null); list.reload(); }} />
+                  : <Button tone="ghost" className="mt-1 -ml-3" onClick={() => setOpen(m.id)}>Write message</Button>)}
+              </li>
+            ))}
+          </ul>
+          <Pagination page={page} pageSize={PAGE} total={list.data.total} onPage={setPage} />
+        </>
+      )}
+    </>
+  );
+}
+
+function Composer({ row, siteUrl, onDone }: { row: MessageRow; siteUrl: string | null; onDone: () => void }) {
+  const api = useApi();
+  const order = useLoad(() => api.getAdminOrder(row.order_id), [row.order_id]);
+  if (order.error) return <ErrorNote message={order.error} onRetry={order.reload} />;
+  if (!order.data) return <TableSkeleton rows={1} />;
+  return <div className="mt-2"><MessageActions n={row} order={order.data} siteUrl={siteUrl} onDone={onDone} /></div>;
+}
