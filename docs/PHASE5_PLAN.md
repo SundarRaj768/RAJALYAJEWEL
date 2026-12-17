@@ -21,9 +21,12 @@ camera frames uploaded or stored.
 | 5.1 | Try-on engine shared by brand model, photo and live camera; **earrings** production-ready; entry points; privacy notice; capture, share, add to bag | **Done** (PHASE5_1_REPORT.md) |
 | 5.2 | Necklaces (face + pose), rings, bracelets, bangles (hands); several pieces at once; selected-items panel and "add all" | **Done** (PHASE5_2_REPORT.md) |
 | 5.3 | Admin: Try-On Assets, readiness dashboard, anonymous usage counts; database tables + RLS | **Done** (PHASE5_3_REPORT.md) |
-| 5.4 | Smart Stylist (rule-based, explained), outfit colour analysis, matching engine, admin Stylist Configuration | Planned |
-| 5.5 | Visual search (labelled as similarity), interactive product viewer (zoom, pan, full screen), saved looks with styling | Planned |
-| 5.6 | Performance on modest phones, quality gates, report | Planned |
+| 5.4 | Smart Stylist (rule-based, explained), outfit colour analysis, matching engine, admin Stylist Configuration | Not wanted (owner, 17 Dec 2026) |
+| 5.5 | Visual search (labelled as similarity), interactive product viewer (zoom, pan, full screen), saved looks with styling | Not wanted (owner, 17 Dec 2026) |
+| 5.6 | Performance on modest phones, quality gates, report | Not wanted (owner, 17 Dec 2026) |
+
+Phase 5 closed by the owner after 5.3. Known open item from 5.1: live tracking runs on the page's main thread
+(about 7 tracked frames a second on a 2-core test machine without GPU); a Web Worker would help weaker phones.
 
 ## Rules carried through every step
 
