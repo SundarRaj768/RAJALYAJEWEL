@@ -1,7 +1,7 @@
 import { AnimatePresence, motion } from 'framer-motion';
 import { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { MouseEvent } from 'react';
-import { Camera, Check, Footprints, RotateCcw, ShoppingBag, X } from 'lucide-react';
+import { Check, Footprints, RotateCcw, ShoppingBag } from 'lucide-react';
 import { categories, getProduct, products } from '../data/catalog';
 import { useCatalogueVersion } from '../data/useCatalogue';
 import { usePlacements } from '../placement';
@@ -14,7 +14,6 @@ import { useShowroom } from '../state/ShowroomContext';
 import { useStore } from '../state/StoreContext';
 import { useSiteSettings } from '../state/siteSettings';
 import { usePrefersReducedMotion } from '../hooks/useMediaQuery';
-import { ModelStage } from '../studio/ModelStage';
 import { MirrorButton } from './MirrorButton';
 import { ArchFloor, Backdrop, Rail, Shelf, StylePicker, TileFrame, archClass, barClass, darkStyle, photoRing, useDressStyle } from './dressStyles';
 import type { DressStyle } from './dressStyles';
@@ -81,7 +80,6 @@ export function DressStage({ revealed, onWalk }: { revealed: boolean; onWalk: ()
 
   const worn = useMemo(() => [...new Set(Object.values(look).filter((id): id is string => !!id && !!getProduct(id)))], [look]);
   const [current, setCurrent] = useState<string | null>(null);
-  const [photo, setPhoto] = useState<{ look: string; productId: string } | null>(null);
   const [flight, setFlight] = useState<Flight | null>(null);
   const [landed, setLanded] = useState<{ key: number; x: number; y: number } | null>(null);
 
@@ -113,9 +111,8 @@ export function DressStage({ revealed, onWalk }: { revealed: boolean; onWalk: ()
   const tap = (p: Product, e: MouseEvent<HTMLButtonElement>) => {
     setCurrent(p.id);
     if (canTryOn(p.id)) setWearId(p.id);
-    if (worn.includes(p.id) && !photo) { removeProduct(p.id); return; }
+    if (worn.includes(p.id)) { removeProduct(p.id); return; }
     if (wearable(p.id)) {
-      setPhoto(null);
       const ops = opsFor(p.id);
       select(p);
       const frame = frameRef.current?.getBoundingClientRect();
@@ -129,9 +126,8 @@ export function DressStage({ revealed, onWalk }: { revealed: boolean; onWalk: ()
       }
       return;
     }
-    // no try-on image yet: show the real photo of her wearing it, else its details
-    if (p.overlay && p.look) setPhoto({ look: p.look, productId: p.id });
-    else openDetail(p.id);
+    // no try-on image yet: she cannot wear it here, so show its details
+    openDetail(p.id);
   };
   const piece = current ? getProduct(current) : undefined;
   const tile = (p: Product, size: 'sm' | 'md', i: number) => <PieceTile key={p.id} p={p} index={i} style={style} on={worn.includes(p.id)} size={size} onTap={tap} />;
@@ -161,19 +157,6 @@ export function DressStage({ revealed, onWalk }: { revealed: boolean; onWalk: ()
                 </AnimatePresence>
               </motion.div>
 
-              {/* a piece with no try-on image yet: the real photo of her wearing it */}
-              <AnimatePresence>
-                {photo && (
-                  <motion.div key={photo.look} className="absolute inset-0 z-10 bg-night" data-testid="dress-photo" data-look={photo.look}
-                    initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: reduced ? 0 : 0.5 }}>
-                    <ModelStage photo={photo.look} focus="full" reducedMotion={reduced} fit="cover" size="md" headroom className="h-full w-full" />
-                    <button type="button" onClick={() => setPhoto(null)} data-testid="dress-photo-back" aria-label="Back to dressing her"
-                      className="absolute bottom-2 left-1/2 inline-flex min-h-9 -translate-x-1/2 items-center gap-1 whitespace-nowrap rounded-full border border-gold/60 bg-night/85 px-3 text-[11px] text-on-night">
-                      <Camera size={13} aria-hidden="true" /> Real photo <X size={13} aria-hidden="true" />
-                    </button>
-                  </motion.div>
-                )}
-              </AnimatePresence>
               {landed && !reduced && <Sparkle key={landed.key} x={landed.x} y={landed.y} />}
               <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_50%_0%,rgba(255,236,200,0.16),transparent_60%)]" />
               {dark && <div className="pointer-events-none absolute inset-x-0 bottom-0 h-1/4 bg-gradient-to-t from-[#120d0b] to-transparent" />}
@@ -205,7 +188,7 @@ export function DressStage({ revealed, onWalk }: { revealed: boolean; onWalk: ()
               className="inline-flex min-h-9 items-center gap-1 rounded-full bg-gold px-3 text-[12px] font-medium text-night">
               <ShoppingBag size={14} aria-hidden="true" /> <span className="hidden sm:inline">Add look</span>
             </button>
-            <button type="button" data-testid="dress-clear" onClick={() => { resetLook(); setPhoto(null); }} aria-label="Take everything off"
+            <button type="button" data-testid="dress-clear" onClick={() => resetLook()} aria-label="Take everything off"
               className="bar-btn grid h-9 w-9 place-items-center rounded-full border border-current/30">
               <RotateCcw size={14} aria-hidden="true" />
             </button>
@@ -255,8 +238,8 @@ function PieceTile({ p, index, style, on, size, onTap }: { p: Product; index: nu
     ? 'h-[48px] w-[48px] md:h-[72px] md:w-[72px] rounded-xl'
     : `${size === 'sm' ? 'h-[54px] w-[54px] md:h-[64px] md:w-[64px]' : 'h-[50px] w-[50px] md:h-[60px] md:w-[60px]'} rounded-full`;
   return (
-    <button type="button" onClick={(e) => onTap(p, e)} aria-pressed={on} data-testid={`tray-${p.id}`} data-wear={canWear ? 'on-model' : p.overlay ? 'photo' : 'details'}
-      aria-label={`${p.name}${on ? ', she is wearing it' : canWear ? ', put it on her' : p.overlay ? ', see her photo wearing it' : ', see details'}`}
+    <button type="button" onClick={(e) => onTap(p, e)} aria-pressed={on} data-testid={`tray-${p.id}`} data-wear={canWear ? 'on-model' : 'details'}
+      aria-label={`${p.name}${on ? ', she is wearing it' : canWear ? ', put it on her' : ', see details'}`}
       title={p.name} className="group block shrink-0 outline-none">
       <TileFrame style={style} index={index} name={p.name} price={formatPrice(p.price)} on={on} size={size}>
         <span className="relative block">
@@ -265,7 +248,6 @@ function PieceTile({ p, index, style, on, size, onTap }: { p: Product; index: nu
           </span>
           {/* badges sit on the rim, outside the picture */}
           {on && <span className="absolute -right-1.5 -top-1.5 grid h-[18px] w-[18px] place-items-center rounded-full bg-gold text-night ring-2 ring-white" data-badge="on"><Check size={10} aria-hidden="true" /></span>}
-          {!canWear && p.overlay && <span className="absolute -bottom-1.5 -right-1.5 grid h-[18px] w-[18px] place-items-center rounded-full bg-[#3a2c22] text-white ring-2 ring-white" data-badge="photo" title="Real photo"><Camera size={10} aria-hidden="true" /></span>}
         </span>
       </TileFrame>
     </button>
