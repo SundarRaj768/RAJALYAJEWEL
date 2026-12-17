@@ -5,7 +5,8 @@ import { DEFAULT_CHECKOUT } from '../../domain/checkout';
 import type { CheckoutSettings } from '../../domain/checkout';
 import type { Courier } from '../../domain/shipping';
 import { useApi, useSession } from '../session';
-import { Button, Card, ErrorNote, PageHeader, Skeleton, TextInput, Toggle, useLoad, useToast } from '../ui';
+import { Button, Card, ErrorNote, PageHeader, Select, Skeleton, TextArea, TextInput, Toggle, useLoad, useToast } from '../ui';
+import type { InvoiceSettings } from '../../domain/invoice';
 
 /** ₹ text box <-> paise. Empty means "not set". */
 const toRupees = (minor: number | null) => (minor == null ? '' : String(minor / 100));
@@ -136,6 +137,7 @@ export default function CheckoutSettingsPage() {
         </Card>
 
         {can('orders.read') && <Couriers editable={editable} />}
+        <InvoiceDetails editable={editable} gstRegistered={load.data?.gst_registered ?? false} />
 
         <Card title="States you deliver to">
           <p className="mb-3 text-[13px] text-a-muted">{s.ship_states.length ? `${s.ship_states.length} selected` : 'None selected: all of India.'}</p>
@@ -219,6 +221,57 @@ function Couriers({ editable }: { editable: boolean }) {
           <Toggle label="Show when shipping" checked={edit.is_active} onChange={(v) => setEdit({ ...edit, is_active: v })} />
           <div className="flex gap-2"><Button tone="primary" busy={busy} onClick={save}>Save courier</Button><Button onClick={() => { setEdit(null); setErrors({}); }}>Cancel</Button></div>
         </div>
+      )}
+    </Card>
+  );
+}
+
+/** Details printed on invoices. Nothing is filled in for the owner: GSTIN and HSN only if they have them. */
+function InvoiceDetails({ editable, gstRegistered }: { editable: boolean; gstRegistered: boolean }) {
+  const api = useApi();
+  const toast = useToast();
+  const load = useLoad(() => api.getInvoiceSettings(), []);
+  const [draft, setDraft] = useState<InvoiceSettings | null>(null);
+  const [errors, setErrors] = useState<Record<string, string>>({});
+  const [busy, setBusy] = useState(false);
+  const s = draft ?? load.data;
+  const set = (p: Partial<InvoiceSettings>) => s && setDraft({ ...s, ...p });
+  async function save() {
+    if (!s) return;
+    setBusy(true);
+    try {
+      await api.saveInvoiceSettings({ ...s, gstin: s.gstin?.trim().toUpperCase() || null, default_hsn: s.default_hsn?.trim() || null });
+      toast('ok', 'Invoice details saved');
+      setErrors({});
+      setDraft(null);
+      load.reload();
+    } catch (e) {
+      if (e instanceof ApiError && e.fields) setErrors(e.fields);
+      toast('error', (e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <Card title="Invoice details">
+      {!s ? <Skeleton className="h-40" /> : (
+        <fieldset className="grid gap-3" disabled={!editable} data-testid="invoice-settings">
+          <TextInput label="Business name (as registered)" maxLength={120} value={s.legal_name} error={errors.legal_name} onChange={(e) => set({ legal_name: e.target.value })} />
+          <TextArea label="Business address" rows={3} maxLength={400} value={s.address} error={errors.address} onChange={(e) => set({ address: e.target.value })} />
+          <Select label="State" value={s.seller_state} error={errors.seller_state} onChange={(e) => set({ seller_state: e.target.value })}>
+            <option value="">Choose…</option>
+            {INDIAN_STATES.map((st) => <option key={st} value={st}>{st}</option>)}
+          </Select>
+          {gstRegistered
+            ? <TextInput label="GSTIN" maxLength={15} autoCapitalize="characters" value={s.gstin ?? ''} error={errors.gstin} hint="Needed for tax invoices" onChange={(e) => set({ gstin: e.target.value.toUpperCase().replace(/\s/g, '') || null })} />
+            : <p className="text-[12.5px] text-a-muted">GST is off (see the GST card), so invoices show no tax and no GSTIN.</p>}
+          <div className="grid gap-3 sm:grid-cols-2">
+            <TextInput label="Invoice number starts with" maxLength={6} value={s.prefix} error={errors.prefix} hint={`e.g. ${s.prefix || 'INV'}/2026-27/0001`} onChange={(e) => set({ prefix: e.target.value.toUpperCase().replace(/[^A-Z]/g, '') })} />
+            <TextInput label="HSN code (optional)" inputMode="numeric" maxLength={8} value={s.default_hsn ?? ''} error={errors.default_hsn} hint="Ask your accountant" onChange={(e) => set({ default_hsn: e.target.value.replace(/\D/g, '') || null })} />
+          </div>
+          <TextInput label="Note at the bottom (optional)" maxLength={300} value={s.note} error={errors.note} onChange={(e) => set({ note: e.target.value })} />
+          {editable && <div><Button tone="primary" busy={busy} disabled={!draft} onClick={save}>Save invoice details</Button></div>}
+        </fieldset>
       )}
     </Card>
   );

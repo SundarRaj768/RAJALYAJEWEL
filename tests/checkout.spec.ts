@@ -67,15 +67,15 @@ test('owner settings drive delivery, free delivery and GST', async ({ page, view
   });
   await page.getByRole('link', { name: 'Checkout', exact: true }).click();
   await page.getByRole('switch', { name: /open online ordering/i }).click();
-  await page.getByRole('button', { name: 'Save' }).click();
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
   await expectToast(page, 'Set the delivery charge first');
   await page.getByLabel('Delivery charge per order (₹)').fill('150');
-  await page.getByRole('button', { name: 'Save' }).click();
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
   await expectToast(page, 'Turn on at least one way to pay first');
   await page.getByRole('switch', { name: 'Cash on delivery' }).click();
   await page.getByLabel('Free delivery from (₹)').fill(String(cheap * 2));
   await page.getByRole('switch', { name: /registered for GST/i }).click();
-  await page.getByRole('button', { name: 'Save' }).click();
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
   await expectToast(page, 'Checkout settings saved');
 
   await bagWith(page, [{ kind: 'item', productId: 'er-tara-drops', quantity: 1 }]);

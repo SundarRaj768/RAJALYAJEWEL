@@ -1,3 +1,4 @@
+import type { Invoice, InvoiceSettings } from '../domain/invoice';
 import type { Courier, OrderNotification, TrackingKind } from '../domain/shipping';
 import type { AdminOrder, OrderStatus, OrderSummary, OrderView, PaymentOptions, PaymentStatus, PlaceOrderInput, PlaceOrderResult } from '../domain/orders';
 import type { CartItemIn, CheckoutSettings, Coupon, CouponInput, Quote } from '../domain/checkout';
@@ -360,6 +361,13 @@ export interface Backend {
   // Phase 4.7a: coupons (owner)
   listCoupons(): Promise<Coupon[]>;
   saveCoupon(c: CouponInput, id?: string): Promise<void>;
+  // Phase 4.7b: invoices
+  getInvoiceSettings(): Promise<InvoiceSettings>;
+  saveInvoiceSettings(s: InvoiceSettings): Promise<void>;
+  /** owner only, once the order is paid; issuing again returns the same invoice */
+  issueInvoice(orderNumber: string): Promise<{ number: string; token: string }>;
+  /** by the order's secret link */
+  getInvoice(token: string): Promise<Invoice | null>;
 }
 
 export type CourierInput = Pick<Courier, 'name' | 'tracking_url_template' | 'needs_tracking_number' | 'is_active' | 'display_order'>;

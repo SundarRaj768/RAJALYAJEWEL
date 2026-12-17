@@ -12,6 +12,8 @@ import type { Capability, ProductInput, ProductStatus, Role, StockTxnType } from
 import { DEFAULT_THEME, sanitizeTheme } from '../theme/presets';
 import { DEFAULT_CHECKOUT, quoteCart, validateCheckoutSettings, validateCoupon } from '../domain/checkout';
 import type { CartItemIn, CheckoutSettings, Coupon, CouponInput } from '../domain/checkout';
+import type { Invoice, InvoiceSettings } from '../domain/invoice';
+import { DEFAULT_INVOICE_SETTINGS, buildInvoiceLines, financialYear, invoiceNumber, splitDiscount, validateInvoiceSettings } from '../domain/invoice';
 import { canMove, formatOrderNumber, istYear, newToken, PAYMENT_REF_RE, validateContact } from '../domain/orders';
 import type { AdminOrder, OrderStatus, OrderSummary, OrderView, PaymentOptions, PlaceOrderInput, PlaceOrderResult } from '../domain/orders';
 import { demoCustomerSession, validateAddress } from './customer';
@@ -71,12 +73,18 @@ interface DB {
   couriers?: Courier[];
   // Phase 4.7a
   coupons?: Omit<Coupon, 'used'>[];
+  // Phase 4.7b
+  invoiceSettings?: InvoiceSettings;
+  invoiceCounters?: Record<string, number>;
 }
 interface DOrder extends AdminOrder {
   idempotency_key: string;
   notifications: (OrderNotification & { sent_by?: string | null })[];
   /** pieces held from stock, per product */
   reserved: Record<string, number>;
+  /** per item (same order as items): the coupon share and the product's tax rate at the time */
+  line_extras?: { discount_minor: number; tax_rate_bp: number }[];
+  invoice?: Invoice;
 }
 type PartB = Required<Pick<DB, 'media' | 'models' | 'poses' | 'placements' | 'content' | 'showroom'>>;
 
@@ -988,6 +996,7 @@ export class DemoBackend implements Backend {
       placed_at: t, reservation_expires_at: cod ? null : new Date(Date.now() + s.reservation_minutes * 60_000).toISOString(),
       contact: { full_name: input.contact.full_name.trim(), email, phone: input.contact.phone.trim() }, address: { ...input.address },
       items: q.lines.map((l) => ({ product_id: l.product_id, sku: l.sku, name: l.name, unit_price_minor: l.unit_price_minor, quantity: l.quantity, line_total_minor: l.line_total_minor })),
+      line_extras: this.lineExtras(db2, q.lines, q.coupon && !q.coupon.problem ? q.coupon.code : null, q.discount_minor),
       subtotal_minor: q.subtotal_minor, discount_minor: q.discount_minor, coupon_code: q.coupon?.code ?? null, shipping_minor: q.shipping_minor ?? 0, tax_minor: q.tax_minor, tax_included: q.tax_included, total_minor: q.total_minor,
       events: [], notifications: [], shipment: null, cancel_reason: '', reserved,
     };
@@ -1254,6 +1263,68 @@ export class DemoBackend implements Backend {
     else db.coupons.push({ id: uid(), ...c });
     this.audit(db, u, id ? 'coupon.update' : 'coupon.create', 'coupons', id ?? c.code, null, c);
     save(db);
+  }
+  // ---------------------------------------------------------------- Phase 4.7b: invoices
+  private lineExtras(db: DB, lines: { product_id: string; line_total_minor: number }[], code: string | null, discount: number) {
+    const cp = code ? (db.coupons ?? []).find((c) => c.code === code) : undefined;
+    const catOf = (pid: string) => db.categories.find((c) => c.id === db.products.find((p) => p.id === pid)?.category_id)?.slug ?? '';
+    const shares = splitDiscount(lines.map((l) => l.line_total_minor), lines.map((l) => !!cp && (!cp.category_slugs.length || cp.category_slugs.includes(catOf(l.product_id)))), cp ? discount : 0);
+    return lines.map((l, k) => ({ discount_minor: shares[k], tax_rate_bp: db.products.find((p) => p.id === l.product_id)?.tax_rate_bp ?? 0 }));
+  }
+  async getInvoiceSettings(): Promise<InvoiceSettings> {
+    const db = load();
+    this.require(db, 'catalogue.read');
+    return delay({ ...DEFAULT_INVOICE_SETTINGS, ...db.invoiceSettings });
+  }
+  async saveInvoiceSettings(next: InvoiceSettings) {
+    const db = load();
+    const u = this.require(db, 'settings.write');
+    const errors = validateInvoiceSettings(next);
+    if (Object.keys(errors).length) throw new ApiError(Object.values(errors)[0], 'invalid', errors);
+    this.audit(db, u, 'invoice_settings.update', 'invoice_settings', '1', db.invoiceSettings ?? null, next);
+    db.invoiceSettings = { ...next };
+    save(db);
+  }
+  async issueInvoice(orderNumber: string) {
+    const db = load();
+    const u = this.require(db, 'payments.confirm');
+    const o = (db.orders ?? []).find((x) => x.order_number === orderNumber) as DOrder | undefined;
+    if (!o) throw new ApiError('Order not found', 'not_found');
+    if (o.invoice) return delay({ number: o.invoice.number, token: o.token });
+    if (o.payment_status !== 'paid') throw new ApiError('An invoice can be made once the payment is confirmed', 'invalid');
+    const s = { ...DEFAULT_INVOICE_SETTINGS, ...db.invoiceSettings };
+    const cs = { ...DEFAULT_CHECKOUT, ...db.checkout };
+    if (s.legal_name.trim().length < 2 || s.address.trim().length < 10 || !s.seller_state) throw new ApiError('Add your business name, address and state in Admin › Checkout › Invoice details first', 'invalid');
+    if (cs.gst_registered && !s.gstin) throw new ApiError('Your shop is set as GST-registered: add the GSTIN in Invoice details first', 'invalid');
+    const gst = cs.gst_registered;
+    const intra = o.address.state.toLowerCase() === s.seller_state.toLowerCase();
+    const items = o.items.map((i, k) => ({ ...i, discount_minor: o.line_extras?.[k]?.discount_minor ?? 0, tax_rate_bp: o.line_extras?.[k]?.tax_rate_bp ?? 0, hsn: null }))
+      .sort((a, b) => a.name.localeCompare(b.name));
+    const lines = buildInvoiceLines(items, gst, !!o.tax_included, intra, o.tax_minor, s.default_hsn);
+    const t = now();
+    const fy = financialYear(t);
+    db.invoiceCounters ??= {};
+    const n = (db.invoiceCounters[fy] ?? 0) + 1;
+    db.invoiceCounters[fy] = n;
+    const sum = (f: (l: (typeof lines)[number]) => number) => lines.reduce((a, l) => a + f(l), 0);
+    const inv: Invoice = {
+      number: invoiceNumber(s.prefix, fy, n), kind: gst ? 'tax_invoice' : 'invoice', issued_at: t, order_number: o.order_number, placed_at: o.placed_at,
+      payment_method: o.payment_method ?? '', seller: { legal_name: s.legal_name, address: s.address, state: s.seller_state, gstin: gst ? s.gstin : null },
+      buyer: { name: o.contact.full_name, phone: o.contact.phone, email: o.contact.email, address: { ...o.address } as unknown as Record<string, string> },
+      place_of_supply: o.address.state, intra_state: intra, tax_included: !!o.tax_included, lines,
+      subtotal_minor: o.subtotal_minor, discount_minor: o.discount_minor, coupon_code: o.coupon_code, shipping_minor: o.shipping_minor ?? 0,
+      taxable_minor: sum((l) => l.taxable_minor), cgst_minor: sum((l) => l.cgst_minor), sgst_minor: sum((l) => l.sgst_minor), igst_minor: sum((l) => l.igst_minor),
+      tax_minor: sum((l) => l.cgst_minor + l.sgst_minor + l.igst_minor), total_minor: o.total_minor, note: s.note,
+    };
+    o.invoice = inv;
+    this.addEvent(db, o, { at: t, kind: 'note', to_status: null, note: `Invoice ${inv.number} issued` });
+    this.audit(db, u, 'invoice.issued', 'invoices', inv.number, null, { order_number: o.order_number });
+    save(db);
+    return delay({ number: inv.number, token: o.token });
+  }
+  async getInvoice(token: string): Promise<Invoice | null> {
+    const o = (load().orders ?? []).find((x) => x.token === token) as DOrder | undefined;
+    return delay(o?.invoice ? clone(o.invoice) : null);
   }
 }
 

@@ -3,6 +3,8 @@ import type { Courier, TrackingKind } from '../domain/shipping';
 import type { AdminOrder, OrderStatus, OrderSummary, OrderView, PaymentOptions, PlaceOrderInput, PlaceOrderResult } from '../domain/orders';
 import { validateCheckoutSettings, validateCoupon } from '../domain/checkout';
 import type { CartItemIn, CheckoutSettings, Coupon, CouponInput, Quote } from '../domain/checkout';
+import type { Invoice, InvoiceSettings } from '../domain/invoice';
+import { DEFAULT_INVOICE_SETTINGS, validateInvoiceSettings } from '../domain/invoice';
 /**
  * Supabase backend. Uses only the anon key in the browser; every rule is
  * enforced by Row Level Security and the SQL functions in supabase/migrations.
@@ -616,6 +618,23 @@ export class SupabaseBackend implements Backend {
     if (r.error?.code === '23505') throw new ApiError('This code already exists', 'conflict', { code: 'Already used' });
     const rows = check(r) as unknown[];
     if (!rows.length) throw new ApiError('Only the owner can change coupons', 'forbidden');
+  }
+  // ---------------------------------------------------------------- Phase 4.7b: invoices
+  async getInvoiceSettings(): Promise<InvoiceSettings> {
+    const r = check(await this.db.from('invoice_settings').select('legal_name, address, seller_state, gstin, prefix, default_hsn, note').eq('id', 1).maybeSingle()) as InvoiceSettings | null;
+    return { ...DEFAULT_INVOICE_SETTINGS, ...r };
+  }
+  async saveInvoiceSettings(next: InvoiceSettings) {
+    const errors = validateInvoiceSettings(next);
+    if (Object.keys(errors).length) throw new ApiError(Object.values(errors)[0], 'invalid', errors);
+    const rows = check(await this.db.from('invoice_settings').update({ ...next, gstin: next.gstin || null, default_hsn: next.default_hsn || null }).eq('id', 1).select('id')) as unknown[];
+    if (!rows.length) throw new ApiError('Only the owner can change invoice details', 'forbidden');
+  }
+  async issueInvoice(orderNumber: string) {
+    return check(await this.db.rpc('issue_invoice', { p_order_number: orderNumber })) as { number: string; token: string };
+  }
+  async getInvoice(token: string) {
+    return (check(await this.db.rpc('get_invoice', { p_token: token })) as Invoice | null) ?? null;
   }
 }
 

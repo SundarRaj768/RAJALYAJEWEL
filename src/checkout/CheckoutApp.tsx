@@ -18,25 +18,28 @@ import type { BagLine } from '../types';
 import { asset, formatPrice } from '../utils/format';
 import { cartItems, readBag, setPieceQuantity, writeBag } from './bag';
 import { OrderPage } from './OrderPage';
+import { InvoicePage } from './InvoicePage';
 
 const rupees = (minor: number) => formatPrice(minor / 100);
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 const tokenOf = () => /^#\/?order\/([0-9a-f]{48})/.exec(window.location.hash)?.[1] ?? null;
+const invoiceOf = () => /^#\/?invoice\/([0-9a-f]{48})/.exec(window.location.hash)?.[1] ?? null;
 
 export default function CheckoutApp() {
   const [token, setToken] = useState(tokenOf);
+  const [invoice, setInvoice] = useState(invoiceOf);
   useEffect(() => {
     document.title = `${tokenOf() ? 'Your order' : 'Checkout'} · ${useSiteSettings.getState().name}`;
     startCustomerSync();
-    const on = () => setToken(tokenOf());
+    const on = () => { setToken(tokenOf()); setInvoice(invoiceOf()); };
     window.addEventListener('hashchange', on);
     return () => window.removeEventListener('hashchange', on);
   }, []);
   return (
     <div className="account-root">
       <FeedbackProvider>
-        {token ? <OrderPage token={token} /> : /^#\/?order\//.test(window.location.hash) ? <Shell><NotFound /></Shell> : <Checkout />}
+        {invoice ? <InvoicePage token={invoice} /> : token ? <OrderPage token={token} /> : /^#\/?(order|invoice)\//.test(window.location.hash) ? <Shell><NotFound /></Shell> : <Checkout />}
       </FeedbackProvider>
     </div>
   );

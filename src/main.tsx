@@ -15,7 +15,7 @@ const AdminApp = lazy(() => import('./admin/AdminApp'));
 const AccountApp = lazy(() => import('./account/AccountApp'));
 const CheckoutApp = lazy(() => import('./checkout/CheckoutApp'));
 const isAccount = () => /^#\/?account/.test(window.location.hash);
-const isCheckout = () => /^#\/?(checkout|order\/)/.test(window.location.hash);
+const isCheckout = () => /^#\/?(checkout|order\/|invoice\/)/.test(window.location.hash);
 const isAdmin = () => /^#\/?admin/.test(window.location.hash) || /^\/admin\/?$/.test(window.location.pathname);
 
 if (/^\/admin\/?$/.test(window.location.pathname) && !window.location.hash.startsWith('#/admin')) {

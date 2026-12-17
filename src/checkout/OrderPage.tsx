@@ -70,6 +70,7 @@ function Order({ o, reload }: { o: OrderView; reload: () => void }) {
 
       <Payment o={o} onChanged={reload} />
       {o.shipment && <ShipmentCard s={o.shipment} delivered={o.status === 'delivered'} />}
+      {o.payment_status === 'paid' && <InvoiceLink token={o.token} />}
 
       <div className="mt-4 grid gap-4 md:grid-cols-[minmax(0,1fr)_300px]">
         <section className="a-card p-5" aria-labelledby="items-title">
@@ -239,5 +240,21 @@ function ShipmentCard({ s, delivered }: { s: NonNullable<OrderView['shipment']>;
       )}
       <p className="mt-2 text-[12px] text-a-muted">Updates below come from the store. For the courier’s latest scan, use their website.</p>
     </section>
+  );
+}
+
+function InvoiceLink({ token }: { token: string }) {
+  const [num, setNum] = useState<string | null>(null);
+  useEffect(() => {
+    let alive = true;
+    void getBackend().then((b) => b.getInvoice(token)).then((i) => alive && setNum(i?.number ?? null), () => {});
+    return () => { alive = false; };
+  }, [token]);
+  if (!num) return null;
+  return (
+    <a href={`#/invoice/${token}`} className="a-card mt-4 flex min-h-14 items-center justify-between gap-3 p-5 text-[14px]" data-testid="invoice-link">
+      <span>Invoice <b className="font-medium">{num}</b></span>
+      <span className="text-a-accent">View / download →</span>
+    </a>
   );
 }

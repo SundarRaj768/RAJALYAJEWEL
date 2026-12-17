@@ -146,6 +146,7 @@ function OrderDetail({ id, onClose, onChanged }: { id: string; onClose: () => vo
           </section>
           <PaymentPanel o={o} onChanged={() => { order.reload(); onChanged(); }} />
           <ShippingPanel o={o} onChanged={() => { order.reload(); onChanged(); }} />
+          <InvoicePanel o={o} onChanged={order.reload} />
           <OrderMessages order={o} siteUrl={settings.data?.site_url ?? null} onChanged={order.reload} />
           <section>
             <h3 className="mb-1 font-medium">History</h3>
@@ -353,6 +354,45 @@ function ShippingPanel({ o, onChanged }: { o: AdminOrder; onChanged: () => void 
           <p className="text-[12.5px] text-a-muted">Add only what the courier or customer told you; the website does not track parcels by itself.</p>
         </div>
       ))}
+    </section>
+  );
+}
+
+/** Invoice: the owner creates it once the payment is confirmed; it is then frozen. */
+function InvoicePanel({ o, onChanged }: { o: AdminOrder; onChanged: () => void }) {
+  const api = useApi();
+  const { can } = useSession();
+  const toast = useToast();
+  const inv = useLoad(() => api.getInvoice(o.token), [o.token, o.payment_status]);
+  const [busy, setBusy] = useState(false);
+  async function create() {
+    setBusy(true);
+    try {
+      const r = await api.issueInvoice(o.order_number);
+      toast('ok', `Invoice ${r.number} created`);
+      inv.reload();
+      onChanged();
+    } catch (e) {
+      toast('error', (e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <section className="rounded-2xl border border-a-border p-4" data-testid="invoice-panel">
+      <h3 className="mb-1 font-medium">Invoice</h3>
+      {inv.data ? (
+        <p className="text-[13.5px]">
+          <b className="font-medium" data-testid="admin-invoice-number">{inv.data.number}</b> · {inv.data.kind === 'tax_invoice' ? 'Tax invoice' : 'Invoice'}
+          <a className="ml-2 text-a-accent underline" href={`#/invoice/${o.token}`} target="_blank" rel="noopener">Open</a>
+        </p>
+      ) : o.payment_status !== 'paid' ? (
+        <p className="text-[13px] text-a-muted">Available once the payment is confirmed.</p>
+      ) : can('payments.confirm') ? (
+        <Button tone="primary" busy={busy} onClick={create}>Create invoice</Button>
+      ) : (
+        <p className="text-[13px] text-a-muted">Not created yet. The owner can create it.</p>
+      )}
     </section>
   );
 }
