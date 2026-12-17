@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import type { PointerEvent as RPointerEvent, ReactNode } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
-import { Camera, CameraOff, Download, ImagePlus, Minus, Plus, Redo2, RefreshCcw, RotateCcw, RotateCw, Share2, ShoppingBag, SwitchCamera, Undo2, X, Eye, EyeOff, Heart } from 'lucide-react';
+import { Camera, CameraOff, Download, ImagePlus, Minus, Plus, Redo2, RefreshCcw, RotateCcw, RotateCw, Share2, ShoppingBag, SwitchCamera, Undo2, X, Eye, EyeOff, Heart, Ear } from 'lucide-react';
 import { getProduct, stockLabel } from '../data/catalog';
 import { preview } from '../placement/preview';
 import { useStore } from '../state/StoreContext';
@@ -13,7 +13,9 @@ import { countTryOn } from './route';
 import { CAMERA_PROBLEM_TEXT, CameraController, CameraError } from './engine/camera';
 import { NO_ADJUST, draw, layout, unitFor } from './engine/scene';
 import type { Adjust, Frame, TryOnSlot } from './engine/scene';
-import type { Finger } from './engine/anchors';
+import type { EarCalibration, Finger } from './engine/anchors';
+import { applyEarCalibration, earOffsetFromTap, nearerEar, validEarCalibration } from './engine/anchors';
+import { safeStorage } from '../utils/format';
 import { PHOTO_TYPES, VideoLoop, detectPhoto, loadPhoto } from './engine/tracker';
 import { AiUnavailableError, aiSupported, disposeTrackers } from './engine/vision';
 
@@ -23,6 +25,10 @@ const SLOT_LABEL: Record<TryOnSlot, string> = { earrings: 'Earrings', necklace: 
 const TABS: TryOnSlot[] = ['earrings', 'necklace', 'ring', 'bracelet', 'bangles'];
 const FINGERS: [Finger, string][] = [['index', 'Index'], ['middle', 'Middle'], ['ring', 'Ring'], ['little', 'Little']];
 const STEP = 0.015;
+const EAR_KEY = 'ai-tryon-ears-v1';
+function loadEarCal(): EarCalibration | null {
+  try { return validEarCalibration(JSON.parse(safeStorage('local')?.getItem(EAR_KEY) ?? 'null')); } catch { return null; }
+}
 
 /** Virtual Try-On: brand model, your photo or the live camera. Everything stays on this device. */
 export default function TryOn({ productId, mode: startMode, onClose }: { productId?: string | null; mode?: TryOnMode; onClose: () => void }) {
@@ -59,6 +65,9 @@ export default function TryOn({ productId, mode: startMode, onClose }: { product
   const images = useRef(new Map<string, HTMLImageElement>());
   const brandImg = useRef<HTMLImageElement | null>(null);
   const [, bump] = useState(0);
+  // the shopper's own earlobe positions, set by tapping (kept only on this device)
+  const [earCal, setEarCal] = useState<EarCalibration | null>(loadEarCal);
+  const [calib, setCalib] = useState<{ got: Partial<EarCalibration> } | null>(null);
 
   const items = useMemo(() => Object.entries(picks).flatMap(([id, adjust]) => (offered.find((o) => o.product.id === id)?.assets ?? []).map((asset) => ({ asset, adjust }))), [picks, offered]);
   const pickedSlots = useMemo(() => [...new Set(items.map((i) => i.asset.slot))], [items]);
@@ -117,9 +126,11 @@ export default function TryOn({ productId, mode: startMode, onClose }: { product
     if (!src || !w) { ctx.clearRect(0, 0, c.width, c.height); return; }
     if (c.width !== w || c.height !== h) { c.width = w; c.height = h; }
     ctx.drawImage(src, 0, 0, w, h);
-    const fr = mode === 'model' ? brandFrame(w / preview.width, h / preview.height) : f;
+    const raw = mode === 'model' ? brandFrame(w / preview.width, h / preview.height) : f;
+    // ear fit applies to the shopper (camera and photo), never to the brand model
+    const fr = raw && raw.face && mode !== 'model' && earCal ? { ...raw, face: applyEarCalibration(raw.face, earCal) } : raw;
     if (showJewels && fr) draw(ctx, layout(items, fr), images.current);
-  }, [mode, cameraOn, photo, showJewels, items]);
+  }, [mode, cameraOn, photo, showJewels, items, earCal]);
 
   const frameRef = useRef<Frame | null>(null);
   useEffect(() => { if (mode !== 'camera') paint(frame); });
@@ -193,7 +204,7 @@ export default function TryOn({ productId, mode: startMode, onClose }: { product
 
   // a photo is looked at again when a newly chosen kind needs another model (neck for necklaces, hands for rings)
   const detected = useRef<{ photo: HTMLCanvasElement | null; kinds: Set<string> }>({ photo: null, kinds: new Set() });
-  const kindsFor = (sl: TryOnSlot[]) => new Set(['face', ...(sl.includes('necklace') ? ['pose'] : []), ...(sl.some((x) => x === 'ring' || x === 'bracelet' || x === 'bangles') ? ['hands'] : [])]);
+  const kindsFor = (sl: TryOnSlot[]) => new Set(['face', ...(sl.includes('necklace') || sl.includes('earrings') ? ['pose'] : []), ...(sl.some((x) => x === 'ring' || x === 'bracelet' || x === 'bangles') ? ['hands'] : [])]);
   useEffect(() => {
     if (mode !== 'photo' || !photo || !aiSupported()) return;
     const need = kindsFor(pickedSlots);
@@ -225,7 +236,44 @@ export default function TryOn({ productId, mode: startMode, onClose }: { product
     const u = (a && fr ? unitFor(a, fr, picks[active!]?.finger) : null) ?? c.height * 0.3;
     return u * Math.min(r.width / c.width, r.height / c.height);
   };
+  // screen point → picture pixels (the canvas is letterboxed, and mirrored for the selfie camera)
+  const toImage = (clientX: number, clientY: number) => {
+    const c = canvasRef.current!;
+    const r = c.getBoundingClientRect();
+    const k = Math.min(r.width / c.width, r.height / c.height);
+    let x = (clientX - r.left - (r.width - c.width * k) / 2) / k;
+    const y = (clientY - r.top - (r.height - c.height * k) / 2) / k;
+    if (mirror) x = c.width - x;
+    return { x, y };
+  };
+  function onCalibrateTap(e: RPointerEvent<HTMLCanvasElement>) {
+    const f = (mode === 'camera' ? frameRef.current : frame)?.face;
+    if (!f) { setNotice('Face the camera so both ears are in view, then tap.'); return; }
+    const pt = toImage(e.clientX, e.clientY);
+    const done = calib!.got;
+    const side = done.right && !done.left ? 'left' : done.left && !done.right ? 'right' : nearerEar(f, pt);
+    const o = earOffsetFromTap(f, side, pt);
+    if (!o) { setNotice('Tap right on the earlobe, where an earring would hang.'); return; }
+    setNotice(null);
+    const got = { ...done, [side]: o };
+    if (got.right && got.left) finishCalib(got);
+    else setCalib({ got });
+  }
+  function finishCalib(got: Partial<EarCalibration>) {
+    const next: EarCalibration = { right: got.right ?? earCal?.right ?? { dx: 0, dy: 0 }, left: got.left ?? earCal?.left ?? { dx: 0, dy: 0 } };
+    setEarCal(next);
+    try { safeStorage('local')?.setItem(EAR_KEY, JSON.stringify(next)); } catch { /* storage full or blocked: still used now */ }
+    setCalib(null);
+    setNotice('Earrings now follow your ears. Saved only on this device.');
+    window.setTimeout(() => setNotice((n) => (n?.startsWith('Earrings now follow') ? null : n)), 3500);
+  }
+  function resetCalib() {
+    setEarCal(null);
+    safeStorage('local')?.removeItem(EAR_KEY);
+    setCalib(null);
+  }
   function onDown(e: RPointerEvent<HTMLCanvasElement>) {
+    if (calib) { onCalibrateTap(e); return; }
     if (!active || !picks[active]) return;
     pointers.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
     (e.target as HTMLElement).setPointerCapture(e.pointerId);
@@ -318,6 +366,10 @@ export default function TryOn({ productId, mode: startMode, onClose }: { product
   const activeProduct = active ? getProduct(active) : null;
   const shown = offered.filter((o) => o.assets.some((a) => a.slot === slot));
   const mirror = mode === 'camera' && camera.current.facing === 'user';
+  // where the earlobes are in the photo (pixels), for checks: no identity, only two points
+  const earsNow = mode === 'photo' && frame?.face ? applyEarCalibration(frame.face, earCal) : null;
+  const earsAttr = earsNow ? [earsNow.right.x, earsNow.right.y, earsNow.left.x, earsNow.left.y].map(Math.round).join(',') : undefined;
+  const canFitEars = pickedSlots.includes('earrings') && ((mode === 'camera' && cameraOn) || (mode === 'photo' && !!photo));
   const hasSource = (mode === 'model' && !!brandImg.current) || (mode === 'photo' && !!photo) || (mode === 'camera' && cameraOn);
 
   return (
@@ -352,7 +404,7 @@ export default function TryOn({ productId, mode: startMode, onClose }: { product
         {/* stage */}
         <div className="relative min-h-0 min-w-0 overflow-hidden">
           <video ref={videoRef} className="hidden" playsInline muted aria-hidden="true" />
-          <canvas ref={canvasRef} data-testid="try-on-canvas" data-fps={live.fps} data-ms={live.ms} data-hands={mode === "camera" ? live.hands : frame?.hands.length ?? 0} data-neck={mode === "photo" && frame?.neck ? "yes" : "no"} data-tracked={mode === 'model' ? 'brand' : (mode === 'camera' ? (cameraOn ? (live.tracked ? 'live-face' : 'live-none') : 'off') : frame?.face ? 'face' : 'none')} aria-label={selected.length ? `Preview wearing ${selected.map((p) => p.name).join(', ')}` : 'Preview'}
+          <canvas ref={canvasRef} data-testid="try-on-canvas" data-ears={earsAttr} data-fps={live.fps} data-ms={live.ms} data-hands={mode === "camera" ? live.hands : frame?.hands.length ?? 0} data-neck={mode === "photo" && frame?.neck ? "yes" : "no"} data-tracked={mode === 'model' ? 'brand' : (mode === 'camera' ? (cameraOn ? (live.tracked ? 'live-face' : 'live-none') : 'off') : frame?.face ? 'face' : 'none')} aria-label={selected.length ? `Preview wearing ${selected.map((p) => p.name).join(', ')}` : 'Preview'}
             className={`absolute inset-0 m-auto max-h-full max-w-full touch-none object-contain ${hasSource ? '' : 'invisible'} ${active ? 'cursor-grab' : ''}`}
             style={{ transform: mirror ? 'scaleX(-1)' : undefined, height: '100%', width: '100%' }}
             onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={onUp} />
@@ -397,11 +449,23 @@ export default function TryOn({ productId, mode: startMode, onClose }: { product
               </motion.div>
             )}
           </AnimatePresence>
+          {calib && canFitEars && (
+            <div className="absolute inset-x-3 bottom-16 z-10 mx-auto max-w-sm rounded-2xl bg-black/75 p-3 text-center text-[12.5px] backdrop-blur" role="status" data-testid="ear-fit">
+              <p className="text-[13.5px] font-medium">Tap each earlobe once</p>
+              <p className="mt-0.5 text-white/70">{calib.got.right || calib.got.left ? 'Now the other ear.' : 'Where an earring would hang. Hair behind the ears helps.'} This stays on this device.</p>
+              <div className="mt-2 flex justify-center gap-2">
+                {(calib.got.right || calib.got.left) && <button type="button" onClick={() => finishCalib(calib.got)} className="min-h-9 rounded-full bg-white px-4 text-[#14100d]">Done</button>}
+                {earCal && <button type="button" onClick={resetCalib} className="min-h-9 rounded-full border border-white/30 px-4" data-testid="ear-fit-reset">Reset</button>}
+                <button type="button" onClick={() => setCalib(null)} className="min-h-9 rounded-full border border-white/30 px-4">Cancel</button>
+              </div>
+            </div>
+          )}
           {busy && <p className="absolute inset-x-0 bottom-3 mx-auto w-fit rounded-full bg-black/60 px-3 py-1.5 text-[12.5px]" role="status">{busy}</p>}
           {notice && <p className="absolute inset-x-3 top-3 mx-auto w-fit max-w-md rounded-2xl bg-black/70 px-3 py-2 text-center text-[12.5px]" role="alert" data-testid="try-on-notice">{notice}</p>}
 
           {/* stage tools */}
           <div className="absolute right-3 bottom-3 flex flex-col gap-1.5 lg:right-4">
+            {canFitEars && <ToolBtn label="Fit earrings to my ears" pressed={!!calib} onClick={() => setCalib(calib ? null : { got: {} })}><Ear size={17} /></ToolBtn>}
             {mode === 'camera' && cameraOn && <ToolBtn label="Stop camera" onClick={stopCamera}><CameraOff size={17} /></ToolBtn>}
             {mode === 'camera' && cameraOn && <ToolBtn label="Switch camera" onClick={() => void camera.current.switchCamera(videoRef.current!).catch(() => setNotice('Could not switch the camera.'))}><SwitchCamera size={17} /></ToolBtn>}
             <ToolBtn label="Use a photo" onClick={() => fileRef.current?.click()}><ImagePlus size={17} /></ToolBtn>

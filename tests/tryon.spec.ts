@@ -113,3 +113,39 @@ test('live camera: asks first, shows the camera is on, tracks, and turns off on 
   expect(await page.locator('video').count()).toBe(0);
   expect(bad).toEqual([]);
 });
+
+test('your photo: tap each earlobe once and the earrings follow your ears, saved on this device only', async ({ page, viewport }) => {
+  test.skip((viewport?.width ?? 1440) < 1000, 'model loading once is enough');
+  test.setTimeout(120_000);
+  const bad = watchUploads(page);
+  await page.goto('/?skipintro#/try-on?p=er-kamala-jhumka');
+  await page.getByTestId('try-on-file').setInputFiles('public/images/looks/champagne-diamond.webp');
+  const canvas = page.getByTestId('try-on-canvas');
+  await expect(canvas).toHaveAttribute('data-tracked', 'face', { timeout: 90_000 });
+  const before = (await canvas.getAttribute('data-ears'))!.split(',').map(Number);
+  // picture pixels → screen points (the canvas is letterboxed)
+  const box = (await canvas.boundingBox())!;
+  const size = await canvas.evaluate((c: HTMLCanvasElement) => [c.width, c.height]);
+  const k = Math.min(box.width / size[0], box.height / size[1]);
+  const at = (x: number, y: number) => ({ x: box.x + (box.width - size[0] * k) / 2 + x * k, y: box.y + (box.height - size[1] * k) / 2 + y * k });
+  await page.getByRole('button', { name: 'Fit earrings to my ears' }).click();
+  await expect(page.getByTestId('ear-fit')).toBeVisible();
+  const shift = 30; // picture pixels lower than the estimate
+  const r = at(before[0], before[1] + shift);
+  await page.mouse.click(r.x, r.y);
+  await expect(page.getByTestId('ear-fit')).toContainText('Now the other ear');
+  const l = at(before[2], before[3] + shift);
+  await page.mouse.click(l.x, l.y);
+  await expect(page.getByTestId('ear-fit')).toHaveCount(0);
+  await expect(page.getByTestId('try-on-notice')).toContainText('Saved only on this device');
+  const after = (await canvas.getAttribute('data-ears'))!.split(',').map(Number);
+  expect(Math.abs(after[1] - before[1] - shift)).toBeLessThan(3);
+  expect(Math.abs(after[3] - before[3] - shift)).toBeLessThan(3);
+  expect(await page.evaluate(() => !!localStorage.getItem('ai-tryon-ears-v1'))).toBe(true);
+  // reset brings back the automatic position
+  await page.getByRole('button', { name: 'Fit earrings to my ears' }).click();
+  await page.getByTestId('ear-fit-reset').click();
+  await expect(canvas).toHaveAttribute('data-ears', before.join(','));
+  expect(await page.evaluate(() => localStorage.getItem('ai-tryon-ears-v1'))).toBeNull();
+  expect(bad).toEqual([]);
+});

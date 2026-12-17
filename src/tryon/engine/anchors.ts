@@ -139,3 +139,69 @@ export function neckAnchor(face: FaceAnchors | null, pose: (Pt & { visibility?: 
   // face only: shoulders are usually about 2.4 face-widths apart, the neck hollow about 0.75 face-widths below the chin
   return { x: face.chin.x, y: face.chin.y + face.faceWidth * 0.75, angle: face.roll, shoulderWidth: face.faceWidth * 2.4, confidence: face.confidence * 0.6 };
 }
+
+/** Pose Landmarker ear points (the person's left and right ear, near the ear opening). */
+export const POSE_EAR = { left: 7, right: 8 } as const;
+
+/**
+ * Earlobes, refined with the body-pose model's real ear points (A). The face mesh has no ear points, so its
+ * earlobe is an estimate from the cheek outline; the pose model sees the ear itself. The lobe sits a little
+ * below the ear opening (about 13% of the forehead-to-chin height). The two estimates are blended, and a pose
+ * point that disagrees wildly (another person, a bad frame) is ignored.
+ */
+export function earsFromPose(face: FaceAnchors, pose: (Pt & { visibility?: number })[] | null, width: number, height: number): FaceAnchors {
+  if (!pose || pose.length <= POSE_EAR.right) return face;
+  const down = { x: -Math.sin(face.roll), y: Math.cos(face.roll) };
+  const refine = (ear: EarAnchor, p: Pt & { visibility?: number }): EarAnchor => {
+    const vis = p.visibility ?? 1;
+    if (vis < 0.5 || ear.visibility < 0.2) return ear;
+    const lobe = { x: p.x * width + down.x * face.faceHeight * 0.13, y: p.y * height + down.y * face.faceHeight * 0.13 };
+    if (dist(lobe, ear) > face.faceHeight * 0.35) return ear;
+    const k = 0.55 * Math.min(1, (vis - 0.5) / 0.3);
+    return { ...ear, x: ear.x + (lobe.x - ear.x) * k, y: ear.y + (lobe.y - ear.y) * k };
+  };
+  return { ...face, right: refine(face.right, pose[POSE_EAR.right]), left: refine(face.left, pose[POSE_EAR.left]) };
+}
+
+/**
+ * The shopper's own earlobe positions (B): set once by tapping each earlobe, kept only on this device.
+ * Offsets are in face units (forehead-to-chin height) and turn with the head, so they hold as the person moves.
+ */
+export interface EarOffset { dx: number; dy: number }
+export interface EarCalibration { right: EarOffset; left: EarOffset }
+export const EAR_CAL_LIMIT = 0.4;
+
+const rotate = (v: { x: number; y: number }, a: number) => ({ x: v.x * Math.cos(a) - v.y * Math.sin(a), y: v.x * Math.sin(a) + v.y * Math.cos(a) });
+
+/** Offset for one side from a tapped point (image pixels). Taps far from the face are refused (null). */
+export function earOffsetFromTap(face: FaceAnchors, side: 'right' | 'left', tap: Pt): EarOffset | null {
+  const ear = face[side];
+  const local = rotate({ x: tap.x - ear.x, y: tap.y - ear.y }, -face.roll);
+  const dx = local.x / face.faceHeight, dy = local.y / face.faceHeight;
+  if (Math.abs(dx) > EAR_CAL_LIMIT || Math.abs(dy) > EAR_CAL_LIMIT) return null;
+  return { dx, dy };
+}
+
+/** Which ear a tap is meant for: the nearer visible one. */
+export function nearerEar(face: FaceAnchors, tap: Pt): 'right' | 'left' {
+  const dr = face.right.visibility > 0.2 ? dist(tap, face.right) : Infinity;
+  const dl = face.left.visibility > 0.2 ? dist(tap, face.left) : Infinity;
+  return dr <= dl ? 'right' : 'left';
+}
+
+export function applyEarCalibration(face: FaceAnchors, cal: EarCalibration | null): FaceAnchors {
+  if (!cal) return face;
+  const move = (ear: EarAnchor, o: EarOffset): EarAnchor => {
+    const v = rotate({ x: o.dx * face.faceHeight, y: o.dy * face.faceHeight }, face.roll);
+    return { ...ear, x: ear.x + v.x, y: ear.y + v.y };
+  };
+  return { ...face, right: move(face.right, cal.right), left: move(face.left, cal.left) };
+}
+
+export function validEarCalibration(v: unknown): EarCalibration | null {
+  const ok = (o: unknown): o is EarOffset => !!o && typeof o === 'object'
+    && Number.isFinite((o as EarOffset).dx) && Number.isFinite((o as EarOffset).dy)
+    && Math.abs((o as EarOffset).dx) <= EAR_CAL_LIMIT && Math.abs((o as EarOffset).dy) <= EAR_CAL_LIMIT;
+  const c = v as EarCalibration;
+  return c && ok(c.right) && ok(c.left) ? { right: { dx: c.right.dx, dy: c.right.dy }, left: { dx: c.left.dx, dy: c.left.dy } } : null;
+}

@@ -3,7 +3,7 @@
  * on the device. Live tracking adapts: when a frame takes long, the next frames are skipped so the
  * picture stays smooth on modest phones. Raw landmarks are never stored.
  */
-import { faceAnchors, handAnchors, neckAnchor } from './anchors';
+import { earsFromPose, faceAnchors, handAnchors, neckAnchor } from './anchors';
 import type { FaceAnchors, FingerAnchor, HandAnchors, NeckAnchor } from './anchors';
 import type { HandLandmarker, PoseLandmarker } from '@mediapipe/tasks-vision';
 import { OneEuro } from './filters';
@@ -11,18 +11,21 @@ import type { Frame, TryOnSlot } from './scene';
 import { getTracker } from './vision';
 import type { VisionTaskRunner } from './vision';
 
-const needsPose = (slots: TryOnSlot[]) => slots.includes('necklace');
+// pose: shoulders for necklaces, and the real ear points for earrings
+const needsPose = (slots: TryOnSlot[]) => slots.includes('necklace') || slots.includes('earrings');
 const needsHands = (slots: TryOnSlot[]) => slots.some((s) => s === 'ring' || s === 'bracelet' || s === 'bangles');
 
 export async function detectPhoto(img: HTMLImageElement | HTMLCanvasElement | ImageBitmap, slots: TryOnSlot[]): Promise<Frame> {
   const w = img.width, h = img.height;
   const face = await getTracker('face', 'IMAGE');
   const fr = face.detect(img);
-  const fa = fr.faceLandmarks[0] ? faceAnchors(fr.faceLandmarks[0], w, h) : null;
+  let fa = fr.faceLandmarks[0] ? faceAnchors(fr.faceLandmarks[0], w, h) : null;
   let neck = null;
   if (needsPose(slots)) {
     const pose = await getTracker('pose', 'IMAGE');
-    neck = neckAnchor(fa, pose.detect(img).landmarks[0] ?? null, w, h);
+    const p = pose.detect(img).landmarks[0] ?? null;
+    if (fa && slots.includes('earrings')) fa = earsFromPose(fa, p, w, h);
+    if (slots.includes('necklace')) neck = neckAnchor(fa, p, w, h);
   }
   const hands: HandAnchors[] = [];
   if (needsHands(slots)) {
@@ -117,11 +120,12 @@ export class VideoLoop {
       const t0 = now;
       const fr = face.detectForVideo(this.video, now);
       let fa = fr.faceLandmarks[0] ? faceAnchors(fr.faceLandmarks[0], w, h) : null;
+      const p = needsPose(slots) && this.pose ? (this.pose as PoseLandmarker).detectForVideo(this.video, now).landmarks[0] ?? null : null;
+      if (fa && p && slots.includes('earrings')) fa = earsFromPose(fa, p, w, h);
       if (fa) { fa = this.smoothFace(fa, now); this.lostAt = 0; }
       else if (!this.lostAt) this.lostAt = now;
       let neck: NeckAnchor | null = null;
-      if (needsPose(slots)) {
-        const p = this.pose ? (this.pose as PoseLandmarker).detectForVideo(this.video, now).landmarks[0] ?? null : null;
+      if (slots.includes('necklace')) {
         const n = neckAnchor(fa, p, w, h);
         neck = n ? this.smoothNeck(n, now) : null;
       }
