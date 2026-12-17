@@ -82,6 +82,10 @@
     outline: 2px solid var(--color-gold);
     outline-offset: 3px;
   }
+  /* no coloured flash over jewellery when it is tapped on phones */
+  * {
+    -webkit-tap-highlight-color: transparent;
+  }
   img {
     user-select: none;
   }

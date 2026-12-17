@@ -29,7 +29,7 @@ export function wallSvg() {
   <linearGradient id="wall" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#E9D8C2"/><stop offset=".55" stop-color="#DCC3A6"/><stop offset="1" stop-color="#C9AD8C"/></linearGradient>
   <radialGradient id="glow" cx=".5" cy=".2" r=".55"><stop offset="0" stop-color="#FFF6E6" stop-opacity=".75"/><stop offset="1" stop-color="#FFF6E6" stop-opacity="0"/></radialGradient>
   <linearGradient id="recess" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#A88B6B"/><stop offset="1" stop-color="#7C6249"/></linearGradient>
-  <radialGradient id="velvet" cx=".5" cy=".35" r=".8"><stop offset="0" stop-color="#1D5546"/><stop offset=".7" stop-color="#123D32"/><stop offset="1" stop-color="#0A241D"/></radialGradient>
+  <radialGradient id="velvet" cx=".5" cy=".35" r=".8"><stop offset="0" stop-color="#F6E7E1"/><stop offset=".7" stop-color="#EBD3CA"/><stop offset="1" stop-color="#D2AFA3"/></radialGradient>
   <linearGradient id="ivory" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#E6D9C6"/><stop offset=".5" stop-color="#F7F0E5"/><stop offset="1" stop-color="#DCCDB7"/></linearGradient>
   <linearGradient id="gold" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#7A5A24"/><stop offset=".35" stop-color="#F2D58B"/><stop offset=".6" stop-color="#C5A059"/><stop offset="1" stop-color="#7A5A24"/></linearGradient>
   <radialGradient id="spot" cx=".5" cy="0" r="1"><stop offset="0" stop-color="#FFF3DC" stop-opacity=".55"/><stop offset="1" stop-color="#FFF3DC" stop-opacity="0"/></radialGradient>
@@ -54,7 +54,7 @@ export function wallSvg() {
       s += `<path d="${archPath(a.cx, a.r, a.spring, bottom, 10)}" fill="#8E7356" opacity=".5"/>`;
     } else {
       // velvet folds
-      for (let i = -4; i <= 4; i++) s += `<path d="M${a.cx + i * 30} ${a.spring - a.r + 30} Q${a.cx + i * 34} ${a.spring + 120} ${a.cx + i * 31} ${bottom}" stroke="#062019" stroke-opacity=".35" stroke-width="10" fill="none"/>`;
+      for (let i = -4; i <= 4; i++) s += `<path d="M${a.cx + i * 30} ${a.spring - a.r + 30} Q${a.cx + i * 34} ${a.spring + 120} ${a.cx + i * 31} ${bottom}" stroke="#8E6A5F" stroke-opacity=".35" stroke-width="10" fill="none"/>`;
     }
     s += `<path d="${archPath(a.cx, a.r, a.spring, bottom)}" fill="url(#spot)"/>`;
     // keystone
@@ -105,7 +105,7 @@ export function floorSvg() {
   const vx = 800, vy = 330;
   let s = `<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="900" viewBox="0 0 1600 900"><defs>
   <linearGradient id="marble" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#E8DDCC"/><stop offset=".35" stop-color="#F6F0E6"/><stop offset="1" stop-color="#EFE6D8"/></linearGradient>
-  <linearGradient id="runner" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0E3229"/><stop offset="1" stop-color="#18493C"/></linearGradient>
+  <linearGradient id="runner" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#EAD4CB"/><stop offset="1" stop-color="#F4E5DE"/></linearGradient>
   <linearGradient id="gold" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#7A5A24"/><stop offset=".5" stop-color="#E9C982"/><stop offset="1" stop-color="#7A5A24"/></linearGradient>
   <linearGradient id="refl" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#8E7356" stop-opacity=".28"/><stop offset="1" stop-color="#8E7356" stop-opacity="0"/></linearGradient>
   <clipPath id="fl"><rect x="0" y="${FLOOR_Y}" width="1600" height="${900 - FLOOR_Y}"/></clipPath></defs>`;
@@ -126,7 +126,7 @@ export function floorSvg() {
     s += `<line x1="${x0.toFixed(1)}" y1="${FLOOR_Y}" x2="${bx}" y2="900" stroke="#CDBFA9" stroke-width="1.2" opacity=".7"/>`;
   }
   for (const y of [628, 652, 684, 726, 782, 856]) s += `<line x1="0" y1="${y}" x2="1600" y2="${y}" stroke="#CDBFA9" stroke-width="1.2" opacity=".7"/>`;
-  // emerald runner toward the centre arch
+  // blush runner toward the centre arch
   s += `<path d="M708 ${FLOOR_Y} L892 ${FLOOR_Y} L1060 900 L540 900 Z" fill="url(#runner)"/>`;
   s += `<path d="M720 ${FLOOR_Y} L556 900 M880 ${FLOOR_Y} L1044 900" stroke="url(#gold)" stroke-width="3" opacity=".9"/>`;
   s += `<rect x="0" y="${FLOOR_Y}" width="1600" height="40" fill="#5b4633" opacity=".08"/></g></svg>`;
@@ -138,7 +138,7 @@ export function cabinetSvg() {
   return `<svg xmlns="http://www.w3.org/2000/svg" width="360" height="720" viewBox="0 0 180 360"><defs>
   <linearGradient id="gold" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#7A5A24"/><stop offset=".4" stop-color="#F2D58B"/><stop offset=".7" stop-color="#C5A059"/><stop offset="1" stop-color="#7A5A24"/></linearGradient>
   <linearGradient id="wood" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#1A140F"/><stop offset=".5" stop-color="#3B2D21"/><stop offset="1" stop-color="#1A140F"/></linearGradient>
-  <radialGradient id="vel" cx=".5" cy=".3" r=".9"><stop offset="0" stop-color="#1E5746"/><stop offset="1" stop-color="#0B2A22"/></radialGradient>
+  <radialGradient id="vel" cx=".5" cy=".3" r=".9"><stop offset="0" stop-color="#F8EBE6"/><stop offset="1" stop-color="#DCBDB1"/></radialGradient>
   <linearGradient id="glass" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".22"/><stop offset=".3" stop-color="#fff" stop-opacity=".04"/><stop offset=".55" stop-color="#fff" stop-opacity=".16"/><stop offset="1" stop-color="#fff" stop-opacity=".02"/></linearGradient>
   <linearGradient id="lamp" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFF3D6" stop-opacity=".55"/><stop offset="1" stop-color="#FFF3D6" stop-opacity="0"/></linearGradient></defs>
   <rect x="6" y="6" width="168" height="246" rx="4" fill="url(#vel)"/>
@@ -159,7 +159,7 @@ export function pedestalSvg() {
   return `<svg xmlns="http://www.w3.org/2000/svg" width="320" height="440" viewBox="0 0 160 220"><defs>
   <linearGradient id="gold" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#7A5A24"/><stop offset=".45" stop-color="#F2D58B"/><stop offset="1" stop-color="#7A5A24"/></linearGradient>
   <linearGradient id="mar" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#D9CCB8"/><stop offset=".45" stop-color="#FBF6EE"/><stop offset="1" stop-color="#CDBFA9"/></linearGradient>
-  <radialGradient id="vel" cx=".45" cy=".3" r=".8"><stop offset="0" stop-color="#22604E"/><stop offset="1" stop-color="#0B2A22"/></radialGradient></defs>
+  <radialGradient id="vel" cx=".45" cy=".3" r=".8"><stop offset="0" stop-color="#FAEEEA"/><stop offset="1" stop-color="#DCBDB1"/></radialGradient></defs>
   <ellipse cx="80" cy="212" rx="62" ry="8" fill="#3b2a18" opacity=".25"/>
   <rect x="34" y="70" width="92" height="138" fill="url(#mar)"/>
   <path d="M60 90 Q70 130 56 200 M98 80 Q104 140 92 204" stroke="#B8AC9A" stroke-opacity=".4" fill="none"/>
@@ -175,7 +175,7 @@ export function counterSvg() {
   return `<svg xmlns="http://www.w3.org/2000/svg" width="720" height="370" viewBox="0 0 360 185"><defs>
   <linearGradient id="gold" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#7A5A24"/><stop offset=".4" stop-color="#F2D58B"/><stop offset=".7" stop-color="#C5A059"/><stop offset="1" stop-color="#7A5A24"/></linearGradient>
   <linearGradient id="wood" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#17110C"/><stop offset=".5" stop-color="#3B2D21"/><stop offset="1" stop-color="#17110C"/></linearGradient>
-  <linearGradient id="vel" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0B2A22"/><stop offset="1" stop-color="#1E5746"/></linearGradient>
+  <linearGradient id="vel" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#DCBDB1"/><stop offset="1" stop-color="#F8EBE6"/></linearGradient>
   <linearGradient id="glass" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".28"/><stop offset=".35" stop-color="#fff" stop-opacity=".05"/><stop offset=".6" stop-color="#fff" stop-opacity=".18"/><stop offset="1" stop-color="#fff" stop-opacity=".03"/></linearGradient>
   <linearGradient id="lamp" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFF3D6" stop-opacity=".5"/><stop offset="1" stop-color="#FFF3D6" stop-opacity="0"/></linearGradient></defs>
   <ellipse cx="180" cy="182" rx="176" ry="6" fill="#2a1d10" opacity=".35"/>
