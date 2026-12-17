@@ -39,7 +39,7 @@ export function ProductInfo({ product, missing }: { product: Product; missing?: 
           <div className="min-w-0">
             <p className="text-[11px] tracking-[0.2em] text-champagne uppercase">{product.collection} · {categoryName(product.category)}</p>
             <h3 className="mt-1 font-serif text-[28px] leading-[1.05] text-on-night" data-testid="studio-product-name">{product.name}</h3>
-            <p className="mt-1 text-[12px] text-on-night/60">Code {product.sku}</p>
+            <p className="mt-1 text-[12px] text-on-night/75">Code {product.sku}</p>
           </div>
         </motion.div>
         <motion.div variants={line} className="mt-4 flex items-baseline gap-3">

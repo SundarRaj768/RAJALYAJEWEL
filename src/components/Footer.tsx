@@ -82,7 +82,7 @@ export function Footer() {
             <li className="flex gap-3"><MapPin size={17} className="mt-0.5 shrink-0 text-gold" aria-hidden="true" />{contact.address}</li>
             <li className="flex gap-3"><Phone size={17} className="mt-0.5 shrink-0 text-gold" aria-hidden="true" /><a href={`tel:${contact.phone.replace(/\s/g, '')}`} className="hover:text-gold-light">{contact.phone}</a></li>
             <li className="flex gap-3"><Mail size={17} className="mt-0.5 shrink-0 text-gold" aria-hidden="true" /><a href={`mailto:${contact.email}`} className="hover:text-gold-light">{contact.email}</a></li>
-            <li className="pl-8 text-on-night/60">{contact.hours}</li>
+            <li className="pl-8 text-on-night/75">{contact.hours}</li>
           </ul>
           <ul className="mt-6 flex gap-2" aria-label="Social media">
             {([

@@ -41,7 +41,7 @@ export function MobileRail({ category, onIndex }: Props) {
     <div className="pt-4">
       <div className="flex items-baseline justify-between px-5">
         <h2 className="font-serif text-[26px] text-on-night">{meta ? meta.name : 'Signature pieces'}</h2>
-        <span className="text-[12px] text-on-night/60">Swipe to explore</span>
+        <span className="text-[12px] text-on-night/75">Swipe to explore</span>
       </div>
       <ul ref={scroller} className="no-scrollbar mt-3 flex snap-x snap-mandatory gap-4 overflow-x-auto px-5 pb-6" aria-label="Products">
         {list.map((p, i) => (

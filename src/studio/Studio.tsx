@@ -167,7 +167,7 @@ function PieceCard({ product, missing }: { product: Product; missing: boolean })
             <p className="truncate font-serif text-[19px] leading-tight text-on-night" data-testid="studio-product-name">{product.name}</p>
             <p className="truncate text-[12.5px]">
               <span className="font-medium text-gold-light">{formatPrice(product.price)}</span>
-              <span className="text-on-night/60"> · {stockLabel[product.stock]}</span>
+              <span className="text-on-night/75"> · {stockLabel[product.stock]}</span>
             </p>
           </div>
           <div className="flex shrink-0 items-center gap-1.5">

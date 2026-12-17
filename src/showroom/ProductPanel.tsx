@@ -109,7 +109,7 @@ export function ProductPanel({ category, index, onIndex, onClose }: Props) {
                 <ProductActions product={product} imageRef={imgRef} />
                 <WearButton product={product} className="w-full" />
                 {wearId === product.id && (
-                  <p className="text-center text-[11.5px] text-on-night/60">Shown as photographed on our model. A styling reference, not a virtual try-on.</p>
+                  <p className="text-center text-[11.5px] text-on-night/75">Shown as photographed on our model. A styling reference, not a virtual try-on.</p>
                 )}
               </motion.div>
             </motion.div>

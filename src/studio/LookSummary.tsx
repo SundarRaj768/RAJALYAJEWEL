@@ -49,7 +49,7 @@ export function LookSummary({ className = '' }: { className?: string }) {
     <section aria-labelledby="look-title" className={`studio-glass rounded-[24px] p-4 xl:p-5 ${className}`} data-testid="look-summary">
       <div className="flex items-baseline justify-between gap-2 border-b border-gold/20 pb-3">
         <h3 id="look-title" className="font-serif text-[28px] leading-none text-on-night">Build Your Look</h3>
-        <span className="text-[12px] text-on-night/60">{ids.length} {ids.length === 1 ? 'piece' : 'pieces'}</span>
+        <span className="text-[12px] text-on-night/75">{ids.length} {ids.length === 1 ? 'piece' : 'pieces'}</span>
       </div>
       {rows.length === 0 ? (
         <p className="mt-4 text-[14px] leading-relaxed text-on-night/70">Pick pieces from any collection, or tap a gold dot on the photo. Each piece joins your look without removing the others.</p>
