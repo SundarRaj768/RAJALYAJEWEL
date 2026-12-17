@@ -5,6 +5,9 @@ import { validateCheckoutSettings, validateCoupon } from '../domain/checkout';
 import type { CartItemIn, CheckoutSettings, Coupon, CouponInput, Quote } from '../domain/checkout';
 import type { Invoice, InvoiceSettings } from '../domain/invoice';
 import type { AdminReview, PublicReview, ReviewInput, ReviewState, ReviewStatus } from '../domain/reviews';
+import type { SalesReport } from '../domain/reports';
+import type { AdminReturn, ReturnInfo, ReturnRequestInput, ReturnSettings, ReturnStatus } from '../domain/returns';
+import { DEFAULT_RETURN_SETTINGS, validateReturnSettings } from '../domain/returns';
 import { summarise, validateReview } from '../domain/reviews';
 import { DEFAULT_INVOICE_SETTINGS, validateInvoiceSettings } from '../domain/invoice';
 /**
@@ -659,6 +662,45 @@ export class SupabaseBackend implements Backend {
   }
   async moderateReview(id: string, status: 'published' | 'rejected', reason = '') {
     check(await this.db.rpc('moderate_review', { p_id: id, p_status: status, p_reason: reason }));
+  }
+  // ---------------------------------------------------------------- Phase 4.7d: returns
+  async getReturnSettings() {
+    const r = check(await this.db.from('return_settings').select('returns_enabled, window_days, policy_text').eq('id', 1).maybeSingle()) as ReturnSettings | null;
+    return { ...DEFAULT_RETURN_SETTINGS, ...r };
+  }
+  async saveReturnSettings(next: ReturnSettings) {
+    const errors = validateReturnSettings(next);
+    if (Object.keys(errors).length) throw new ApiError(Object.values(errors)[0], 'invalid', errors);
+    const rows = check(await this.db.from('return_settings').update(next).eq('id', 1).select('id')) as unknown[];
+    if (!rows.length) throw new ApiError('Only the owner can change returns', 'forbidden');
+  }
+  async getReturnInfo(token: string) {
+    return (check(await this.db.rpc('return_info', { p_token: token })) as ReturnInfo | null) ?? null;
+  }
+  async requestReturn(token: string, r: ReturnRequestInput) {
+    check(await this.db.rpc('request_return', { p_token: token, p_items: r.items, p_reason: r.reason, p_details: r.details.trim() }));
+  }
+  async listReturns(status: ReturnStatus | 'all') {
+    return ((check(await this.db.rpc('admin_returns', { p_status: status })) as AdminReturn[] | null) ?? []).map((r) => ({ ...r, refundable_minor: Number(r.refundable_minor), refund_minor: r.refund_minor == null ? null : Number(r.refund_minor) }));
+  }
+  async decideReturn(id: string, approve: boolean, note: string) {
+    check(await this.db.rpc('decide_return', { p_id: id, p_approve: approve, p_note: note }));
+  }
+  async receiveReturn(id: string) {
+    check(await this.db.rpc('receive_return', { p_id: id }));
+  }
+  async recordRefund(id: string, amountMinor: number, reference: string, checked: boolean) {
+    check(await this.db.rpc('record_refund', { p_id: id, p_amount: amountMinor, p_reference: reference.trim(), p_checked: checked }));
+  }
+  async closeReturn(id: string, note: string) {
+    check(await this.db.rpc('close_return', { p_id: id, p_note: note }));
+  }
+  // ---------------------------------------------------------------- Phase 4.8: reports
+  async salesReport(from: string, to: string) {
+    const r = check(await this.db.rpc('sales_report', { p_from: from, p_to: to })) as SalesReport;
+    const num = (o: Record<string, unknown>) => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, /_minor$|^orders$|^quantity$|^uses$|^cancelled$|_orders$|^orders_placed$|^returns_requested$/.test(k) ? Number(v) : v]));
+    return { ...r, summary: num(r.summary) as SalesReport['summary'], daily: r.daily.map(num) as SalesReport['daily'], top_products: r.top_products.map(num) as SalesReport['top_products'],
+      payment_methods: r.payment_methods.map(num) as SalesReport['payment_methods'], coupons: r.coupons.map(num) as SalesReport['coupons'] };
   }
 }
 

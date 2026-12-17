@@ -1,7 +1,7 @@
 import { Suspense, lazy, useEffect, useState } from 'react';
 import type { ComponentType } from 'react';
 import {
-  Boxes, ExternalLink, FileSpreadsheet, FolderTree, Gem, History, Images, KeyRound, Layers, LayoutDashboard, LogOut, Menu, Moon, Palette, Receipt, ShoppingBag, Mail, Ticket, MessageSquareQuote,
+  Boxes, ExternalLink, FileSpreadsheet, FolderTree, Gem, History, Images, KeyRound, Layers, LayoutDashboard, LogOut, Menu, Moon, Palette, Receipt, ShoppingBag, Mail, Ticket, MessageSquareQuote, Undo2, BarChart3,
   PanelLeftClose, PanelLeftOpen, Store, Sun, Tag, Type, UserRound, Users, Wand2,
 } from 'lucide-react';
 import { backendMode } from '../api';
@@ -32,6 +32,8 @@ const OrdersPage = lazy(() => import('./pages/Orders'));
 const MessagesPage = lazy(() => import('./pages/Messages'));
 const CouponsPage = lazy(() => import('./pages/Coupons'));
 const ReviewsPage = lazy(() => import('./pages/Reviews'));
+const ReturnsPage = lazy(() => import('./pages/Returns'));
+const ReportsPage = lazy(() => import('./pages/Reports'));
 
 interface NavItem { key: string; label: string; icon: ComponentType<{ size?: number }>; cap: Capability }
 const NAV: NavItem[] = [
@@ -53,6 +55,8 @@ const NAV: NavItem[] = [
   { key: 'checkout', label: 'Checkout', icon: ShoppingBag, cap: 'catalogue.read' },
   { key: 'coupons', label: 'Coupons', icon: Ticket, cap: 'catalogue.read' },
   { key: 'reviews', label: 'Reviews', icon: MessageSquareQuote, cap: 'catalogue.read' },
+  { key: 'returns', label: 'Returns', icon: Undo2, cap: 'orders.read' },
+  { key: 'reports', label: 'Reports', icon: BarChart3, cap: 'orders.read' },
   { key: 'users', label: 'Users & roles', icon: Users, cap: 'users.manage' },
   { key: 'audit', label: 'Audit log', icon: History, cap: 'audit.read' },
 ];
@@ -218,6 +222,8 @@ function Page({ section, id }: { section: string; id?: string }) {
     case 'messages': return <MessagesPage />;
     case 'coupons': return <CouponsPage />;
     case 'reviews': return <ReviewsPage />;
+    case 'returns': return <ReturnsPage />;
+    case 'reports': return <ReportsPage />;
     case 'users': return <UsersPage />;
     case 'audit': return <Audit />;
     default: return <NoAccess />;

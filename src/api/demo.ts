@@ -14,6 +14,10 @@ import { DEFAULT_CHECKOUT, quoteCart, validateCheckoutSettings, validateCoupon }
 import type { CartItemIn, CheckoutSettings, Coupon, CouponInput } from '../domain/checkout';
 import type { Invoice, InvoiceSettings } from '../domain/invoice';
 import type { AdminReview, ReviewInput, ReviewState, ReviewStatus } from '../domain/reviews';
+import type { SalesReport } from '../domain/reports';
+import { computeReport } from '../domain/reports';
+import type { AdminReturn, ReturnInfo, ReturnItem, ReturnReason, ReturnRequestInput, ReturnSettings, ReturnStatus } from '../domain/returns';
+import { DEFAULT_RETURN_SETTINGS, REFUND_REF_RE, refundable, validateReturnRequest, validateReturnSettings } from '../domain/returns';
 import { authorName, summarise, validateReview } from '../domain/reviews';
 import { DEFAULT_INVOICE_SETTINGS, buildInvoiceLines, financialYear, invoiceNumber, splitDiscount, validateInvoiceSettings } from '../domain/invoice';
 import { canMove, formatOrderNumber, istYear, newToken, PAYMENT_REF_RE, validateContact } from '../domain/orders';
@@ -77,6 +81,9 @@ interface DB {
   coupons?: Omit<Coupon, 'used'>[];
   // Phase 4.7c
   reviews?: DReview[];
+  // Phase 4.7d
+  returnSettings?: ReturnSettings;
+  returns?: DReturn[];
   // Phase 4.7b
   invoiceSettings?: InvoiceSettings;
   invoiceCounters?: Record<string, number>;
@@ -90,6 +97,7 @@ interface DOrder extends AdminOrder {
   line_extras?: { discount_minor: number; tax_rate_bp: number }[];
   invoice?: Invoice;
 }
+interface DReturn { id: string; order_id: string; status: ReturnStatus; items: ReturnItem[]; reason: ReturnReason; details: string; staff_note: string; refund_minor: number | null; refund_reference: string | null; created_at: string; refunded_at: string | null }
 interface DReview { id: string; product_id: string; user_id: string; order_id: string; rating: number; title: string; body: string; author_name: string; status: ReviewStatus; reject_reason: string; created_at: string }
 type PartB = Required<Pick<DB, 'media' | 'models' | 'poses' | 'placements' | 'content' | 'showroom'>>;
 
@@ -906,7 +914,7 @@ export class DemoBackend implements Backend {
     save(db);
   }
   // ---------------------------------------------------------------- Phase 4.3: orders (same rules as place_order / set_order_status in SQL)
-  private moveOrderStock(db: DB, productId: string, type: 'reserved' | 'released' | 'sold', qty: number, reason: string) {
+  private moveOrderStock(db: DB, productId: string, type: 'reserved' | 'released' | 'sold' | 'returned', qty: number, reason: string) {
     if (qty <= 0) return;
     const inv = db.inventory[productId] ?? { on_hand: 0, reserved: 0, damaged: 0 };
     const next = applyStock(inv, type, qty, reason);
@@ -1381,6 +1389,131 @@ export class DemoBackend implements Backend {
     r.reject_reason = status === 'rejected' ? reason.trim().slice(0, 200) : '';
     this.audit(db, u, `review.${status}`, 'product_reviews', id, null, { reason });
     save(db);
+  }
+  // ---------------------------------------------------------------- Phase 4.7d: returns
+  async getReturnSettings(): Promise<ReturnSettings> {
+    const db = load();
+    this.require(db, 'catalogue.read');
+    return delay({ ...DEFAULT_RETURN_SETTINGS, ...db.returnSettings });
+  }
+  async saveReturnSettings(next: ReturnSettings) {
+    const db = load();
+    const u = this.require(db, 'settings.write');
+    const errors = validateReturnSettings(next);
+    if (Object.keys(errors).length) throw new ApiError(Object.values(errors)[0], 'invalid', errors);
+    this.audit(db, u, 'return_settings.update', 'return_settings', '1', db.returnSettings ?? null, next);
+    db.returnSettings = { ...next };
+    save(db);
+  }
+  private orderLines(o: DOrder) {
+    return o.items.map((i, k) => ({ id: `${o.id}:${k}`, name: i.name, sku: i.sku, quantity: i.quantity, line_total_minor: i.line_total_minor, discount_minor: o.line_extras?.[k]?.discount_minor ?? 0, product_id: i.product_id }));
+  }
+  async getReturnInfo(token: string): Promise<ReturnInfo | null> {
+    const db = load();
+    const o = (db.orders ?? []).find((x) => x.token === token) as DOrder | undefined;
+    if (!o) return delay(null);
+    const s = { ...DEFAULT_RETURN_SETTINGS, ...db.returnSettings };
+    const rr = (db.returns ?? []).find((r) => r.order_id === o.id);
+    const delivered = o.shipment?.delivered_at ?? null;
+    const deadline = s.returns_enabled && delivered && s.window_days ? new Date(new Date(delivered).getTime() + s.window_days * 86_400_000).toISOString() : null;
+    const availability: ReturnInfo['availability'] = rr ? 'requested' : !s.returns_enabled ? 'off' : o.status !== 'delivered' ? 'not_delivered' : !deadline || now() > deadline ? 'window_closed' : 'available';
+    return delay({
+      availability, window_days: s.returns_enabled ? s.window_days : null, policy_text: s.returns_enabled ? s.policy_text : '', deadline,
+      items: this.orderLines(o).map(({ id, name, sku, quantity }) => ({ id, name, sku, quantity })).sort((a, b) => a.name.localeCompare(b.name)),
+      request: rr ? { status: rr.status, items: rr.items, reason: rr.reason, details: rr.details, staff_note: rr.staff_note, refund_minor: rr.refund_minor, created_at: rr.created_at, refunded_at: rr.refunded_at } : null,
+    });
+  }
+  async requestReturn(token: string, r: ReturnRequestInput) {
+    const info = await this.getReturnInfo(token);
+    if (!info) throw new ApiError('Order not found', 'not_found');
+    if (info.availability !== 'available') throw new ApiError(info.availability === 'requested' ? 'A return has already been requested for this order' : 'Returns are not available for this order. Please contact the shop.', 'invalid');
+    const errors = validateReturnRequest(r, info.items);
+    if (Object.keys(errors).length) throw new ApiError(Object.values(errors)[0], 'invalid', errors);
+    const db = load();
+    const o = (db.orders ?? []).find((x) => x.token === token) as DOrder;
+    const names = new Map(info.items.map((i) => [i.id, i.name]));
+    db.returns ??= [];
+    db.returns.push({ id: uid(), order_id: o.id, status: 'requested', items: r.items.map((i) => ({ item_id: i.item_id, name: names.get(i.item_id) ?? '', quantity: i.quantity })),
+      reason: r.reason, details: r.details.trim(), staff_note: '', refund_minor: null, refund_reference: null, created_at: now(), refunded_at: null });
+    this.addEvent(db, o, { at: now(), kind: 'note', to_status: null, note: 'Return requested' });
+    save(db);
+  }
+  async listReturns(status: ReturnStatus | 'all'): Promise<AdminReturn[]> {
+    const db = load();
+    this.require(db, 'orders.read');
+    return delay((db.returns ?? []).filter((r) => status === 'all' || r.status === status).sort((a, b) => b.created_at.localeCompare(a.created_at)).map((r) => {
+      const o = (db.orders ?? []).find((x) => x.id === r.order_id) as DOrder;
+      return { id: r.id, order_number: o.order_number, order_id: o.id, customer: o.contact.full_name, status: r.status, items: r.items, reason: r.reason, details: r.details,
+        staff_note: r.staff_note, refund_minor: r.refund_minor, refund_reference: r.refund_reference, refundable_minor: refundable(r.items, this.orderLines(o)),
+        payment_status: o.payment_status, created_at: r.created_at };
+    }));
+  }
+  private returnFor(db: DB, id: string) {
+    const r = (db.returns ?? []).find((x) => x.id === id);
+    if (!r) throw new ApiError('Return not found', 'not_found');
+    return { r, o: (db.orders ?? []).find((x) => x.id === r.order_id) as DOrder };
+  }
+  async decideReturn(id: string, approve: boolean, note: string) {
+    const db = load();
+    this.require(db, 'orders.manage');
+    const { r, o } = this.returnFor(db, id);
+    if (r.status !== 'requested') throw new ApiError('This return has already been decided', 'invalid');
+    if (!approve && note.trim().length < 3) throw new ApiError('Tell the customer why', 'invalid', { note: 'Tell the customer why' });
+    r.status = approve ? 'approved' : 'rejected';
+    r.staff_note = note.trim().slice(0, 300);
+    this.addEvent(db, o, { at: now(), kind: 'note', to_status: null, note: `${approve ? 'Return approved' : 'Return declined'}${note.trim() ? `: ${note.trim()}` : ''}` });
+    save(db);
+  }
+  async receiveReturn(id: string) {
+    const db = load();
+    this.require(db, 'orders.manage');
+    const { r, o } = this.returnFor(db, id);
+    if (r.status !== 'approved') throw new ApiError('Only approved returns can be received', 'invalid');
+    const lines = this.orderLines(o);
+    for (const it of r.items) { const l = lines.find((x) => x.id === it.item_id); if (l?.product_id) this.moveOrderStock(db, l.product_id, 'returned', it.quantity, `Return ${o.order_number}`); }
+    r.status = 'received';
+    this.addEvent(db, o, { at: now(), kind: 'note', to_status: null, note: 'Returned pieces received by the shop' });
+    save(db);
+  }
+  async recordRefund(id: string, amountMinor: number, reference: string, checked: boolean) {
+    const db = load();
+    const u = this.require(db, 'payments.confirm');
+    const { r, o } = this.returnFor(db, id);
+    if (r.status !== 'received') throw new ApiError('Record a refund once the pieces are received back', 'invalid');
+    if (o.payment_status !== 'paid') throw new ApiError('This order is not marked paid, so there is nothing to refund', 'invalid');
+    if (!checked) throw new ApiError('Confirm the refund has been sent', 'invalid', { checked: 'Tick this once the money has gone out' });
+    if (!REFUND_REF_RE.test(reference)) throw new ApiError('Enter the refund reference from your bank or UPI app', 'invalid', { reference: 'Enter the reference' });
+    const cap = refundable(r.items, this.orderLines(o));
+    if (!Number.isInteger(amountMinor) || amountMinor < 1 || amountMinor > cap) throw new ApiError(`The refund can be up to ₹${(cap / 100).toLocaleString('en-IN')} for these pieces`, 'invalid', { amount: 'Too much' });
+    r.status = 'refunded'; r.refund_minor = amountMinor; r.refund_reference = reference; r.refunded_at = now();
+    const back = this.orderLines(o).every((l) => r.items.filter((i) => i.item_id === l.id).reduce((s, i) => s + i.quantity, 0) >= l.quantity);
+    if (back) o.payment_status = 'refunded';
+    this.addEvent(db, o, { at: now(), kind: 'note', to_status: null, note: `Refund sent: ₹${(amountMinor / 100).toFixed(2)}` });
+    this.audit(db, u, 'return.refunded', 'return_requests', id, null, { amount_minor: amountMinor, reference });
+    save(db);
+  }
+  async closeReturn(id: string, note: string) {
+    const db = load();
+    this.require(db, 'payments.confirm');
+    const { r, o } = this.returnFor(db, id);
+    if (r.status !== 'received') throw new ApiError('Only received returns can be closed', 'invalid');
+    if (note.trim().length < 3) throw new ApiError('Add a short note', 'invalid', { note: 'Add a short note' });
+    r.status = 'closed'; r.staff_note = note.trim().slice(0, 300);
+    this.addEvent(db, o, { at: now(), kind: 'note', to_status: null, note: `Return closed: ${note.trim()}` });
+    save(db);
+  }
+  // ---------------------------------------------------------------- Phase 4.8: reports
+  async salesReport(from: string, to: string): Promise<SalesReport> {
+    const db = load();
+    this.require(db, 'orders.read');
+    if (!from || !to || to < from) throw new ApiError('Choose a range of up to one year', 'invalid');
+    const orders = (db.orders ?? []).map((o) => ({
+      id: o.id, status: o.status, payment_status: o.payment_status, payment_method: o.payment_method, placed_at: o.placed_at, paid_at: o.paid_at,
+      total_minor: o.total_minor, discount_minor: o.discount_minor ?? 0, coupon_code: o.coupon_code ?? null,
+      items: o.items.map((i, k) => ({ name: i.name, sku: i.sku, quantity: i.quantity, line_total_minor: i.line_total_minor, discount_minor: (o as DOrder).line_extras?.[k]?.discount_minor ?? 0 })),
+    }));
+    const refunds = (db.returns ?? []).filter((r) => r.status === 'refunded' && r.refunded_at && r.refund_minor).map((r) => ({ refund_minor: r.refund_minor!, refunded_at: r.refunded_at! }));
+    return delay(computeReport(orders, refunds, (db.returns ?? []).map((r) => r.created_at), from, to));
   }
 }
 

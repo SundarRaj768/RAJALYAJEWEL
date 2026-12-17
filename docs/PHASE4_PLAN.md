@@ -12,8 +12,8 @@ Built on top of the existing showroom, studio and admin. Nothing is rebuilt. Eac
 | 4.4 | Cash on delivery, manual UPI (private payment proof), WhatsApp enquiry | **Done.** Live on Supabase since 16 Dec 2026. |
 | 4.5 | Razorpay in **test mode only** (stays off until merchant keys and owner approval) | **Deferred by the owner** (transaction fees; revisit when orders grow) |
 | 4.6 | Shipping, tracking (manual entries, no paid courier APIs), order emails | **Done.** Live on Supabase since 17 Dec 2026. Messages are sent by staff; automatic sending needs a provider. |
-| 4.7 | Coupons ✅ · Invoices ✅ · Reviews ✅ · returns: next | In progress |
-| 4.8 | Sales reports in IST (pending and collected money kept apart), security review, full QA | Planned |
+| 4.7 | Coupons, invoices (FY numbering, GST only when registered), verified-buyer reviews with approval, returns (owner-set period, manual refunds) | **Done.** Live on Supabase since 17 Dec 2026. Returns stay off until the owner sets a period. |
+| 4.8 | Sales reports in IST (collected and waiting money kept apart), security review, full QA | **Done.** 17 Dec 2026. See PHASE4_REPORT.md and SECURITY_REVIEW.md. |
 
 ## Rules carried through every step
 - Customers and staff are separate. A customer can never become staff by signing up or editing their profile: roles live in `user_roles`, which only the owner can change, and a database trigger keeps `profiles.kind` in step with it.

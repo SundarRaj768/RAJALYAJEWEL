@@ -1,3 +1,5 @@
+import type { SalesReport } from '../domain/reports';
+import type { AdminReturn, ReturnInfo, ReturnRequestInput, ReturnSettings, ReturnStatus } from '../domain/returns';
 import type { AdminReview, ReviewInput, ReviewState, ReviewStatus, ReviewSummary } from '../domain/reviews';
 import type { Invoice, InvoiceSettings } from '../domain/invoice';
 import type { Courier, OrderNotification, TrackingKind } from '../domain/shipping';
@@ -375,6 +377,20 @@ export interface Backend {
   submitReview(productId: string, r: ReviewInput): Promise<void>;
   listReviews(status: ReviewStatus): Promise<AdminReview[]>;
   moderateReview(id: string, status: 'published' | 'rejected', reason?: string): Promise<void>;
+  // Phase 4.7d: returns
+  getReturnSettings(): Promise<ReturnSettings>;
+  saveReturnSettings(s: ReturnSettings): Promise<void>;
+  /** by the order's secret link */
+  getReturnInfo(token: string): Promise<ReturnInfo | null>;
+  requestReturn(token: string, r: ReturnRequestInput): Promise<void>;
+  listReturns(status: ReturnStatus | 'all'): Promise<AdminReturn[]>;
+  decideReturn(id: string, approve: boolean, note: string): Promise<void>;
+  receiveReturn(id: string): Promise<void>;
+  /** owner only, after the refund has been sent outside the website */
+  recordRefund(id: string, amountMinor: number, reference: string, checked: boolean): Promise<void>;
+  closeReturn(id: string, note: string): Promise<void>;
+  // Phase 4.8: reports (dates are IST calendar days, YYYY-MM-DD)
+  salesReport(from: string, to: string): Promise<SalesReport>;
 }
 
 export type CourierInput = Pick<Courier, 'name' | 'tracking_url_template' | 'needs_tracking_number' | 'is_active' | 'display_order'>;

@@ -7,6 +7,7 @@ import type { Courier } from '../../domain/shipping';
 import { useApi, useSession } from '../session';
 import { Button, Card, ErrorNote, PageHeader, Select, Skeleton, TextArea, TextInput, Toggle, useLoad, useToast } from '../ui';
 import type { InvoiceSettings } from '../../domain/invoice';
+import type { ReturnSettings } from '../../domain/returns';
 
 /** ₹ text box <-> paise. Empty means "not set". */
 const toRupees = (minor: number | null) => (minor == null ? '' : String(minor / 100));
@@ -138,6 +139,7 @@ export default function CheckoutSettingsPage() {
 
         {can('orders.read') && <Couriers editable={editable} />}
         <InvoiceDetails editable={editable} gstRegistered={load.data?.gst_registered ?? false} />
+        <ReturnsCard editable={editable} />
 
         <Card title="States you deliver to">
           <p className="mb-3 text-[13px] text-a-muted">{s.ship_states.length ? `${s.ship_states.length} selected` : 'None selected: all of India.'}</p>
@@ -271,6 +273,50 @@ function InvoiceDetails({ editable, gstRegistered }: { editable: boolean; gstReg
           </div>
           <TextInput label="Note at the bottom (optional)" maxLength={300} value={s.note} error={errors.note} onChange={(e) => set({ note: e.target.value })} />
           {editable && <div><Button tone="primary" busy={busy} disabled={!draft} onClick={save}>Save invoice details</Button></div>}
+        </fieldset>
+      )}
+    </Card>
+  );
+}
+
+/** Returns stay off until the owner chooses the number of days; the website never assumes one. */
+function ReturnsCard({ editable }: { editable: boolean }) {
+  const api = useApi();
+  const toast = useToast();
+  const load = useLoad(() => api.getReturnSettings(), []);
+  const [draft, setDraft] = useState<ReturnSettings | null>(null);
+  const [errors, setErrors] = useState<Record<string, string>>({});
+  const [busy, setBusy] = useState(false);
+  const s = draft ?? load.data;
+  const set = (p: Partial<ReturnSettings>) => s && setDraft({ ...s, ...p });
+  async function save() {
+    if (!s) return;
+    setBusy(true);
+    try {
+      await api.saveReturnSettings(s);
+      toast('ok', 'Returns saved');
+      setErrors({});
+      setDraft(null);
+      load.reload();
+    } catch (e) {
+      if (e instanceof ApiError && e.fields) setErrors(e.fields);
+      toast('error', (e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <Card title="Returns">
+      {!s ? <Skeleton className="h-32" /> : (
+        <fieldset className="grid gap-3" disabled={!editable} data-testid="return-settings">
+          <Toggle label="Customers can ask to return pieces" hint="Off until you decide your policy. Refunds are always made by you, never automatically."
+            checked={s.returns_enabled} onChange={(v) => set({ returns_enabled: v })} />
+          <TextInput label="Days after delivery to ask" inputMode="numeric" maxLength={2} value={s.window_days == null ? '' : String(s.window_days)} error={errors.window_days}
+            hint="Your choice, 1 to 60" onChange={(e) => set({ window_days: e.target.value.trim() === '' ? null : Number(e.target.value.replace(/\D/g, '')) })} />
+          <TextArea label="Return policy shown to customers (optional)" rows={3} maxLength={1000} value={s.policy_text} error={errors.policy_text}
+            placeholder="For example, which pieces can be returned and in what condition" onChange={(e) => set({ policy_text: e.target.value })} />
+          <p className="text-[12.5px] text-a-muted">Please check your return policy with your adviser; the website shows only what you write here.</p>
+          {editable && <div><Button tone="primary" busy={busy} disabled={!draft} onClick={save}>Save returns</Button></div>}
         </fieldset>
       )}
     </Card>

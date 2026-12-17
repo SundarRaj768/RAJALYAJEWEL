@@ -7,6 +7,8 @@ import { getProduct } from '../data/catalog';
 import { siteIdOf } from '../data/live';
 import { istDateTime, ORDER_STATUS_LABEL, PAYMENT_METHOD_LABEL, PAYMENT_REF_RE, PAYMENT_STATUS_LABEL, upiLink } from '../domain/orders';
 import { contactOf } from '../state/siteSettings';
+import type { ReturnInfo, ReturnReason } from '../domain/returns';
+import { RETURN_REASONS, RETURN_STATUS_LABEL, validateReturnRequest } from '../domain/returns';
 import { Button, TextInput, useToast } from '../admin/ui';
 import QRCode from 'qrcode';
 import { Copy } from 'lucide-react';
@@ -71,6 +73,7 @@ function Order({ o, reload }: { o: OrderView; reload: () => void }) {
       <Payment o={o} onChanged={reload} />
       {o.shipment && <ShipmentCard s={o.shipment} delivered={o.status === 'delivered'} />}
       {o.payment_status === 'paid' && <InvoiceLink token={o.token} />}
+      {(o.status === 'delivered' || o.payment_status === 'refunded') && <ReturnCard token={o.token} onChanged={reload} />}
 
       <div className="mt-4 grid gap-4 md:grid-cols-[minmax(0,1fr)_300px]">
         <section className="a-card p-5" aria-labelledby="items-title">
@@ -256,5 +259,96 @@ function InvoiceLink({ token }: { token: string }) {
       <span>Invoice <b className="font-medium">{num}</b></span>
       <span className="text-a-accent">View / download →</span>
     </a>
+  );
+}
+
+const RETURN_TEXT: Record<string, string> = {
+  off: 'Returns are not offered online. Please contact the shop if something is wrong.',
+  window_closed: 'The return period for this order has ended. Please contact the shop if something is wrong.',
+};
+
+function ReturnCard({ token, onChanged }: { token: string; onChanged: () => void }) {
+  const toast = useToast();
+  const [info, setInfo] = useState<ReturnInfo | null>(null);
+  const [open, setOpen] = useState(false);
+  const [qty, setQty] = useState<Record<string, number>>({});
+  const [reason, setReason] = useState<ReturnReason | ''>('');
+  const [details, setDetails] = useState('');
+  const [errors, setErrors] = useState<Record<string, string>>({});
+  const [busy, setBusy] = useState(false);
+  const load = () => void getBackend().then((b) => b.getReturnInfo(token)).then(setInfo, () => {});
+  useEffect(load, [token]);
+  if (!info || info.availability === 'not_delivered') return null;
+
+  async function send() {
+    if (!info) return;
+    const input = { items: Object.entries(qty).filter(([, n]) => n > 0).map(([item_id, quantity]) => ({ item_id, quantity })), reason: reason as ReturnReason, details };
+    const e = validateReturnRequest(input, info.items);
+    setErrors(e);
+    if (Object.keys(e).length) return;
+    setBusy(true);
+    try {
+      await (await getBackend()).requestReturn(token, input);
+      toast('ok', 'Return requested');
+      setOpen(false);
+      load();
+      onChanged();
+    } catch (err) {
+      setErrors({ form: (err as Error).message });
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const r = info.request;
+  return (
+    <section className="a-card mt-4 p-5 text-[13.5px]" data-testid="return-card" aria-labelledby="return-title">
+      <h2 id="return-title" className="font-serif text-[22px]">Returns</h2>
+      {r ? (
+        <div className="mt-1" data-testid="return-status">
+          <p><b className="font-medium">{RETURN_STATUS_LABEL[r.status]}</b> · {r.items.map((i) => `${i.name} × ${i.quantity}`).join(', ')}</p>
+          {r.staff_note && <p className="mt-1 text-a-muted">Note from the shop: {r.staff_note}</p>}
+          {r.status === 'refunded' && r.refund_minor != null && <p className="mt-1">Refund of {rupees(r.refund_minor)} sent{r.refunded_at ? ` on ${istDateTime(r.refunded_at)}` : ''}.</p>}
+        </div>
+      ) : info.availability !== 'available' ? (
+        <p className="mt-1 text-a-muted">{RETURN_TEXT[info.availability]}</p>
+      ) : !open ? (
+        <>
+          <p className="mt-1">You can ask for a return until <b className="font-medium">{info.deadline ? istDateTime(info.deadline) : ''}</b>.</p>
+          {info.policy_text && <p className="mt-1 whitespace-pre-line text-a-muted">{info.policy_text}</p>}
+          <Button className="mt-3" onClick={() => setOpen(true)}>Request a return</Button>
+        </>
+      ) : (
+        <form className="mt-2 grid gap-3" onSubmit={(e) => { e.preventDefault(); void send(); }} data-testid="return-form">
+          <fieldset className="grid gap-2">
+            <legend className="mb-1 text-a-muted">Which pieces?</legend>
+            {info.items.map((it) => (
+              <label key={it.id} className="flex min-h-11 items-center justify-between gap-3 rounded-xl border border-a-border px-3">
+                <span>{it.name}</span>
+                <select aria-label={`How many ${it.name}`} className="min-h-9 rounded-lg border border-a-border bg-transparent px-2" value={qty[it.id] ?? 0}
+                  onChange={(e) => setQty({ ...qty, [it.id]: Number(e.target.value) })}>
+                  {Array.from({ length: it.quantity + 1 }, (_, n) => <option key={n} value={n}>{n}</option>)}
+                </select>
+              </label>
+            ))}
+            {errors.items && <p className="text-a-danger" role="alert">{errors.items}</p>}
+          </fieldset>
+          <label className="grid gap-1">Reason
+            <select className="min-h-11 rounded-xl border border-a-border bg-transparent px-3" value={reason} onChange={(e) => setReason(e.target.value as ReturnReason)}>
+              <option value="">Choose…</option>
+              {Object.entries(RETURN_REASONS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+            </select>
+            {errors.reason && <span className="text-a-danger">{errors.reason}</span>}
+          </label>
+          <TextInput label="Anything else? (optional)" maxLength={500} value={details} error={errors.details} onChange={(e) => setDetails(e.target.value)} />
+          {errors.form && <p className="text-a-danger" role="alert">{errors.form}</p>}
+          <div className="flex gap-2">
+            <Button type="submit" tone="primary" busy={busy}>Send request</Button>
+            <Button onClick={() => setOpen(false)}>Cancel</Button>
+          </div>
+          <p className="text-[12px] text-a-muted">The shop will reply here. Please don’t send anything back until the return is approved.</p>
+        </form>
+      )}
+    </section>
   );
 }
