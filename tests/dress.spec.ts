@@ -135,3 +135,17 @@ test('bangles go on her as soon as their try-on image is published', async ({ pa
   await bangles.click();
   await expect(page.locator('[data-testid="dress-layer"][data-product="bg-kanaka-stack"]')).toBeVisible();
 });
+
+test('she opens dressed: one piece of each kind on a first visit; "Clear" stays clear for the visit', async ({ page }) => {
+  await page.addInitScript(() => {
+    if (!sessionStorage.getItem('__t')) { sessionStorage.setItem('__t', '1'); localStorage.setItem('ai-look-v1', JSON.stringify({ state: { look: {} }, version: 1 })); }
+  });
+  await page.goto('/?skipintro#/');
+  await expect(page.locator('[data-testid="dress-layer"][data-product^="nk-"]')).toHaveCount(1);
+  await expect(page.locator('[data-testid="dress-layer"][data-product^="er-"]')).toHaveCount(1);
+  await expect(page.locator('[data-testid="dress-layer"][data-product^="rg-"]')).toHaveCount(1);
+  await page.getByTestId('dress-clear').click();
+  await page.reload();
+  await expect(page.getByTestId('dress-frame')).toBeVisible();
+  await expect(page.locator('[data-testid="dress-layer"]')).toHaveCount(0);
+});

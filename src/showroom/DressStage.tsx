@@ -18,7 +18,9 @@ import { MirrorButton } from './MirrorButton';
 import { ARCH_CLASS, BAR_CLASS, Backdrop, Rail, Shelf, TileFrame, photoRing } from './dressStyles';
 import { useTryOnAssetsVersion } from './wear';
 import { canTryOn } from '../tryon/route';
-import { asset, formatPrice } from '../utils/format';
+import { asset, formatPrice, safeStorage } from '../utils/format';
+
+const DRESSED_KEY = 'ai-showroom-dressed';
 import type { Product } from '../types';
 
 /** How long a tapped piece flies from the tray to her (seconds). */
@@ -160,6 +162,20 @@ export function DressStage({ revealed, onWalk }: { revealed: boolean; onWalk: ()
     ];
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [category]);
+
+  // she opens dressed: on a visit's first look at the showroom, one piece of each kind she can wear
+  // (the visitor's own look, if it still has pieces in the shop, is kept; "Clear" stays clear for the visit)
+  const catalogueSize = all.length;
+  useEffect(() => {
+    if (worn.length || !catalogueSize) return;
+    const store = safeStorage('session');
+    if (store?.getItem(DRESSED_KEY)) return;
+    store?.setItem(DRESSED_KEY, '1');
+    const firstOf = (place: Place, cats?: string[]) => all.find((p) => placeOf(p.category) === place && (!cats || cats.includes(p.category)) && wearable(p.id));
+    const picks = [firstOf('necklaces'), firstOf('counterLeft', ['earrings']), firstOf('rings'), firstOf('counterRight')].filter((p): p is Product => !!p);
+    for (const p of picks) select(p);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [catalogueSize]);
 
   const piece = current ? getProduct(current) : undefined;
   const tile = (p: Product, size: 'sm' | 'md') => <PieceTile key={p.id} p={p} on={worn.includes(p.id)} size={size} onTap={tap} />;
