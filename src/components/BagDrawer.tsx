@@ -1,4 +1,6 @@
 import { AnimatePresence, motion } from 'framer-motion';
+import { TryOnButton } from '../tryon/TryOnButton';
+import { canTryOn } from '../tryon/route';
 import { Minus, Plus, ShoppingBag, Trash2, X } from 'lucide-react';
 import { useEffect, useRef } from 'react';
 import { useStore } from '../state/StoreContext';
@@ -155,6 +157,7 @@ export function BagDrawer() {
                 className="mt-4 flex min-h-12 w-full items-center justify-center rounded-full bg-night text-[14px] font-medium text-on-night hover:bg-gold-dark">
                 Checkout
               </a>
+              {(() => { const t = lines.flatMap((l) => (l.kind === "look" ? l.productIds : [l.productId])).find((id) => canTryOn(id)); return t ? <TryOnButton productId={t} onOpen={closeBag} label="Try on pieces in your bag" className="mt-2 w-full border border-ink/20 hover:border-gold" /> : null; })()}
               <button type="button" onClick={closeBag} className="mt-2 min-h-11 w-full rounded-full text-[13px] font-medium underline-offset-4 hover:underline">
                 Continue browsing
               </button>

@@ -11,8 +11,11 @@ import { refreshCatalogue, watchDemoChanges } from './data/live';
 import { useCatalogueVersion } from './data/useCatalogue';
 import { backendMode } from './api';
 import { useSiteSettings } from './state/siteSettings';
+import { closeTryOn, isTryOn, tryOnParams } from './tryon/route';
 
 const INTRO_KEY = 'ai-intro-seen';
+// Virtual Try-On: its own bundle; the AI models load only when the shopper starts it
+const TryOn = lazy(() => import('./tryon/TryOn'));
 
 // Development-only placement tool: removed from production builds.
 const PlacementTool = import.meta.env.DEV ? lazy(() => import('./devtools/PlacementTool')) : null;
@@ -24,7 +27,7 @@ function introAlreadySeen() {
   if (params.has('skipintro')) return true;
   // the owner can switch the intro animation off (Showroom settings)
   if (!useSiteSettings.getState().introEnabled) return true;
-  if (window.location.hash.startsWith('#/product/')) return true;
+  if (window.location.hash.startsWith('#/product/') || isTryOn()) return true;
   return safeStorage('session')?.getItem(INTRO_KEY) === '1';
 }
 
@@ -38,6 +41,12 @@ export default function App() {
   }, []);
   const [showIntro, setShowIntro] = useState(() => !introAlreadySeen());
   const [revealed, setRevealed] = useState(() => !showIntro);
+  const [tryOn, setTryOn] = useState(isTryOn);
+  useEffect(() => {
+    const on = () => setTryOn(isTryOn());
+    window.addEventListener('hashchange', on);
+    return () => window.removeEventListener('hashchange', on);
+  }, []);
 
   const onReveal = useCallback(() => setRevealed(true), []);
   const onDone = useCallback(() => {
@@ -66,6 +75,11 @@ export default function App() {
         <MainLayout chromeVisible={revealed}>
           <HomePage revealed={revealed} />
         </MainLayout>
+        {tryOn && (
+          <Suspense fallback={<div className="fixed inset-0 z-[90] grid place-items-center bg-[#14100d] text-white">Opening try-on…</div>}>
+            <TryOn key={window.location.hash} {...tryOnParams()} onClose={closeTryOn} />
+          </Suspense>
+        )}
         {showIntro && !showTool() && <Intro reducedMotion={reduced} onReveal={onReveal} onDone={onDone} />}
         {PlacementTool && showTool() && (
           <Suspense fallback={null}>

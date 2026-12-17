@@ -1,4 +1,5 @@
 import { AnimatePresence, motion } from 'framer-motion';
+import { TryOnButton } from '../tryon/TryOnButton';
 import { Camera, ChevronDown, Eye, Heart, Minus, Plus, RotateCcw, ShoppingBag, X } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { categoryName, getProduct, productsFor, stockLabel } from '../data/catalog';
@@ -209,6 +210,7 @@ function MobileStudio({ stage, product, missing }: { stage: React.ReactNode; pro
       <div className="px-4">
         <p className="eyebrow">Styling studio</p>
         <h2 id="studio-title" className="mt-1 font-serif text-[34px] leading-none">Build Your Look</h2>
+        <TryOnButton className="mt-3 border border-gold/40 px-4" label="Try on yourself" />
         <p className="mt-2 text-[13px] text-on-night/70">Real jewellery, photographed as worn. Tap a gold dot or a piece below to add it to your look.</p>
       </div>
       <div className="mt-4 overflow-hidden">{stage}</div>

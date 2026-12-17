@@ -1,4 +1,5 @@
 import { motion, useMotionValue, useSpring, useTransform } from 'framer-motion';
+import { TryOnButton } from '../tryon/TryOnButton';
 import { useRef } from 'react';
 import type { PointerEvent } from 'react';
 import { categoryName, stockLabel } from '../data/catalog';
@@ -66,6 +67,7 @@ export function ProductCard({ product, priority = false }: { product: Product; p
           >
             View Details
           </button>
+          <TryOnButton productId={product.id} compact label={`Try on ${product.name}`} className="w-11 bg-day/90 text-ink backdrop-blur hover:bg-day" />
         </div>
       </div>
       <div className="mt-4 flex items-start justify-between gap-3">

@@ -6,12 +6,15 @@ import { defineConfig, devices } from '@playwright/test';
 const executablePath = process.env.PW_CHROME_PATH || undefined;
 const launchOptions = {
   executablePath,
-  args: ['--use-gl=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'],
+  args: ['--use-gl=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist',
+    // a fake camera for the live try-on test (tests/global-setup.ts makes the video); the browser's own prompt is skipped
+    '--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream', '--use-file-for-fake-video-capture=tests/fixtures/face.y4m'],
 };
 
 export default defineConfig({
   testDir: './tests',
   testIgnore: '**/dev/**',
+  globalSetup: './tests/global-setup.ts',
   timeout: 60_000,
   fullyParallel: false,
   workers: 1,

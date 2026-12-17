@@ -33,8 +33,26 @@ export function aiSupported(): boolean {
   }
 }
 
+/**
+ * MediaPipe's web library reports usage counts to Google (odml.pa.googleapis.com) once a minute.
+ * Nothing about the shopper should leave the device, so those requests are answered locally and never sent
+ * (the site's Content-Security-Policy would also block them).
+ */
+const USAGE_LOG = /^https:\/\/odml\.pa\.googleapis\.com\//;
+export function blockUsageLogging() {
+  const w = window as Window & { __rjFetchGuard?: boolean };
+  if (w.__rjFetchGuard) return;
+  const original = window.fetch.bind(window);
+  window.fetch = (input: RequestInfo | URL, init?: RequestInit) => {
+    const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
+    return USAGE_LOG.test(url) ? Promise.resolve(new Response(null, { status: 204 })) : original(input, init);
+  };
+  w.__rjFetchGuard = true;
+}
+
 async function create(kind: TrackerKind, mode: RunMode): Promise<VisionTaskRunner> {
   if (!aiSupported()) throw new AiUnavailableError('This browser cannot run the try-on models');
+  blockUsageLogging();
   lib ??= import('@mediapipe/tasks-vision');
   const L = await lib;
   fileset ??= L.FilesetResolver.forVisionTasks(`${base()}mediapipe/wasm`);

@@ -1,5 +1,6 @@
 import { AnimatePresence, motion } from 'framer-motion';
 import { Reviews } from './Reviews';
+import { TryOnButton } from '../tryon/TryOnButton';
 import { uuidOf } from '../data/live';
 import { ArrowRight, X } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
@@ -150,6 +151,7 @@ export function ProductDetail() {
                 )}
                 <div className="mt-6 max-w-[460px] space-y-2">
                   <ProductActions product={product} imageRef={imgRef} tone="light" showDetails={false} />
+                  <TryOnButton productId={product.id} onOpen={closeDetail} className="w-full border border-ink/25 hover:border-gold" label="Virtual Try-On" />
                   {product.overlay && (
                     <button type="button" onClick={previewOnModel} className="flex min-h-11 w-full items-center justify-center gap-2 rounded-full border border-ink/25 text-[13px] font-medium hover:border-gold">
                       <Sparkles size={15} aria-hidden="true" /> Preview on model

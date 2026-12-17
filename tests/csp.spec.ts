@@ -15,7 +15,7 @@ test('the policy allows the built inline script', () => {
 
 test('main pages work under the policy', async ({ page, viewport }) => {
   test.skip((viewport?.width ?? 1440) < 1000, 'once is enough');
-  test.setTimeout(90_000);
+  test.setTimeout(150_000);
   const blocked: string[] = [];
   page.on('console', (m) => { if (/Content Security Policy|Refused to/i.test(m.text())) blocked.push(m.text()); });
   await page.route('**/*', async (route) => {
@@ -28,5 +28,9 @@ test('main pages work under the policy', async ({ page, viewport }) => {
     await page.goto(url);
     await page.waitForTimeout(1500);
   }
+  // the try-on models (WebAssembly, model files, camera-free photo mode) run under the policy
+  await page.goto('/?skipintro#/try-on?p=er-kamala-jhumka');
+  await page.getByTestId('try-on-file').setInputFiles('public/images/looks/sapphire-silk.webp');
+  await expect(page.getByTestId('try-on-canvas')).toHaveAttribute('data-tracked', 'face', { timeout: 90_000 });
   expect(blocked).toEqual([]);
 });

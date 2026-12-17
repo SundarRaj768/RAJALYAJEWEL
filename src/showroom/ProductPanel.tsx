@@ -3,6 +3,7 @@ import { ChevronLeft, ChevronRight, X } from 'lucide-react';
 import { useEffect, useRef } from 'react';
 import { categories, categoryName, productsFor, stockLabel } from '../data/catalog';
 import { ProductActions } from '../components/ProductActions';
+import { TryOnButton } from '../tryon/TryOnButton';
 import { ZoomImage } from '../components/ZoomImage';
 import { WearButton } from '../components/WearButton';
 import { useShowroom } from '../state/ShowroomContext';
@@ -107,6 +108,7 @@ export function ProductPanel({ category, index, onIndex, onClose }: Props) {
               </motion.p>
               <motion.div variants={line} className="mt-4 space-y-2">
                 <ProductActions product={product} imageRef={imgRef} />
+                <TryOnButton productId={product.id} className="mt-2 w-full border border-on-night/30 text-on-night hover:border-gold" />
                 <WearButton product={product} className="w-full" />
                 {wearId === product.id && (
                   <p className="text-center text-[11.5px] text-on-night/75">Shown as photographed on our model. A styling reference, not a virtual try-on.</p>

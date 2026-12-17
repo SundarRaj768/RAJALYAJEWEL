@@ -1,4 +1,5 @@
 import { Suspense, lazy, useEffect, useState } from 'react';
+import { TryOnInvite } from '../tryon/TryOnInvite';
 import { Showroom } from '../showroom/Showroom';
 
 // Below-the-fold sections are split out so the showroom paints first.
@@ -51,6 +52,7 @@ export function HomePage({ revealed }: { revealed: boolean }) {
       {!ready && <div className="min-h-[100svh] bg-night" aria-hidden="true" />}
       {ready && <Suspense fallback={<div className="min-h-[100svh] bg-night" aria-hidden="true" />}>
         <Studio />
+        <TryOnInvite />
         <Collections />
         <Signature />
         <Bridal />

@@ -40,3 +40,4 @@ supabase/setup.sql
 # browser AI files: copied / downloaded and checked by scripts/prepare-ai-assets.mjs
 public/mediapipe
 public/models
+tests/fixtures/*.y4m
