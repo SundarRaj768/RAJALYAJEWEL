@@ -20,12 +20,14 @@ test('first screen: tap a piece in the tray and it flies onto the model; tap aga
   await expect(page.getByTestId('dress-current')).toContainText('Lakshmi Emerald Temple Necklace');
 
   // earrings join her; another necklace replaces the first
+  await page.getByTestId('tray-er-tara-drops').scrollIntoViewIfNeeded();
   await page.getByTestId('tray-er-tara-drops').click();
   await page.getByTestId('tray-nk-tara-riviera').click();
   await expect(layer(page, 'er-tara-drops')).toBeVisible();
   await expect(layer(page, 'nk-tara-riviera')).toBeVisible();
   await expect(layer(page, 'nk-lakshmi-emerald')).toHaveCount(0);
 
+  await page.getByTestId('tray-er-tara-drops').scrollIntoViewIfNeeded();
   await page.getByTestId('tray-er-tara-drops').click();
   await expect(layer(page, 'er-tara-drops')).toHaveCount(0);
 
@@ -33,12 +35,22 @@ test('first screen: tap a piece in the tray and it flies onto the model; tap aga
   await page.getByTestId('dress-add-look').click();
 });
 
-test('a piece with only a real photo shows that photo; the tray filters by kind', async ({ page }) => {
+test('rings on the left, chains on the right, the rest on the counters; a photo-only piece shows her real photo', async ({ page }) => {
   await page.goto('/?skipintro#/');
-  await page.getByRole('tab', { name: 'Bangles' }).click();
-  await expect(page.getByTestId('tray-nk-lakshmi-emerald')).toHaveCount(0);
-  const bangles = page.getByTestId('tray-bg-navaratna');
+  await expect(page.getByTestId('vitrine-rings').getByTestId('tray-rg-tara-solitaire')).toBeVisible();
+  await expect(page.getByTestId('vitrine-necklaces').getByTestId('tray-nk-lakshmi-emerald')).toBeVisible();
+  await expect(page.getByTestId('counter-left').getByTestId('tray-er-tara-drops')).toHaveCount(1);
+  await expect(page.getByTestId('counter-right').getByTestId('tray-bc-tara-tennis')).toHaveCount(1);
+  // the rings are left of her and the chains right of her
+  const ring = (await page.getByTestId('vitrine-rings').boundingBox())!;
+  const chain = (await page.getByTestId('vitrine-necklaces').boundingBox())!;
+  const her = (await page.getByTestId('dress-frame').boundingBox())!;
+  expect(ring.x).toBeLessThan(her.x + her.width / 2);
+  expect(chain.x).toBeGreaterThan(her.x);
+
+  const bangles = page.getByTestId('counter-right').getByTestId('tray-bg-navaratna');
   await expect(bangles).toHaveAttribute('data-wear', 'photo');
+  await bangles.scrollIntoViewIfNeeded();
   await bangles.click();
   await expect(page.getByTestId('dress-photo')).toHaveAttribute('data-look', 'maroon-temple');
   await page.getByTestId('dress-photo-back').click();

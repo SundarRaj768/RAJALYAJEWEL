@@ -1,6 +1,6 @@
 import { AnimatePresence, motion } from 'framer-motion';
 import { useLayoutEffect, useMemo, useRef, useState } from 'react';
-import type { MouseEvent } from 'react';
+import type { MouseEvent, ReactNode } from 'react';
 import { Camera, Check, Footprints, RotateCcw, ShoppingBag, X } from 'lucide-react';
 import { categories, getProduct, products } from '../data/catalog';
 import { useCatalogueVersion } from '../data/useCatalogue';
@@ -46,10 +46,23 @@ function centreOf(ops: DrawOp[]) {
 
 interface Flight { key: number; productId: string; src: string; from: DOMRect; to: { x: number; y: number; size: number } }
 
+/** Where each kind of piece is displayed: rings on the left, chains on the right, the rest on the counters below. */
+type Place = 'rings' | 'necklaces' | 'counterLeft' | 'counterRight';
+function placeOf(category: string): Place {
+  if (category === 'rings') return 'rings';
+  if (category === 'necklaces') return 'necklaces';
+  if (category === 'earrings' || category === 'bridal') return 'counterLeft';
+  return 'counterRight'; // bangles, bracelets and any kind the owner adds later
+}
+
+/** Width / height of the centre arch the model stands in (taller on a phone, where the column is narrow). */
+const archAspect = (w: number) => (w < 320 ? 0.56 : 0.64);
+
 /**
- * The first screen: the model, full size, and every piece of jewellery in a tray below.
- * Tapping a piece flies it onto her; tapping it again takes it off. A styling preview
- * drawn from each piece's try-on image, not a photograph of her wearing it.
+ * The first screen: a showroom with the model standing in the centre arch.
+ * Rings are displayed in the vitrine on the left, chains on the right, the other
+ * pieces on the counters below. Tapping a piece flies it onto her; tapping it
+ * again takes it off. A styling preview drawn from each piece's try-on image.
  */
 export function DressStage({ revealed, onWalk }: { revealed: boolean; onWalk: () => void }) {
   useCatalogueVersion();
@@ -66,33 +79,31 @@ export function DressStage({ revealed, onWalk }: { revealed: boolean; onWalk: ()
   const [photo, setPhoto] = useState<{ look: string; productId: string } | null>(null);
   const [flight, setFlight] = useState<Flight | null>(null);
   const [landed, setLanded] = useState<{ key: number; x: number; y: number } | null>(null);
-  const [filter, setFilter] = useState<string>('all');
 
-  // the photo is as tall as the stage, centred on her face (cropped at the sides on a phone)
-  const stageRef = useRef<HTMLDivElement>(null);
+  // the arch fills the centre column; her photo fills the arch, centred on her face
+  const cellRef = useRef<HTMLDivElement>(null);
+  const archRef = useRef<HTMLDivElement>(null);
   const frameRef = useRef<HTMLDivElement>(null);
-  const [box, setBox] = useState({ w: 0, h: 0 });
+  const [cell, setCell] = useState({ w: 0, h: 0 });
   useLayoutEffect(() => {
-    const el = stageRef.current;
+    const el = cellRef.current;
     if (!el) return;
-    const measure = () => setBox({ w: el.clientWidth, h: el.clientHeight });
+    const measure = () => setCell({ w: el.clientWidth, h: el.clientHeight });
     measure();
     const ro = new ResizeObserver(measure);
     ro.observe(el);
     return () => ro.disconnect();
   }, []);
-  const fh = box.h, fw = (fh * preview.width) / preview.height;
+  const ratio = archAspect(cell.w);
+  const aw = Math.min(cell.w, cell.h * ratio), ah = aw / ratio;
+  const fh = ah, fw = (fh * preview.width) / preview.height;
   const faceX = previewPhoto.face?.x ?? 0.5;
-  const left = fw > box.w ? Math.min(0, Math.max(box.w - fw, box.w / 2 - faceX * fw)) : (box.w - fw) / 2;
+  const left = fw > aw ? Math.min(0, Math.max(aw - fw, aw / 2 - faceX * fw)) : (aw - fw) / 2;
 
   const order = categories.map((c) => c.id);
   const all = [...products].sort((a, b) => order.indexOf(a.category) - order.indexOf(b.category));
-  const list = filter === 'all' ? all : filter === 'new' ? all.filter((p) => p.newArrival) : all.filter((p) => p.category === filter);
-  const chips = [
-    { id: 'all', label: 'All' },
-    ...categories.filter((c) => products.some((p) => p.category === c.id)).map((c) => ({ id: c.id, label: c.name.replace(' Collections', '') })),
-    ...(products.some((p) => p.newArrival) ? [{ id: 'new', label: 'New' }] : []),
-  ];
+  const at = (place: Place) => all.filter((p) => placeOf(p.category) === place);
+  const label = (ids: string[]) => ids.map((id) => categories.find((c) => c.id === id)?.name.replace(' Collections', '') ?? id).join(' · ');
 
   const tap = (p: Product, e: MouseEvent<HTMLButtonElement>) => {
     setCurrent(p.id);
@@ -108,7 +119,7 @@ export function DressStage({ revealed, onWalk }: { revealed: boolean; onWalk: ()
         const c = centreOf(ops);
         setFlight({
           key: Date.now(), productId: p.id, src: ops[0].src, from: img,
-          to: { x: frame.left + c.x * frame.width, y: frame.top + c.y * frame.height, size: Math.max(36, c.w * frame.width) },
+          to: { x: frame.left + c.x * frame.width, y: frame.top + c.y * frame.height, size: Math.max(30, c.w * frame.width) },
         });
       }
       return;
@@ -118,119 +129,89 @@ export function DressStage({ revealed, onWalk }: { revealed: boolean; onWalk: ()
     else openDetail(p.id);
   };
   const piece = current ? getProduct(current) : undefined;
+  const tile = (p: Product, size: 'sm' | 'md') => <PieceTile key={p.id} p={p} on={worn.includes(p.id)} size={size} onTap={tap} />;
 
   return (
-    <section id="showroom" aria-label="Virtual showroom" data-testid="dress-stage" className="relative flex h-[100svh] min-h-[600px] flex-col overflow-hidden bg-night pt-16 md:pt-20">
-      {/* the stage: her photo, the pieces she wears, and the flight in */}
-      <div ref={stageRef} className="relative min-h-0 flex-1 overflow-hidden">
-        <img src={asset(preview.blur)} alt="" aria-hidden="true" className="absolute inset-0 h-full w-full scale-110 object-cover opacity-60 blur-2xl" />
-        <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_50%_20%,rgba(255,226,170,0.18),transparent_65%)]" />
-        {box.h > 0 && (
-          <motion.div
-            ref={frameRef}
-            data-testid="dress-frame"
-            className="absolute top-0"
-            style={{ left, width: fw, height: fh, WebkitMaskImage: fw < box.w ? 'linear-gradient(90deg,transparent,#000 9%,#000 91%,transparent)' : undefined, maskImage: fw < box.w ? 'linear-gradient(90deg,transparent,#000 9%,#000 91%,transparent)' : undefined }}
-            initial={{ opacity: 0, scale: 1.03 }}
-            animate={revealed ? { opacity: 1, scale: 1, transition: { duration: reduced ? 0 : 1.1, ease: [0.22, 1, 0.36, 1] } } : {}}
-          >
-            <img src={asset(preview.medium || preview.image)} alt={worn.length ? 'The model wearing the pieces you chose (a styling preview)' : 'The model, ready to wear the pieces you choose'} className="absolute inset-0 h-full w-full select-none" draggable={false} />
-            <AnimatePresence>
-              {worn.map((id) => <WornPiece key={id} productId={id} delay={flight?.productId === id ? FLY - 0.1 : 0} animate={!reduced} />)}
-            </AnimatePresence>
-          </motion.div>
+    <section id="showroom" aria-label="Virtual showroom" data-testid="dress-stage" className="relative flex h-[100svh] min-h-[620px] flex-col overflow-hidden bg-night pt-16 md:pt-20">
+      {/* the room: wall, arches and floor */}
+      <img src={asset('images/showroom/wall.webp')} alt="" aria-hidden="true" draggable={false} className="absolute inset-0 h-full w-full object-cover" fetchPriority="high" />
+      <img src={asset('images/showroom/floor.webp')} alt="" aria-hidden="true" draggable={false} className="absolute inset-0 h-full w-full object-cover" />
+      <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_50%_35%,rgba(255,236,200,0.25),transparent_60%)]" />
+
+      <h1 className="sr-only">Step inside {site.name}</h1>
+
+      <motion.div className="relative z-10 grid min-h-0 flex-1 grid-cols-[72px_minmax(0,1fr)_72px] gap-2 px-2 pt-2 md:grid-cols-[minmax(170px,240px)_minmax(0,auto)_minmax(170px,240px)] md:justify-center md:gap-8 md:px-[4vw] md:pt-16"
+        initial={{ opacity: 0 }} animate={revealed ? { opacity: 1, transition: { duration: reduced ? 0 : 0.9 } } : {}}>
+        <Vitrine testId="vitrine-rings" title={label(['rings'])} side="left">{at('rings').map((p) => tile(p, 'sm'))}</Vitrine>
+
+        {/* centre: she stands in the arch */}
+        <div ref={cellRef} className="relative flex min-h-0 min-w-0 items-end justify-center md:w-[min(42vw,calc((100svh-330px)*0.64))]">
+          {aw > 0 && (
+            <div ref={archRef} className="relative overflow-hidden rounded-t-full border-[3px] border-b-0 border-[#c9a45c] bg-[#1d3b33] shadow-[0_0_0_6px_rgba(255,248,235,0.7),0_20px_50px_rgba(60,40,20,0.35)]" style={{ width: aw, height: ah }}>
+              <motion.div ref={frameRef} data-testid="dress-frame" className="absolute top-0" style={{ left, width: fw, height: fh }}
+                initial={{ opacity: 0, scale: 1.04 }} animate={revealed ? { opacity: 1, scale: 1, transition: { duration: reduced ? 0 : 1.1, ease: [0.22, 1, 0.36, 1] } } : {}}>
+                <img src={asset(preview.medium || preview.image)} alt={worn.length ? 'The model wearing the pieces you chose (a styling preview)' : 'The model, ready to wear the pieces you choose'} className="absolute inset-0 h-full w-full select-none" draggable={false} />
+                <AnimatePresence>
+                  {worn.map((id) => <WornPiece key={id} productId={id} delay={flight?.productId === id ? FLY - 0.1 : 0} animate={!reduced} />)}
+                </AnimatePresence>
+              </motion.div>
+
+              {/* a piece with no try-on image yet: the real photo of her wearing it */}
+              <AnimatePresence>
+                {photo && (
+                  <motion.div key={photo.look} className="absolute inset-0 z-10 bg-night" data-testid="dress-photo" data-look={photo.look}
+                    initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: reduced ? 0 : 0.5 }}>
+                    <ModelStage photo={photo.look} focus={photo.productId} reducedMotion={reduced} fit="cover" size="md" headroom className="h-full w-full" />
+                    <button type="button" onClick={() => setPhoto(null)} data-testid="dress-photo-back" aria-label="Back to dressing her"
+                      className="absolute bottom-2 left-1/2 inline-flex min-h-9 -translate-x-1/2 items-center gap-1 whitespace-nowrap rounded-full border border-gold/60 bg-night/85 px-3 text-[11px] text-on-night">
+                      <Camera size={13} aria-hidden="true" /> Real photo <X size={13} aria-hidden="true" />
+                    </button>
+                  </motion.div>
+                )}
+              </AnimatePresence>
+              {landed && !reduced && <Sparkle key={landed.key} x={landed.x} y={landed.y} />}
+              <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_50%_0%,rgba(255,236,200,0.16),transparent_60%)]" />
+            </div>
+          )}
+        </div>
+
+        <Vitrine testId="vitrine-necklaces" title={label(['necklaces'])} side="right">{at('necklaces').map((p) => tile(p, 'sm'))}</Vitrine>
+      </motion.div>
+
+      {/* counters below: earrings and sets on the left, bangles, bracelets and the rest on the right */}
+      <div className="relative z-10 grid grid-cols-2 gap-2 px-2 pt-2 md:gap-8 md:px-[4vw]">
+        <Counter testId="counter-left" title={label(['earrings', 'bridal'])}>{at('counterLeft').map((p) => tile(p, 'md'))}</Counter>
+        <Counter testId="counter-right" title={label([...new Set(at('counterRight').map((p) => p.category))])}>{at('counterRight').map((p) => tile(p, 'md'))}</Counter>
+      </div>
+
+      {/* what she is wearing, and what to do with it */}
+      <div className="relative z-10 flex min-h-12 items-center gap-2 bg-night/90 px-3 pb-[max(env(safe-area-inset-bottom),6px)] pt-1.5 md:px-[4vw]">
+        {piece ? (
+          <p className="min-w-0 flex-1 truncate text-[12.5px] text-on-night" data-testid="dress-current">
+            <span className="font-medium">{piece.name}</span> <span className="text-gold-light">· {formatPrice(piece.price)}</span>
+            <button type="button" onClick={() => openDetail(piece.id)} className="ml-2 text-[12px] text-gold-light underline underline-offset-2">Details</button>
+          </p>
+        ) : <p className="min-w-0 flex-1 truncate text-[12px] text-on-night/70" data-testid="dress-hint"><span className="hidden font-serif text-[15px] text-on-night md:inline">Step inside {site.name} · </span>Tap any piece and she wears it · a styling preview</p>}
+        {worn.length > 0 && (
+          <>
+            <button type="button" data-testid="dress-add-look" onClick={() => addLook('Showroom look', worn)} aria-label="Add the look to the bag"
+              className="inline-flex min-h-9 items-center gap-1 rounded-full bg-gold px-3 text-[12px] font-medium text-night">
+              <ShoppingBag size={14} aria-hidden="true" /> <span className="hidden sm:inline">Add look</span>
+            </button>
+            <button type="button" data-testid="dress-clear" onClick={() => { resetLook(); setPhoto(null); }} aria-label="Take everything off"
+              className="grid h-9 w-9 place-items-center rounded-full border border-on-night/30 text-on-night">
+              <RotateCcw size={14} aria-hidden="true" />
+            </button>
+          </>
         )}
-
-        {/* a piece with no try-on image yet: the real photo of her wearing it */}
-        <AnimatePresence>
-          {photo && (
-            <motion.div key={photo.look} className="absolute inset-0 z-10 bg-night" data-testid="dress-photo" data-look={photo.look}
-              initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: reduced ? 0 : 0.5 }}>
-              <ModelStage photo={photo.look} focus={photo.productId} reducedMotion={reduced} fit="cover" size="md" headroom className="h-full w-full" />
-              <button type="button" onClick={() => setPhoto(null)} data-testid="dress-photo-back"
-                className="absolute left-1/2 top-3 inline-flex min-h-10 -translate-x-1/2 items-center gap-1.5 rounded-full border border-gold/60 bg-night/85 px-4 text-[12px] text-on-night">
-                <Camera size={14} aria-hidden="true" /> Real photo · back to dressing her <X size={14} aria-hidden="true" />
-              </button>
-            </motion.div>
-          )}
-        </AnimatePresence>
-
-        {landed && !reduced && <Sparkle key={landed.key} x={landed.x} y={landed.y} />}
-
-        <div className="pointer-events-none absolute inset-x-0 bottom-0 h-36 bg-gradient-to-t from-night via-night/60 to-transparent" />
-        <motion.div initial={{ opacity: 0, y: 12 }} animate={revealed ? { opacity: 1, y: 0, transition: { delay: reduced ? 0 : 0.9, duration: 0.7 } } : {}}
-          className="pointer-events-none absolute bottom-3 left-4 right-4 flex items-end justify-between gap-3 md:bottom-6 md:left-[5vw] md:right-[5vw]">
-          <div className="min-w-0 max-w-[62%]">
-            <p className="eyebrow">The virtual atelier</p>
-            <h1 className="font-serif text-[24px] leading-[1.05] text-on-night md:text-[clamp(34px,3.4vw,50px)]">Step inside {site.name}</h1>
-            <p className="mt-1 text-[12px] text-on-night/75 md:text-[14px]" data-testid="dress-hint">
-              {worn.length ? 'Tap a piece again to take it off.' : 'Tap any piece below and she wears it.'} A styling preview.
-            </p>
-          </div>
-          <div className="pointer-events-auto flex flex-col items-end gap-2">
-            <span className="md:hidden"><MirrorButton short className="min-h-10 px-3 text-[12px]" /></span>
-            <span className="hidden md:block"><MirrorButton className="min-h-10 px-3 text-[12px]" /></span>
-            <button type="button" onClick={onWalk} data-testid="view-room"
-              className="inline-flex min-h-10 items-center gap-1.5 whitespace-nowrap rounded-full border border-on-night/30 bg-night/80 px-3 text-[12px] text-on-night hover:border-gold hover:text-gold-light">
-              <Footprints size={14} aria-hidden="true" /> Walk the showroom
-            </button>
-          </div>
-        </motion.div>
+        <MirrorButton iconOnly />
+        <button type="button" onClick={onWalk} data-testid="view-room" aria-label="Walk the showroom" title="Walk the showroom"
+          className="grid h-9 w-9 place-items-center rounded-full border border-on-night/30 text-on-night hover:border-gold">
+          <Footprints size={15} aria-hidden="true" />
+        </button>
       </div>
 
-      {/* the tray: every piece in the shop, newest uploads included */}
-      <div className="relative z-10 border-t border-gold/20 bg-night/95 pb-[max(env(safe-area-inset-bottom),10px)] pt-2" data-testid="dress-tray">
-        <div className="flex min-h-9 items-center gap-2 px-4 md:px-[5vw]">
-          {piece ? (
-            <p className="min-w-0 flex-1 truncate text-[13px] text-on-night" data-testid="dress-current">
-              <span className="font-medium">{piece.name}</span> <span className="text-gold-light">· {formatPrice(piece.price)}</span>
-              <button type="button" onClick={() => openDetail(piece.id)} className="ml-2 text-[12px] text-gold-light underline underline-offset-2">Details</button>
-            </p>
-          ) : <p className="flex-1 text-[12px] text-on-night/60">{list.length} pieces · scroll and tap</p>}
-          {worn.length > 0 && (
-            <>
-              <button type="button" data-testid="dress-add-look" onClick={() => addLook('Showroom look', worn)}
-                className="inline-flex min-h-9 items-center gap-1 rounded-full bg-gold px-3 text-[12px] font-medium text-night">
-                <ShoppingBag size={14} aria-hidden="true" /> Add look
-              </button>
-              <button type="button" data-testid="dress-clear" onClick={() => { resetLook(); setPhoto(null); }} aria-label="Take everything off"
-                className="inline-flex min-h-9 items-center gap-1 rounded-full border border-on-night/30 px-3 text-[12px] text-on-night">
-                <RotateCcw size={13} aria-hidden="true" /> Clear
-              </button>
-            </>
-          )}
-        </div>
-        <div className="no-scrollbar mt-1 flex gap-2 overflow-x-auto px-4 md:justify-center md:px-[5vw]" role="tablist" aria-label="Kinds of jewellery">
-          {chips.map((c) => (
-            <button key={c.id} type="button" role="tab" aria-selected={filter === c.id} onClick={() => setFilter(c.id)}
-              className={`shrink-0 rounded-full border px-3 py-1 text-[12px] ${filter === c.id ? 'border-gold bg-gold/20 text-gold-light' : 'border-on-night/20 text-on-night/80'}`}>
-              {c.label}
-            </button>
-          ))}
-        </div>
-        <ul className="no-scrollbar mt-2 flex snap-x snap-mandatory gap-3 overflow-x-auto scroll-smooth px-[max(1rem,calc(50%-44px))] pb-1 md:px-[max(5vw,calc(50%-44px))]" aria-label="Jewellery">
-          {list.map((p) => {
-            const on = worn.includes(p.id);
-            const canWear = wearable(p.id);
-            return (
-              <li key={p.id} className="w-[84px] shrink-0 snap-center">
-                <button type="button" onClick={(e) => tap(p, e)} aria-pressed={on} data-testid={`tray-${p.id}`} data-wear={canWear ? 'on-model' : p.overlay ? 'photo' : 'details'}
-                  aria-label={`${p.name}${on ? ', she is wearing it' : canWear ? ', put it on her' : p.overlay ? ', see her photo wearing it' : ', see details'}`}
-                  className="group flex w-full flex-col items-center gap-1 outline-none">
-                  <span className={`relative block h-[72px] w-[72px] overflow-hidden rounded-full border-2 transition-transform duration-300 group-active:scale-95 ${on ? 'border-gold shadow-[0_0_18px_rgba(212,175,55,0.55)]' : 'border-on-night/15 group-hover:border-gold/60'}`}>
-                    <img src={asset(p.thumb)} alt="" loading="lazy" draggable={false} className="h-full w-full object-cover" />
-                    {on && <span className="absolute right-0.5 top-0.5 grid h-5 w-5 place-items-center rounded-full bg-gold text-night"><Check size={12} aria-hidden="true" /></span>}
-                    {!canWear && p.overlay && <span className="absolute bottom-0.5 left-1/2 grid h-5 w-5 -translate-x-1/2 place-items-center rounded-full bg-night/80 text-on-night"><Camera size={11} aria-hidden="true" /></span>}
-                  </span>
-                  <span className="line-clamp-2 text-center text-[10.5px] leading-tight text-on-night/80">{p.name}</span>
-                </button>
-              </li>
-            );
-          })}
-        </ul>
-      </div>
-
-      {/* the piece flying from the tray onto her */}
+      {/* the piece flying from its display onto her */}
       <AnimatePresence>
         {flight && (
           <motion.img
@@ -243,20 +224,71 @@ export function DressStage({ revealed, onWalk }: { revealed: boolean; onWalk: ()
             initial={{ x: flight.from.left, y: flight.from.top, width: flight.from.width, height: flight.from.height, opacity: 1, rotate: -8 }}
             animate={{
               x: [flight.from.left, (flight.from.left + flight.to.x - flight.to.size / 2) / 2, flight.to.x - flight.to.size / 2],
-              y: [flight.from.top, Math.min(flight.from.top, flight.to.y) - 80, flight.to.y - flight.to.size / 2],
+              y: [flight.from.top, Math.min(flight.from.top, flight.to.y) - 70, flight.to.y - flight.to.size / 2],
               width: flight.to.size, height: flight.to.size, rotate: 0, opacity: [1, 1, 0],
               transition: { duration: FLY, ease: [0.45, 0, 0.2, 1], opacity: { duration: FLY, times: [0, 0.8, 1] } },
             }}
             exit={{ opacity: 0 }}
             onAnimationComplete={() => {
-              const s = stageRef.current?.getBoundingClientRect();
-              if (s) setLanded({ key: flight.key, x: flight.to.x - s.left, y: flight.to.y - s.top });
+              const a = archRef.current?.getBoundingClientRect();
+              if (a) setLanded({ key: flight.key, x: flight.to.x - a.left, y: flight.to.y - a.top });
               setFlight(null);
             }}
           />
         )}
       </AnimatePresence>
     </section>
+  );
+}
+
+/** A round piece on a shelf. */
+function PieceTile({ p, on, size, onTap }: { p: Product; on: boolean; size: 'sm' | 'md'; onTap: (p: Product, e: MouseEvent<HTMLButtonElement>) => void }) {
+  const canWear = wearable(p.id);
+  const d = size === 'sm' ? 'h-[54px] w-[54px] md:h-[64px] md:w-[64px]' : 'h-[50px] w-[50px] md:h-[60px] md:w-[60px]';
+  return (
+    <button type="button" onClick={(e) => onTap(p, e)} aria-pressed={on} data-testid={`tray-${p.id}`} data-wear={canWear ? 'on-model' : p.overlay ? 'photo' : 'details'}
+      aria-label={`${p.name}${on ? ', she is wearing it' : canWear ? ', put it on her' : p.overlay ? ', see her photo wearing it' : ', see details'}`}
+      title={p.name}
+      className="group flex shrink-0 snap-start flex-col items-center gap-1 outline-none">
+      <span className={`relative block ${d} overflow-hidden rounded-full border-2 bg-white shadow-[0_4px_10px_rgba(80,50,20,0.25)] transition-transform duration-300 group-hover:-translate-y-0.5 group-active:scale-95 ${on ? 'border-gold shadow-[0_0_16px_rgba(212,175,55,0.75)]' : 'border-white/80 group-hover:border-gold/70'}`}>
+        <img src={asset(p.thumb)} alt="" loading="lazy" draggable={false} className="h-full w-full object-cover" />
+        {on && <span className="absolute right-0 top-0 grid h-4 w-4 place-items-center rounded-full bg-gold text-night"><Check size={10} aria-hidden="true" /></span>}
+        {!canWear && p.overlay && <span className="absolute bottom-0 left-1/2 grid h-4 w-4 -translate-x-1/2 place-items-center rounded-full bg-night/80 text-on-night"><Camera size={9} aria-hidden="true" /></span>}
+      </span>
+      <span className="hidden w-[76px] truncate text-center text-[10.5px] text-ink/80 md:block">{p.name}</span>
+    </button>
+  );
+}
+
+/** A glass vitrine with gold shelves and a dark base, standing beside the arch. */
+function Vitrine({ title, side, testId, children }: { title: string; side: 'left' | 'right'; testId: string; children: ReactNode }) {
+  return (
+    <div className="flex min-h-0 flex-col" data-testid={testId} data-side={side}>
+      <p className="mb-1 truncate text-center text-[10px] font-medium uppercase tracking-[0.06em] text-ink/70 md:text-[12px] md:tracking-[0.18em]">{title}</p>
+      <div className="relative min-h-0 flex-1 overflow-hidden rounded-t-[14px] border-2 border-b-0 border-[#c9a45c] bg-[linear-gradient(160deg,rgba(255,250,244,0.92),rgba(246,226,222,0.85))] shadow-[inset_0_0_24px_rgba(255,255,255,0.8),0_10px_30px_rgba(60,40,20,0.25)]">
+        <div className="no-scrollbar grid h-full snap-y snap-proximity auto-rows-max grid-cols-1 justify-items-center gap-y-3 overflow-y-auto px-1 py-3 md:grid-cols-2 md:gap-x-2 md:px-3
+          [background-image:repeating-linear-gradient(to_bottom,transparent_0,transparent_68px,rgba(201,164,92,0.9)_68px,rgba(201,164,92,0.9)_70px)] md:[background-image:repeating-linear-gradient(to_bottom,transparent_0,transparent_96px,rgba(201,164,92,0.9)_96px,rgba(201,164,92,0.9)_98px)] [background-attachment:local]">
+          {children}
+        </div>
+        <span className="pointer-events-none absolute inset-y-0 left-[18%] w-[10%] bg-gradient-to-r from-transparent via-white/40 to-transparent" aria-hidden="true" />
+      </div>
+      <div className="h-7 rounded-b-[6px] border-2 border-t-0 border-[#c9a45c] bg-[linear-gradient(180deg,#3b2a1e,#20160f)] md:h-10" aria-hidden="true">
+        <span className="mx-auto mt-2.5 block h-1.5 w-1.5 rounded-full bg-[#d8b26a] md:mt-4" />
+      </div>
+    </div>
+  );
+}
+
+/** A low glass counter with pieces laid on top. */
+function Counter({ title, testId, children }: { title: string; testId: string; children: ReactNode }) {
+  return (
+    <div data-testid={testId} className="min-w-0">
+      <p className="mb-1 truncate px-1 text-[10px] font-medium uppercase tracking-[0.18em] text-ink/70 md:text-[12px]">{title}</p>
+      <div className="overflow-hidden rounded-t-[10px] border-2 border-b-0 border-[#c9a45c] bg-[linear-gradient(180deg,rgba(255,250,244,0.95),rgba(242,222,218,0.9))] shadow-[0_8px_24px_rgba(60,40,20,0.2)]">
+        <div className="no-scrollbar flex snap-x snap-proximity gap-2 overflow-x-auto px-2 py-2 md:gap-3 md:px-3">{children}</div>
+      </div>
+      <div className="h-4 rounded-b-[4px] border-2 border-t-0 border-[#c9a45c] bg-[linear-gradient(180deg,#3b2a1e,#20160f)] md:h-6" aria-hidden="true" />
+    </div>
   );
 }
 
