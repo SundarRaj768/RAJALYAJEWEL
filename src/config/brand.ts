@@ -3,9 +3,8 @@
  * Replace these placeholder values once the business details are final.
  */
 export const brand = {
-  /** Temporary name until the real business name is provided. */
-  name: 'Aurum & Ivory',
-  shortName: 'A&I',
+  name: 'Rajalya Jewel',
+  shortName: 'RJ',
   tagline: 'Heirloom jewellery, crafted by hand',
   logo: 'logo.svg',
   colors: {

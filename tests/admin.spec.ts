@@ -177,7 +177,7 @@ test('owner changes the theme and the website follows', async ({ page }) => {
   await signIn(page, 'owner');
   await page.getByRole('link', { name: 'Branding & theme' }).click();
   await page.getByTestId('preset-mint-pearl').click();
-  await page.getByLabel('Name shown on the website').fill('Aurum & Ivory Jewels');
+  await page.getByLabel('Name shown on the website').fill('Rajalya Jewel Chennai');
   await page.getByRole('button', { name: 'Save & publish' }).click();
   expect(await toast(page)).toContain('Saved');
   await page.screenshot({ path: 'screenshots/admin-branding.png' });
@@ -185,7 +185,7 @@ test('owner changes the theme and the website follows', async ({ page }) => {
   await page.goto('/?skipintro#/');
   // Mint Pearl accent (src/theme/presets.ts); the default Blush Pearl accent is #d9849f
   await expect.poll(() => page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--t-gold').trim())).toBe('#5fae96');
-  await expect(page.locator('header').getByText('Aurum & Ivory Jewels')).toBeVisible();
+  await expect(page.locator('header').getByText('Rajalya Jewel Chennai')).toBeVisible();
 });
 
 test('owner manages categories, collections, users and sees the audit trail', async ({ page }) => {

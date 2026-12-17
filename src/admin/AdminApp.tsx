@@ -63,7 +63,7 @@ const write = (k: string, v: string) => { try { localStorage.setItem(k, v); } ca
 export default function AdminApp() {
   const [mode, setMode] = useState<'light' | 'dark'>(() => (read(MODE_KEY) === 'dark' ? 'dark' : 'light'));
   useEffect(() => {
-    document.title = 'Admin · Aurum & Ivory';
+    document.title = 'Admin · Rajalya Jewel';
     const meta = document.querySelector('meta[name="robots"]') ?? Object.assign(document.head.appendChild(document.createElement('meta')), { name: 'robots' });
     meta.setAttribute('content', 'noindex, nofollow');
   }, []);
@@ -132,7 +132,7 @@ function Shell({ mode, onMode }: { mode: 'light' | 'dark'; onMode: (m: 'light' |
     <nav aria-label="Admin" className="flex h-full flex-col gap-1 p-3">
       <a href={href('dashboard')} className={`mb-3 flex items-center gap-2 px-2 py-2 ${collapsed ? 'justify-center' : ''}`}>
         <span className="grid h-9 w-9 place-items-center rounded-xl bg-a-accent-soft text-a-accent"><Gem size={18} /></span>
-        {!collapsed && <span className="font-serif text-[20px] leading-none">Aurum &amp; Ivory<span className="block text-[10.5px] tracking-[0.2em] text-a-muted uppercase">Admin</span></span>}
+        {!collapsed && <span className="font-serif text-[20px] leading-none">Rajalya Jewel<span className="block text-[10.5px] tracking-[0.2em] text-a-muted uppercase">Admin</span></span>}
       </a>
       {items.map(({ key, label, icon: Icon }) => {
         const active = route.section === key;

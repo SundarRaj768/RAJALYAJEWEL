@@ -40,7 +40,7 @@ export function Login() {
     <div className="grid min-h-svh place-items-center px-4 py-10">
       <div className="w-full max-w-[420px]">
         <div className="mb-6 text-center">
-          <p className="text-[11px] tracking-[0.3em] text-a-accent uppercase">Aurum &amp; Ivory</p>
+          <p className="text-[11px] tracking-[0.3em] text-a-accent uppercase">Rajalya Jewel</p>
           <h1 className="mt-2 font-serif text-[38px] leading-tight">Store admin</h1>
           <p className="mt-1 text-[13.5px] text-a-muted">Staff sign-in. Accounts are created by the owner; there is no public sign-up.</p>
         </div>
