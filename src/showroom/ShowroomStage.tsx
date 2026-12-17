@@ -5,6 +5,7 @@ import type { Viewport } from './layout';
 import { DisplayCase } from './DisplayCase';
 import { categoryName } from '../data/catalog';
 import { asset } from '../utils/format';
+import { watchTilt } from './tilt';
 import type { CategoryId } from '../types';
 
 interface Props {
@@ -15,6 +16,8 @@ interface Props {
   /** where the focused display sits on screen (fraction of the viewport) */
   focusAt: { x: number; y: number };
   parallax: boolean;
+  /** phones: the device's tilt moves the layers (on only after the visitor allows it) */
+  tilt?: boolean;
   reducedMotion: boolean;
   /** false while the intro covers the showroom */
   revealed: boolean;
@@ -25,7 +28,7 @@ interface Props {
  * "camera" that GSAP moves between displays. Layers sit at different
  * depths so pointer movement gives a gentle parallax.
  */
-export function ShowroomStage({ category, onSelect, wearId = null, focusAt, parallax, reducedMotion, revealed }: Props) {
+export function ShowroomStage({ category, onSelect, wearId = null, focusAt, parallax, tilt = false, reducedMotion, revealed }: Props) {
   const rootRef = useRef<HTMLDivElement>(null);
   const cameraRef = useRef<HTMLDivElement>(null);
   const layerRefs = useRef<Record<string, HTMLDivElement | null>>({});
@@ -98,6 +101,18 @@ export function ShowroomStage({ category, onSelect, wearId = null, focusAt, para
       }
     }
   }, [category, wearId, vp, focusAt.x, focusAt.y, reducedMotion]);
+
+  // tilt parallax (phones): the same layers, moved by how the phone is held
+  useEffect(() => {
+    if (!tilt || reducedMotion) return;
+    const depths: Record<string, number> = { room: 10, displays: 22, model: 28, front: 52 };
+    const movers = Object.entries(depths).map(([k, d]) => {
+      const node = layerRefs.current[k];
+      return node ? { d, x: gsap.quickTo(node, 'x', { duration: 0.9, ease: 'power3' }), y: gsap.quickTo(node, 'y', { duration: 0.9, ease: 'power3' }) } : null;
+    });
+    const stop = watchTilt(({ x, y }) => movers.forEach((m) => { if (m) { m.x(-x * m.d); m.y(-y * m.d * 0.5); } }));
+    return () => { stop(); movers.forEach((m) => { if (m) { m.x(0); m.y(0); } }); };
+  }, [tilt, reducedMotion]);
 
   // pointer parallax (desktop only)
   useEffect(() => {

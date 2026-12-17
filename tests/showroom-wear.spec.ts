@@ -46,3 +46,19 @@ test('magic mirror: the arch glints and the live try-on opens, asking before the
   await expect(page.getByTestId('camera-notice')).toBeVisible();
   await expect(page.getByTestId('camera-live')).toHaveCount(0);
 });
+
+test('phones: tilting moves the showroom layers, and it can be turned off', async ({ page, viewport }) => {
+  test.skip((viewport?.width ?? 1440) >= 900, 'phone showroom');
+  await page.goto('/?skipintro#/');
+  const toggle = page.getByTestId('tilt-toggle');
+  await expect(toggle).toHaveAttribute('aria-pressed', 'true');
+  const front = page.getByTestId('showroom-stage').locator('img[src*="foreground"]').locator('..');
+  const tiltTo = (gamma: number) => page.evaluate((g) => {
+    window.dispatchEvent(Object.assign(new Event('deviceorientation'), { alpha: 0, beta: 40, gamma: g }));
+  }, gamma);
+  await tiltTo(0);
+  await tiltTo(10);
+  await expect.poll(() => front.evaluate((el) => getComputedStyle(el).transform)).not.toBe('none');
+  await toggle.click();
+  await expect(toggle).toHaveAttribute('aria-pressed', 'false');
+});

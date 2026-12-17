@@ -9,6 +9,33 @@ import { useDeviceProfile } from '../hooks/useDeviceProfile';
 import { fadeUp, stagger } from '../animations/motion';
 import { useSiteSettings } from '../state/siteSettings';
 import { MirrorButton } from './MirrorButton';
+import { useEffect, useState } from 'react';
+import { Move3d } from 'lucide-react';
+import { askTilt, tiltAvailable, tiltNeedsPermission } from './tilt';
+import { safeStorage } from '../utils/format';
+
+const TILT_KEY = 'ai-showroom-tilt';
+/** Tilt is on by default where the browser allows it without asking (Android); iPhone asks once on a tap. */
+function useTilt(enabled: boolean) {
+  const [on, setOn] = useState(false);
+  useEffect(() => {
+    if (!enabled || !tiltAvailable()) return;
+    const saved = safeStorage('local')?.getItem(TILT_KEY);
+    if (saved === 'off') return;
+    // where no question is needed it simply starts; iPhone and iPad refuse without a tap, so it waits for one
+    if (!tiltNeedsPermission()) { setOn(true); return; }
+    let live = true;
+    askTilt().then((ok) => { if (live && ok) setOn(true); }).catch(() => {});
+    return () => { live = false; };
+  }, [enabled]);
+  const toggle = async () => {
+    if (on) { setOn(false); safeStorage('local')?.setItem(TILT_KEY, 'off'); return; }
+    const ok = await askTilt();
+    setOn(ok);
+    safeStorage('local')?.setItem(TILT_KEY, ok ? 'on' : 'off');
+  };
+  return { on, toggle, available: enabled && tiltAvailable() };
+}
 
 export function Showroom({ revealed }: { revealed: boolean }) {
   const site = useSiteSettings();
@@ -16,6 +43,7 @@ export function Showroom({ revealed }: { revealed: boolean }) {
   const mobile = useIsMobile();
   const reduced = usePrefersReducedMotion();
   const { touch } = useDeviceProfile();
+  const tilt = useTilt(touch && !reduced);
 
   if (mobile) {
     return (
@@ -27,6 +55,7 @@ export function Showroom({ revealed }: { revealed: boolean }) {
             wearId={wearId}
             focusAt={{ x: 0.5, y: 0.52 }}
             parallax={false}
+            tilt={tilt.on}
             reducedMotion={reduced}
             revealed={revealed}
           />
@@ -43,6 +72,13 @@ export function Showroom({ revealed }: { revealed: boolean }) {
             </motion.h1>
           </motion.div>
           {revealed && <MirrorButton className="absolute top-3 right-3 min-h-10 px-3 text-[12px]" />}
+          {revealed && tilt.available && (
+            <button type="button" onClick={() => void tilt.toggle()} aria-pressed={tilt.on} data-testid="tilt-toggle"
+              aria-label={tilt.on ? 'Turn off tilt to look around' : 'Tilt your phone to look around'}
+              className={`absolute top-3 left-3 inline-flex min-h-10 items-center gap-1.5 rounded-full border px-3 text-[12px] backdrop-blur ${tilt.on ? 'border-gold/70 bg-gold/20 text-gold-light' : 'border-on-night/30 bg-night/55 text-on-night'}`}>
+              <Move3d size={15} aria-hidden="true" /> {tilt.on ? 'Tilt on' : 'Tilt to look'}
+            </button>
+          )}
         </div>
         <div className="pt-4">
           <CategoryNav active={category} onSelect={selectCategory} variant="chips" />
@@ -60,6 +96,7 @@ export function Showroom({ revealed }: { revealed: boolean }) {
         wearId={wearId}
         focusAt={{ x: 0.32, y: 0.5 }}
         parallax={!touch}
+        tilt={tilt.on}
         reducedMotion={reduced}
         revealed={revealed}
       />
