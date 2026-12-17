@@ -169,7 +169,7 @@ function ModelFigure({ wearId }: { wearId: string | null }) {
         <div className="absolute inset-x-0 top-0 bottom-[150px]" data-testid="model-figure" data-wearing={wearId ?? ''}>
           {how === 'tryon' && worn
             ? <BrandWear key={worn.id} productId={worn.id} />
-            : <ModelStage photo={photo} focus="full" reducedMotion={reduced} still fit="cover" size="md" className="h-full w-full" />}
+            : <ModelStage photo={photo} focus="full" reducedMotion={reduced} still fit="cover" size="md" headroom className="h-full w-full" />}
         </div>
         {/* warm spotlight from above so the photo sits in the room's light */}
         <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_50%_0%,rgba(255,236,200,0.18),transparent_60%)]" />

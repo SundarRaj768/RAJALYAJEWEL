@@ -27,6 +27,8 @@ interface Props {
   fit?: 'height' | 'cover';
   /** parts of the frame covered by panels; the camera centres pieces in what is left */
   insets?: Insets;
+  /** whole-photo view starts at the top of the photo, so the head is never cut (the showroom arch) */
+  headroom?: boolean;
   /** show tappable hotspots on the pieces in the photo */
   hotspots?: boolean;
   /** products currently in the visitor's look (their hotspots show as selected) */
@@ -57,7 +59,7 @@ const EDGE_FADE = 'linear-gradient(to right, transparent, #000 9%, #000 91%, tra
  * so quick switching interrupts cleanly instead of stacking timelines.
  */
 export function ModelStage({
-  photo, focus = 'full', zoom = 1, reducedMotion, fit = 'cover', insets = NO_INSETS, hotspots = false, worn = [],
+  photo, focus = 'full', zoom = 1, reducedMotion, fit = 'cover', insets = NO_INSETS, hotspots = false, worn = [], headroom = false,
   onHotspot, still = false, backdrop = false, size: imageSize = 'full', className = '', style, onMissing, children, testId,
 }: Props) {
   const config = usePlacements((s) => s.config);
@@ -107,6 +109,7 @@ export function ModelStage({
               size={size}
               fit={fit}
               insets={insets}
+              headroom={headroom}
               animate={!reducedMotion && !still}
               hotspots={hotspots}
               worn={worn}
@@ -214,6 +217,7 @@ interface PhotoProps {
   size: { w: number; h: number };
   fit: 'height' | 'cover';
   insets: Insets;
+  headroom: boolean;
   animate: boolean;
   hotspots: boolean;
   worn: string[];
@@ -221,7 +225,7 @@ interface PhotoProps {
   onMissing?: (photo: string) => void;
 }
 
-function Photo({ id, cfg, src, focus, zoom, size, fit, insets, animate, hotspots, worn, onHotspot, onMissing }: PhotoProps) {
+function Photo({ id, cfg, src, focus, zoom, size, fit, insets, headroom, animate, hotspots, worn, onHotspot, onMissing }: PhotoProps) {
   const camera = useRef<HTMLDivElement>(null);
   const first = useRef(true);
   // a photo fading out must not take clicks meant for the one fading in
@@ -247,6 +251,8 @@ function Photo({ id, cfg, src, focus, zoom, size, fit, insets, animate, hotspots
       let y = cy - top0 - k * target.y * dispH;
       // never open a gap above the photo; in cover mode keep the sides covered too
       if (k * dispH >= H) y = Math.min(y, -top0);
+      // headroom: the top of the photo stays in view (whole head, a little space above it)
+      if (headroom && !piece) y = -top0;
       if (fit === 'cover' && k * dispW >= W) x = Math.min(-left0, Math.max(W - left0 - k * dispW, x));
       return { x, y, scale: k, '--inv': 1 / k };
     };
@@ -256,7 +262,7 @@ function Photo({ id, cfg, src, focus, zoom, size, fit, insets, animate, hotspots
     else gsap.to(el, { ...to, duration: 0.95, ease: 'power3.inOut', overwrite: 'auto' });
     el.dataset.zoom = z.toFixed(2);
     first.current = false;
-  }, [target.x, target.y, target.zoom, zoom, W, H, dispW, dispH, left0, top0, insets.left, insets.right, insets.top, insets.bottom, fit, animate, piece]);
+  }, [target.x, target.y, target.zoom, zoom, W, H, dispW, dispH, left0, top0, insets.left, insets.right, insets.top, insets.bottom, fit, animate, piece, headroom]);
 
   return (
     <div
