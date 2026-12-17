@@ -23,6 +23,16 @@
         var t = JSON.parse(localStorage.getItem('ai-theme-boot') || 'null');
         if (t) for (var k in t) if (/^--t-[a-z0-9-]+$/.test(k) && /^[#a-z0-9(),.% -]+$/i.test(t[k])) document.documentElement.style.setProperty(k, t[k]);
       } catch (e) { document.documentElement.dataset.visit = 'first'; }
+      // if the app has not started after a while (an old copy of the page asking for files an update replaced), load it fresh once
+      setTimeout(function () {
+        if (window.__rjReady || !navigator.onLine) return;
+        try {
+          var last = +sessionStorage.getItem('ai-recover-at') || 0;
+          if (Date.now() - last < 60000) return;
+          sessionStorage.setItem('ai-recover-at', String(Date.now()));
+          location.reload();
+        } catch (e) {}
+      }, 20000);
     </script>
     <style>
       #splash{position:fixed;inset:0;z-index:79;background:var(--t-page,#fff5f8);transition:opacity .6s ease}

@@ -11,6 +11,9 @@ import '@fontsource/manrope/600.css';
 import './styles/index.css';
 import App from './App';
 import { bootCatalogue } from './data/live';
+import { AppErrorBoundary, watchForStaleCode } from './app/recover';
+
+watchForStaleCode();
 
 // The admin portal is a separate bundle, loaded only at #/admin (or /admin).
 const AdminApp = lazy(() => import('./admin/AdminApp'));
@@ -71,9 +74,13 @@ function Root() {
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
-    <Root />
+    <AppErrorBoundary>
+      <Root />
+    </AppErrorBoundary>
   </StrictMode>,
 );
+// the app is running: the start-up watchdog in index.html can stand down
+(window as Window & { __rjReady?: boolean }).__rjReady = true;
 
 startMonitoring();
 startApp();
