@@ -3,7 +3,7 @@
  * Anchors (from landmarks, or the brand model's fixed calibration) + try-on assets + the shopper's adjustments
  * → a list of draw operations. `layout` is pure (unit-tested); `draw` paints the operations on a canvas.
  */
-import type { FaceAnchors, HandAnchors, NeckAnchor } from './anchors';
+import type { FaceAnchors, Finger, HandAnchors, NeckAnchor } from './anchors';
 
 export type TryOnSlot = 'earrings' | 'necklace' | 'ring' | 'bracelet' | 'bangles';
 
@@ -21,15 +21,19 @@ export interface TryOnAsset {
   /** offset of the image's top centre from the anchor, in the same units */
   dx: number;
   dy: number;
+  /** extra rotation of the image relative to the finger or arm (radians) */
+  rot?: number;
 }
 
-export interface Adjust { dx: number; dy: number; scale: number; rotate: number }
+export interface Adjust { dx: number; dy: number; scale: number; rotate: number; /** rings: which finger */ finger?: Finger }
 export const NO_ADJUST: Adjust = { dx: 0, dy: 0, scale: 1, rotate: 0 };
 
 export interface Frame {
   face: FaceAnchors | null;
   neck: NeckAnchor | null;
   hands: HandAnchors[];
+  /** exact placements for particular pieces (the brand model photo): key `${productId}:${slot}` → image top-centre and width */
+  pinned?: Map<string, { x: number; y: number; w: number }>;
 }
 
 export interface DrawOp {
@@ -56,7 +60,12 @@ const fade = (c: number) => Math.max(0, Math.min(1, (c - MIN_CONFIDENCE) / 0.25)
 export function layout(items: { asset: TryOnAsset; adjust: Adjust }[], frame: Frame): DrawOp[] {
   const ops: DrawOp[] = [];
   for (const { asset: a, adjust: j } of items) {
-    if (a.slot === 'earrings' && frame.face) {
+    const pin = a.slot !== 'earrings' ? frame.pinned?.get(`${a.productId}:${a.slot}`) : undefined;
+    if (pin) {
+      const unit = pin.w / a.scale;
+      const w = pin.w * j.scale;
+      ops.push({ productId: a.productId, slot: a.slot, src: a.src, x: pin.x + j.dx * unit, y: pin.y + j.dy * unit, w, h: w * a.aspect, rotation: j.rotate, opacity: 1, flipX: false, z: Z[a.slot] });
+    } else if (a.slot === 'earrings' && frame.face) {
       const f = frame.face;
       const unit = f.faceHeight;
       const w = a.scale * j.scale * unit;
@@ -88,12 +97,12 @@ export function layout(items: { asset: TryOnAsset; adjust: Adjust }[], frame: Fr
     } else if ((a.slot === 'ring' || a.slot === 'bracelet' || a.slot === 'bangles') && frame.hands.length) {
       const hands = a.slot === 'bangles' ? frame.hands : frame.hands.slice(0, 1);
       for (const h of hands) {
-        const t = a.slot === 'ring' ? h.ring : h.wrist;
+        const t = a.slot === 'ring' ? h.rings[j.finger ?? 'ring'] : h.wrist;
         const w = a.scale * j.scale * t.width;
         const cos = Math.cos(t.angle), sin = Math.sin(t.angle);
         const ox = (a.dx + j.dx) * t.width, oy = (a.dy + j.dy) * t.width;
         ops.push({ productId: a.productId, slot: a.slot, src: a.src, x: t.x + ox * cos - oy * sin, y: t.y + ox * sin + oy * cos,
-          w, h: w * a.aspect, rotation: t.angle + j.rotate, opacity: 1, flipX: false, z: Z[a.slot] });
+          w, h: w * a.aspect, rotation: t.angle + (a.rot ?? 0) + j.rotate, opacity: 1, flipX: false, z: Z[a.slot] });
       }
     }
   }
@@ -114,4 +123,15 @@ export function draw(ctx: CanvasRenderingContext2D, ops: DrawOp[], images: Map<s
     ctx.restore();
   }
   ctx.globalAlpha = 1;
+}
+
+/** Pixels per adjustment unit for a piece in this frame (so dragging moves it exactly with the finger). */
+export function unitFor(a: TryOnAsset, frame: Frame, finger: Finger = 'ring'): number | null {
+  const pin = a.slot !== 'earrings' ? frame.pinned?.get(`${a.productId}:${a.slot}`) : undefined;
+  if (pin) return pin.w / a.scale;
+  if (a.slot === 'earrings') return frame.face?.faceHeight ?? null;
+  if (a.slot === 'necklace') return frame.face?.faceHeight ?? (frame.neck ? frame.neck.shoulderWidth / 1.6 : null);
+  const h = frame.hands[0];
+  if (!h) return null;
+  return a.slot === 'ring' ? h.rings[finger].width : h.wrist.width;
 }

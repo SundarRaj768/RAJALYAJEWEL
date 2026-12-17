@@ -5,7 +5,7 @@
  */
 import type { FaceLandmarker, HandLandmarker, PoseLandmarker } from '@mediapipe/tasks-vision';
 
-type VisionTaskRunner = FaceLandmarker | HandLandmarker | PoseLandmarker;
+export type VisionTaskRunner = FaceLandmarker | HandLandmarker | PoseLandmarker;
 
 export type TrackerKind = 'face' | 'hands' | 'pose';
 export type RunMode = 'VIDEO' | 'IMAGE';

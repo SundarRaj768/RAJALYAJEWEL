@@ -19,7 +19,7 @@ camera frames uploaded or stored.
 | Step | What | Status |
 |---|---|---|
 | 5.1 | Try-on engine shared by brand model, photo and live camera; **earrings** production-ready; entry points; privacy notice; capture, share, add to bag | **Done** (PHASE5_1_REPORT.md) |
-| 5.2 | Necklaces (face + pose), rings, bracelets, bangles (hands); several pieces at once; selected-items panel and "add all" | Planned |
+| 5.2 | Necklaces (face + pose), rings, bracelets, bangles (hands); several pieces at once; selected-items panel and "add all" | **Done** (PHASE5_2_REPORT.md) |
 | 5.3 | Admin: Try-On Assets in the Placement Studio, readiness dashboard, anonymous usage counts; database tables + RLS | Planned |
 | 5.4 | Smart Stylist (rule-based, explained), outfit colour analysis, matching engine, admin Stylist Configuration | Planned |
 | 5.5 | Visual search (labelled as similarity), interactive product viewer (zoom, pan, full screen), saved looks with styling | Planned |

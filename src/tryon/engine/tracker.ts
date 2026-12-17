@@ -4,10 +4,12 @@
  * picture stays smooth on modest phones. Raw landmarks are never stored.
  */
 import { faceAnchors, handAnchors, neckAnchor } from './anchors';
-import type { FaceAnchors, HandAnchors } from './anchors';
+import type { FaceAnchors, FingerAnchor, HandAnchors, NeckAnchor } from './anchors';
+import type { HandLandmarker, PoseLandmarker } from '@mediapipe/tasks-vision';
 import { OneEuro } from './filters';
 import type { Frame, TryOnSlot } from './scene';
 import { getTracker } from './vision';
+import type { VisionTaskRunner } from './vision';
 
 const needsPose = (slots: TryOnSlot[]) => slots.includes('necklace');
 const needsHands = (slots: TryOnSlot[]) => slots.some((s) => s === 'ring' || s === 'bracelet' || s === 'bangles');
@@ -27,14 +29,14 @@ export async function detectPhoto(img: HTMLImageElement | HTMLCanvasElement | Im
     const ht = await getTracker('hands', 'IMAGE');
     const r = ht.detect(img);
     r.landmarks.forEach((lm, i) => {
-      const a = handAnchors(lm, w, h, 'ring', (r.handedness[i]?.[0]?.categoryName as HandAnchors['handedness']) ?? 'Unknown');
+      const a = handAnchors(lm, w, h, (r.handedness[i]?.[0]?.categoryName as HandAnchors['handedness']) ?? 'Unknown');
       if (a) hands.push(a);
     });
   }
   return { face: fa, neck, hands };
 }
 
-export interface LoopStats { fps: number; inferenceMs: number; tracked: boolean }
+export interface LoopStats { fps: number; inferenceMs: number; tracked: boolean; hands: number }
 
 /** Live camera tracking with smoothing; call stop() when leaving. */
 export class VideoLoop {
@@ -46,7 +48,7 @@ export class VideoLoop {
   private frames = 0;
   private since = performance.now();
   private lostAt = 0;
-  stats: LoopStats = { fps: 0, inferenceMs: 0, tracked: false };
+  stats: LoopStats = { fps: 0, inferenceMs: 0, tracked: false, hands: 0 };
 
   private video: HTMLVideoElement;
   private slots: () => TryOnSlot[];
@@ -75,10 +77,29 @@ export class VideoLoop {
     };
   }
 
+  private smoothNeck(n: NeckAnchor, t: number): NeckAnchor {
+    const s = (k: string, v: number) => this.smooth(k, v, t, n.confidence);
+    return { ...n, x: s('nx', n.x), y: s('ny', n.y), angle: s('na', n.angle), shoulderWidth: s('nw', n.shoulderWidth) };
+  }
+
+  private smoothHand(h: HandAnchors, i: number, t: number): HandAnchors {
+    const s = (k: string, v: number) => this.smooth(`h${i}${k}`, v, t, 0.9);
+    const f = (a: FingerAnchor, k: string): FingerAnchor => ({ x: s(`${k}x`, a.x), y: s(`${k}y`, a.y), angle: s(`${k}a`, a.angle), width: s(`${k}w`, a.width) });
+    return { ...h, wrist: f(h.wrist, 'w'), rings: { index: f(h.rings.index, 'i'), middle: f(h.rings.middle, 'm'), ring: f(h.rings.ring, 'r'), little: f(h.rings.little, 'l') } };
+  }
+
+  // models are fetched only when a piece that needs them is chosen (pose for necklaces, hands for rings and bracelets)
+  private pose: VisionTaskRunner | null = null;
+  private hands: VisionTaskRunner | null = null;
+  private loading = new Set<string>();
+  private ensure(kind: 'pose' | 'hands') {
+    if (this[kind] || this.loading.has(kind)) return;
+    this.loading.add(kind);
+    (kind === 'pose' ? getTracker('pose', 'VIDEO') : getTracker('hands', 'VIDEO')).then((t: VisionTaskRunner) => { if (this.running) this[kind] = t; }).catch(() => {}).finally(() => this.loading.delete(kind));
+  }
+
   async start() {
     const face = await getTracker('face', 'VIDEO');
-    const pose = needsPose(this.slots()) ? await getTracker('pose', 'VIDEO') : null;
-    const hands = needsHands(this.slots()) ? await getTracker('hands', 'VIDEO') : null;
     this.running = true;
     let lastVideoTime = -1;
     const tick = () => {
@@ -88,6 +109,9 @@ export class VideoLoop {
       lastVideoTime = this.video.currentTime;
       // every new video frame is painted; tracking runs on the frames the device has time for
       if (this.skip > 0) { this.skip--; this.onFrame(this.last); return; }
+      const slots = this.slots();
+      if (needsPose(slots)) this.ensure('pose');
+      if (needsHands(slots)) this.ensure('hands');
       const w = this.video.videoWidth, h = this.video.videoHeight;
       const now = performance.now();
       const t0 = now;
@@ -95,11 +119,19 @@ export class VideoLoop {
       let fa = fr.faceLandmarks[0] ? faceAnchors(fr.faceLandmarks[0], w, h) : null;
       if (fa) { fa = this.smoothFace(fa, now); this.lostAt = 0; }
       else if (!this.lostAt) this.lostAt = now;
-      const neck = pose ? neckAnchor(fa, pose.detectForVideo(this.video, now).landmarks[0] ?? null, w, h) : null;
+      let neck: NeckAnchor | null = null;
+      if (needsPose(slots)) {
+        const p = this.pose ? (this.pose as PoseLandmarker).detectForVideo(this.video, now).landmarks[0] ?? null : null;
+        const n = neckAnchor(fa, p, w, h);
+        neck = n ? this.smoothNeck(n, now) : null;
+      }
       const hs: HandAnchors[] = [];
-      if (hands) {
-        const r = hands.detectForVideo(this.video, now);
-        r.landmarks.forEach((lm, i) => { const a = handAnchors(lm, w, h, 'ring', (r.handedness[i]?.[0]?.categoryName as HandAnchors['handedness']) ?? 'Unknown'); if (a) hs.push(a); });
+      if (needsHands(slots) && this.hands) {
+        const r = (this.hands as HandLandmarker).detectForVideo(this.video, now);
+        r.landmarks.forEach((lm, i) => {
+          const a = handAnchors(lm, w, h, (r.handedness[i]?.[0]?.categoryName as HandAnchors['handedness']) ?? 'Unknown');
+          if (a) hs.push(this.smoothHand(a, i, now));
+        });
       }
       const took = performance.now() - t0;
       // adaptive rate: a slow frame skips the next ones instead of stuttering the video
@@ -108,9 +140,10 @@ export class VideoLoop {
       this.frames++;
       if (now - this.since > 1000) { this.stats.fps = (this.frames * 1000) / (now - this.since); this.frames = 0; this.since = now; }
       this.stats.tracked = !!fa;
+      this.stats.hands = hs.length;
       // a brief loss keeps the last position (fading), a longer one hides the jewellery
       this.last = { face: fa ?? (this.lostAt && now - this.lostAt < 250 ? this.last.face : null), neck, hands: hs };
-      if (!fa) this.filters.clear();
+      if (!fa) for (const k of [...this.filters.keys()]) if (!k.startsWith('h') && !k.startsWith('n')) this.filters.delete(k);
       this.onFrame(this.last);
     };
     this.raf = requestAnimationFrame(tick);

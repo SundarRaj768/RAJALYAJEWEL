@@ -35,8 +35,11 @@ export function assetFromLayer(productId: string, l: PreviewLayer, c = BRAND_CAL
     // centred on the neck (her body is turned in the photo; the horizontal offset is hers, not the necklace's)
     return { productId, slot, src: l.src, aspect: h / w, scale: w / c.faceHeight, dx: 0, dy: (top - c.neck.y) / c.faceHeight };
   }
-  // rings and bracelets are sized from the hand in step 5.2; until then a sensible default
-  return { productId, slot, src: l.src, aspect: h / w, scale: slot === 'ring' ? 1.4 : 1.1, dx: 0, dy: slot === 'ring' ? -0.5 : -0.3 };
+  // rings and bracelets: sized from the hand (finger width / wrist width) and centred on the anchor; the image's
+  // up direction follows the finger or forearm. The brand photo's hand is curled, so it pins her pieces exactly
+  // (brandFrame) rather than calibrating everyone else's from it.
+  const scale = slot === 'ring' ? 1.5 : 1.3;
+  return { productId, slot, src: l.src, aspect: h / w, scale, dx: 0, dy: -(h / w) * scale / 2, rot: 0 };
 }
 
 /** Every product with a try-on asset, by product id. */
@@ -49,8 +52,8 @@ export function tryOnAssets(): Map<string, TryOnAsset[]> {
   return out;
 }
 
-/** Which slots work in 5.1 (earrings); necklaces, rings and bracelets arrive in 5.2. */
-export const LIVE_SLOTS: TryOnSlot[] = ['earrings'];
+/** Kinds of jewellery that can be tried on. */
+export const LIVE_SLOTS: TryOnSlot[] = ['earrings', 'necklace', 'ring', 'bracelet', 'bangles'];
 
 /** The brand model's anchors, fixed: no model needs to run to show her. */
 export function brandFrame(scaleX = 1, scaleY = 1): Frame {
@@ -64,5 +67,14 @@ export function brandFrame(scaleX = 1, scaleY = 1): Frame {
     chin: { x: c.chin.x * scaleX, y: c.chin.y * scaleY }, confidence: 1,
   };
   const neck: NeckAnchor = { x: c.neck.x * scaleX, y: c.neck.y * scaleY, angle: 0, shoulderWidth: 546 * scaleX, confidence: 1 };
-  return { face, neck, hands: [] };
+  // her necklaces, rings and bracelets sit exactly where the Placement Studio put them
+  const pinned = new Map<string, { x: number; y: number; w: number }>();
+  for (const [id, layers] of Object.entries(preview.layers)) {
+    for (const l of layers) {
+      const slot = SLOT[l.slot];
+      if (!slot || slot === 'earrings') continue;
+      pinned.set(`${id}:${slot}`, { x: (l.x + l.w / 2) * c.width * scaleX, y: l.y * c.height * scaleY, w: l.w * c.width * scaleX });
+    }
+  }
+  return { face, neck, hands: [], pinned };
 }

@@ -59,9 +59,9 @@ describe('try-on anchors', () => {
     const lm = Array.from({ length: 21 }, (_, i) => ({ x: 0.5, y: 0.5 + i * 0.001 }));
     lm[5] = { x: 0.4, y: 0.5 }; lm[17] = { x: 0.6, y: 0.5 }; lm[13] = { x: 0.55, y: 0.5 }; lm[14] = { x: 0.55, y: 0.4 };
     lm[0] = { x: 0.5, y: 0.7 }; lm[9] = { x: 0.5, y: 0.5 };
-    const h = handAnchors(lm, 1000, 1000, 'ring')!;
-    expect(h.ring.x).toBeCloseTo(550);
-    expect(h.ring.y).toBeCloseTo(460);
+    const h = handAnchors(lm, 1000, 1000)!;
+    expect(h.rings.ring.x).toBeCloseTo(550);
+    expect(h.rings.ring.y).toBeCloseTo(460);
     expect(h.wrist.y).toBeGreaterThan(700);
   });
 });
@@ -98,5 +98,32 @@ describe('try-on assets and layout', () => {
     const f = { ...faceAnchors(face(), 1000, 1000)!, confidence: 0.3 };
     expect(layout([{ asset, adjust: NO_ADJUST }], { face: f, neck: null, hands: [] })).toEqual([]);
     expect(layout([{ asset, adjust: NO_ADJUST }], { face: null, neck: null, hands: [] })).toEqual([]);
+  });
+
+  it('on the brand model, necklaces, rings and bracelets sit exactly where the Placement Studio put them, together', () => {
+    const c = BRAND_CALIBRATION;
+    const items = (['nk-rani-kundan', 'rg-tara-solitaire', 'bc-tara-tennis', 'er-mayil-jhumka'] as const).map((id) => ({ asset: assetFromLayer(id, preview.layers[id][0])!, adjust: NO_ADJUST }));
+    const ops = layout(items, brandFrame());
+    expect(ops.map((o) => o.slot)).toEqual(['necklace', 'bracelet', 'ring', 'earrings']); // drawn back to front
+    for (const id of ['nk-rani-kundan', 'rg-tara-solitaire', 'bc-tara-tennis']) {
+      const l = preview.layers[id][0];
+      const o = ops.find((x) => x.productId === id)!;
+      expect(o.x).toBeCloseTo((l.x + l.w / 2) * c.width, 3);
+      expect(o.y).toBeCloseTo(l.y * c.height, 3);
+      expect(o.w).toBeCloseTo(l.w * c.width, 3);
+    }
+  });
+  it('puts a ring on the finger the shopper chooses, centred and turned with the finger', () => {
+    const lm = Array.from({ length: 21 }, () => ({ x: 0.5, y: 0.5 }));
+    lm[5] = { x: 0.4, y: 0.5 }; lm[17] = { x: 0.6, y: 0.5 }; lm[13] = { x: 0.55, y: 0.5 }; lm[14] = { x: 0.55, y: 0.4 };
+    lm[9] = { x: 0.5, y: 0.5 }; lm[10] = { x: 0.5, y: 0.4 }; lm[0] = { x: 0.5, y: 0.7 };
+    const hand = handAnchors(lm, 1000, 1000)!;
+    const asset = assetFromLayer('rg-tara-solitaire', preview.layers['rg-tara-solitaire'][0])!;
+    const [ring] = layout([{ asset, adjust: { ...NO_ADJUST, finger: 'middle' } }], { face: null, neck: null, hands: [hand] });
+    // the image's centre lands on the middle finger
+    const cx = ring.x - Math.sin(ring.rotation) * ring.h / 2, cy = ring.y + Math.cos(ring.rotation) * ring.h / 2;
+    expect(cx).toBeCloseTo(hand.rings.middle.x, 1);
+    expect(cy).toBeCloseTo(hand.rings.middle.y, 1);
+    expect(ring.w).toBeCloseTo(asset.scale * hand.rings.middle.width);
   });
 });

@@ -51,8 +51,26 @@ test('brand model: open from the product page, wear a pair, adjust, undo and add
   expect(bad).toEqual([]);
 });
 
+test('several kinds at once on the brand model: earrings, necklace, ring and bracelet, one of each', async ({ page }) => {
+  await page.goto('/?skipintro#/try-on?p=er-mayil-jhumka');
+  await page.getByTestId('slot-necklace').click();
+  await page.getByTestId('try-nk-rani-kundan').click();
+  await page.getByTestId('slot-ring').click();
+  await page.getByTestId('try-rg-tara-solitaire').click();
+  await expect(page.getByTestId('finger')).toBeVisible();
+  await page.getByTestId('slot-bracelet').click();
+  await page.getByTestId('try-bc-tara-tennis').click();
+  const canvas = page.getByTestId('try-on-canvas');
+  for (const n of ['Mayil', 'Rani', 'Tara Diamond Ring', 'Tennis']) await expect(canvas).toHaveAttribute('aria-label', new RegExp(n));
+  // a second necklace replaces the first; the earrings stay
+  await page.getByTestId('slot-necklace').click();
+  await page.getByTestId('try-nk-tara-riviera').click();
+  await expect(canvas).not.toHaveAttribute('aria-label', /Rani/);
+  await expect(canvas).toHaveAttribute('aria-label', /Mayil/);
+});
+
 test('a piece without a try-on asset says so and stays buyable', async ({ page }) => {
-  await page.goto('/?skipintro#/try-on?p=nk-kamala-pendant');
+  await page.goto('/?skipintro#/try-on?p=rg-navaratna');
   await expect(page.getByTestId('try-on-notice')).toContainText('not ready for virtual try-on');
 });
 
@@ -64,6 +82,13 @@ test('your photo: the face is found on this device and the earrings are placed',
   await page.getByTestId('try-on-file').setInputFiles('public/images/looks/champagne-diamond.webp');
   await expect(page.getByTestId('try-on-canvas')).toHaveAttribute('data-tracked', 'face', { timeout: 90_000 });
   await expect(page.getByTestId('try-on-notice')).toHaveCount(0);
+  // adding a necklace and a ring looks at the same photo again for the neck and the hand
+  await page.getByTestId('slot-necklace').click();
+  await page.getByTestId('try-nk-rani-kundan').click();
+  await page.getByTestId('slot-ring').click();
+  await page.getByTestId('try-rg-tara-solitaire').click();
+  await expect(page.getByTestId('try-on-canvas')).toHaveAttribute('data-neck', 'yes', { timeout: 90_000 });
+  await expect(page.getByTestId('try-on-canvas')).toHaveAttribute('data-hands', '1', { timeout: 90_000 });
   // a file that is not a photo is refused before anything happens
   await page.getByTestId('try-on-file').setInputFiles({ name: 'x.gif', mimeType: 'image/gif', buffer: Buffer.from('GIF89a') });
   await expect(page.getByTestId('try-on-notice')).toContainText('JPEG, PNG or WebP');

@@ -82,28 +82,32 @@ export const HAND = { wrist: 0, indexMcp: 5, middleMcp: 9, ringMcp: 13, ringPip:
 export type Finger = 'index' | 'middle' | 'ring' | 'little';
 const FINGER: Record<Finger, [number, number]> = { index: [5, 6], middle: [9, 10], ring: [13, 14], little: [17, 18] };
 
+export interface FingerAnchor { x: number; y: number; angle: number; width: number }
 export interface HandAnchors {
-  /** ring position on the chosen finger (between knuckle and middle joint), pixels */
-  ring: { x: number; y: number; angle: number; width: number };
+  /** ring position on each finger (between knuckle and middle joint), pixels */
+  rings: Record<Finger, FingerAnchor>;
   /** wrist position for bracelets and bangles */
   wrist: { x: number; y: number; angle: number; width: number };
   handedness: 'Left' | 'Right' | 'Unknown';
 }
 
-export function handAnchors(lm: Pt[], width: number, height: number, finger: Finger = 'ring', handedness: HandAnchors['handedness'] = 'Unknown'): HandAnchors | null {
+export function handAnchors(lm: Pt[], width: number, height: number, handedness: HandAnchors['handedness'] = 'Unknown'): HandAnchors | null {
   if (!lm || lm.length < 21) return null;
   const px = (i: number): Pt => ({ x: lm[i].x * width, y: lm[i].y * height });
-  const [a, b] = FINGER[finger];
-  const mcp = px(a), pip = px(b);
   const knuckleSpan = dist(px(HAND.indexMcp), px(HAND.pinkyMcp));
   if (knuckleSpan < 6) return null;
-  const ringPt = lerp(mcp, pip, 0.4);
-  const fingerAngle = Math.atan2(pip.y - mcp.y, pip.x - mcp.x) - Math.PI / 2;
+  const rings = {} as Record<Finger, FingerAnchor>;
+  for (const f of Object.keys(FINGER) as Finger[]) {
+    const [a, b] = FINGER[f];
+    const mcp = px(a), pip = px(b);
+    const pt = lerp(mcp, pip, 0.4);
+    rings[f] = { x: pt.x, y: pt.y, angle: Math.atan2(pip.y - mcp.y, pip.x - mcp.x) - Math.PI / 2, width: knuckleSpan * (f === 'little' ? 0.22 : 0.27) };
+  }
   const wrist = px(HAND.wrist), middle = px(HAND.middleMcp);
   const wristAngle = Math.atan2(middle.y - wrist.y, middle.x - wrist.x) - Math.PI / 2;
   const back = lerp(wrist, middle, -0.12);
   return {
-    ring: { x: ringPt.x, y: ringPt.y, angle: fingerAngle, width: knuckleSpan * 0.27 },
+    rings,
     wrist: { x: back.x, y: back.y, angle: wristAngle, width: knuckleSpan * 1.25 },
     handedness,
   };

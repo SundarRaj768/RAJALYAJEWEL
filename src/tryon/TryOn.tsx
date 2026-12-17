@@ -10,14 +10,17 @@ import { useSiteSettings } from '../state/siteSettings';
 import { asset as assetUrl, formatPrice } from '../utils/format';
 import { LIVE_SLOTS, brandFrame, tryOnAssets } from './engine/assets';
 import { CAMERA_PROBLEM_TEXT, CameraController, CameraError } from './engine/camera';
-import { NO_ADJUST, draw, layout } from './engine/scene';
-import type { Adjust, Frame, TryOnAsset, TryOnSlot } from './engine/scene';
+import { NO_ADJUST, draw, layout, unitFor } from './engine/scene';
+import type { Adjust, Frame, TryOnSlot } from './engine/scene';
+import type { Finger } from './engine/anchors';
 import { PHOTO_TYPES, VideoLoop, detectPhoto, loadPhoto } from './engine/tracker';
 import { AiUnavailableError, aiSupported, disposeTrackers } from './engine/vision';
 
 export type TryOnMode = 'model' | 'photo' | 'camera';
 type Picks = Record<string, Adjust>;
 const SLOT_LABEL: Record<TryOnSlot, string> = { earrings: 'Earrings', necklace: 'Necklaces', ring: 'Rings', bracelet: 'Bracelets', bangles: 'Bangles' };
+const TABS: TryOnSlot[] = ['earrings', 'necklace', 'ring', 'bracelet', 'bangles'];
+const FINGERS: [Finger, string][] = [['index', 'Index'], ['middle', 'Middle'], ['ring', 'Ring'], ['little', 'Little']];
 const STEP = 0.015;
 
 /** Virtual Try-On: brand model, your photo or the live camera. Everything stays on this device. */
@@ -28,9 +31,10 @@ export default function TryOn({ productId, mode: startMode, onClose }: { product
   const all = useMemo(tryOnAssets, []);
   const offered = useMemo(() => [...all.entries()]
     .filter(([id, list]) => getProduct(id) && list.some((a) => LIVE_SLOTS.includes(a.slot)))
-    .map(([id, list]) => ({ product: getProduct(id)!, asset: list.find((a) => LIVE_SLOTS.includes(a.slot))! })), [all]);
-  const [slot, setSlot] = useState<TryOnSlot>('earrings');
+    .map(([id, list]) => ({ product: getProduct(id)!, assets: list.filter((a) => LIVE_SLOTS.includes(a.slot)) })), [all]);
+  const slots = useMemo(() => TABS.filter((s) => offered.some((o) => o.assets.some((a) => a.slot === s))), [offered]);
   const firstPick = productId && offered.some((o) => o.product.id === productId) ? productId : null;
+  const [slot, setSlot] = useState<TryOnSlot>(() => (firstPick ? offered.find((o) => o.product.id === firstPick)!.assets[0].slot : 'earrings'));
   const [mode, setMode] = useState<TryOnMode>(startMode ?? 'model');
   const [history, setHistory] = useState<Picks[]>([firstPick ? { [firstPick]: NO_ADJUST } : {}]);
   const [at, setAt] = useState(0);
@@ -44,7 +48,7 @@ export default function TryOn({ productId, mode: startMode, onClose }: { product
   const [photo, setPhoto] = useState<HTMLCanvasElement | null>(null);
   const [frame, setFrame] = useState<Frame | null>(null);
   const [saved, setSaved] = useState(false);
-  const [live, setLive] = useState<{ tracked: boolean; fps: number; ms: number }>({ tracked: false, fps: 0, ms: 0 });
+  const [live, setLive] = useState<{ tracked: boolean; fps: number; ms: number; hands: number }>({ tracked: false, fps: 0, ms: 0, hands: 0 });
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
   const fileRef = useRef<HTMLInputElement>(null);
@@ -54,12 +58,12 @@ export default function TryOn({ productId, mode: startMode, onClose }: { product
   const brandImg = useRef<HTMLImageElement | null>(null);
   const [, bump] = useState(0);
 
-  const items = useMemo(() => Object.entries(picks).map(([id, adjust]) => ({ asset: offered.find((o) => o.product.id === id)?.asset, adjust }))
-    .filter((x): x is { asset: TryOnAsset; adjust: Adjust } => !!x.asset), [picks, offered]);
+  const items = useMemo(() => Object.entries(picks).flatMap(([id, adjust]) => (offered.find((o) => o.product.id === id)?.assets ?? []).map((asset) => ({ asset, adjust }))), [picks, offered]);
+  const pickedSlots = useMemo(() => [...new Set(items.map((i) => i.asset.slot))], [items]);
 
   // load jewellery images once
   useEffect(() => {
-    for (const { asset } of offered) {
+    for (const asset of offered.flatMap((o) => o.assets)) {
       if (images.current.has(asset.src)) continue;
       const img = new Image();
       img.src = assetUrl(asset.src);
@@ -86,9 +90,9 @@ export default function TryOn({ productId, mode: startMode, onClose }: { product
       commit(rest);
       if (active === id) setActive(Object.keys(rest)[0] ?? null);
     } else {
-      // one pair of earrings at a time; other kinds stack
-      const a = offered.find((o) => o.product.id === id)!.asset;
-      const rest = Object.fromEntries(Object.entries(picks).filter(([k]) => offered.find((o) => o.product.id === k)?.asset.slot !== a.slot));
+      // one piece per kind (one pair of earrings, one necklace, one ring, one bracelet); different kinds stack
+      const mine = new Set(offered.find((o) => o.product.id === id)!.assets.map((a) => a.slot));
+      const rest = Object.fromEntries(Object.entries(picks).filter(([k]) => !offered.find((o) => o.product.id === k)?.assets.some((a) => mine.has(a.slot))));
       commit({ ...rest, [id]: NO_ADJUST });
       setActive(id);
     }
@@ -147,7 +151,7 @@ export default function TryOn({ productId, mode: startMode, onClose }: { product
   // live status for the hint and the frame-rate readout
   useEffect(() => {
     if (!cameraOn) return;
-    const t = window.setInterval(() => { const st = loop.current?.stats; if (st) setLive({ tracked: st.tracked, fps: Math.round(st.fps), ms: Math.round(st.inferenceMs) }); }, 500);
+    const t = window.setInterval(() => { const st = loop.current?.stats; if (st) setLive({ tracked: st.tracked, fps: Math.round(st.fps), ms: Math.round(st.inferenceMs), hands: st.hands }); }, 500);
     return () => window.clearInterval(t);
   }, [cameraOn]);
   // leaving try-on or switching mode turns the camera off and frees the models
@@ -166,14 +170,11 @@ export default function TryOn({ productId, mode: startMode, onClose }: { product
     setBusy('Reading your photo on this device…');
     try {
       const c = await loadPhoto(file);
+      detected.current = { photo: null, kinds: new Set() };
+      setFrame(null);
       setPhoto(c);
       setMode('photo');
-      if (!aiSupported()) { setNotice('This browser cannot find the face automatically. Place the earrings with the arrows.'); setFrame(null); return; }
-      setBusy('Finding where the earrings go…');
-      const f = await detectPhoto(c, items.map((i) => i.asset.slot).concat(slot));
-      setFrame(f);
-      if (!f.face) setNotice('We could not find a face clearly in this photo. Try a photo facing the camera in good light.');
-      else if (f.face.confidence < 0.6) setNotice('The face is small or partly hidden, so placement may be rough. Adjust it with the controls.');
+      if (!aiSupported()) setNotice('This browser cannot find the face automatically. Place the jewellery with the arrows.');
     } catch (e) {
       setNotice((e as Error).message || 'This photo could not be used.');
     } finally {
@@ -182,6 +183,28 @@ export default function TryOn({ productId, mode: startMode, onClose }: { product
     }
   }
 
+  // a photo is looked at again when a newly chosen kind needs another model (neck for necklaces, hands for rings)
+  const detected = useRef<{ photo: HTMLCanvasElement | null; kinds: Set<string> }>({ photo: null, kinds: new Set() });
+  const kindsFor = (sl: TryOnSlot[]) => new Set(['face', ...(sl.includes('necklace') ? ['pose'] : []), ...(sl.some((x) => x === 'ring' || x === 'bracelet' || x === 'bangles') ? ['hands'] : [])]);
+  useEffect(() => {
+    if (mode !== 'photo' || !photo || !aiSupported()) return;
+    const need = kindsFor(pickedSlots);
+    const d = detected.current;
+    if (d.photo === photo && [...need].every((k) => d.kinds.has(k))) return;
+    let live = true;
+    setBusy('Finding where the jewellery goes…');
+    detectPhoto(photo, pickedSlots).then((f) => {
+      if (!live) return;
+      detected.current = { photo, kinds: need };
+      setFrame(f);
+      setNotice(!f.face && !f.hands.length ? 'We could not find a face clearly in this photo. Try a photo facing the camera in good light.'
+        : need.has('hands') && !f.hands.length ? 'We could not find a hand in this photo. Try one with the back of your hand in view.'
+        : f.face && f.face.confidence < 0.6 ? 'The face is small or partly hidden, so placement may be rough. Adjust it with the controls.' : null);
+    }).catch(() => live && setNotice('This photo could not be read for try-on.')).finally(() => live && setBusy(null));
+    return () => { live = false; };
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [mode, photo, pickedSlots.join()]);
+
   // ---- drag and pinch to adjust the active piece
   const drag = useRef<{ id: number; x: number; y: number; base: Adjust; pinch?: number } | null>(null);
   const pointers = useRef(new Map<number, { x: number; y: number }>());
@@ -189,7 +212,9 @@ export default function TryOn({ productId, mode: startMode, onClose }: { product
     const c = canvasRef.current!;
     const fr = mode === 'model' ? brandFrame(c.width / preview.width, c.height / preview.height) : (mode === 'camera' ? frameRef.current : frame);
     const r = c.getBoundingClientRect();
-    return (fr?.face?.faceHeight ?? c.height * 0.3) * Math.min(r.width / c.width, r.height / c.height);
+    const a = items.find((i) => i.asset.productId === active)?.asset;
+    const u = (a && fr ? unitFor(a, fr, picks[active!]?.finger) : null) ?? c.height * 0.3;
+    return u * Math.min(r.width / c.width, r.height / c.height);
   };
   function onDown(e: RPointerEvent<HTMLCanvasElement>) {
     if (!active || !picks[active]) return;
@@ -279,7 +304,7 @@ export default function TryOn({ productId, mode: startMode, onClose }: { product
   }
 
   const activeProduct = active ? getProduct(active) : null;
-  const shown = offered.filter((o) => o.asset.slot === slot);
+  const shown = offered.filter((o) => o.assets.some((a) => a.slot === slot));
   const mirror = mode === 'camera' && camera.current.facing === 'user';
   const hasSource = (mode === 'model' && !!brandImg.current) || (mode === 'photo' && !!photo) || (mode === 'camera' && cameraOn);
 
@@ -304,21 +329,18 @@ export default function TryOn({ productId, mode: startMode, onClose }: { product
       <div className="relative grid min-h-0 flex-1 grid-cols-[minmax(0,1fr)] grid-rows-[minmax(0,1fr)_auto] lg:grid-cols-[160px_minmax(0,1fr)_300px]">
         {/* categories */}
         <nav className="absolute top-2 left-3 z-10 flex max-w-[calc(100%-1.5rem)] gap-1.5 overflow-x-auto lg:static lg:flex-col lg:p-4" aria-label="Jewellery type">
-          {(['earrings', 'necklace', 'ring', 'bracelet'] as TryOnSlot[]).map((s) => {
-            const live = LIVE_SLOTS.includes(s);
-            return (
-              <button key={s} type="button" disabled={!live} aria-pressed={slot === s} onClick={() => setSlot(s)}
-                className={`min-h-9 rounded-full px-3 text-left text-[12.5px] backdrop-blur lg:min-h-11 ${slot === s ? 'bg-white text-[#14100d]' : 'bg-black/40 text-white/85 lg:bg-white/5'} disabled:opacity-40`}>
-                {SLOT_LABEL[s]}{!live && <span className="hidden lg:inline"> · soon</span>}
-              </button>
-            );
-          })}
+          {slots.map((s) => (
+            <button key={s} type="button" aria-pressed={slot === s} onClick={() => setSlot(s)} data-testid={`slot-${s}`}
+              className={`min-h-9 shrink-0 rounded-full px-3 text-left text-[12.5px] whitespace-nowrap backdrop-blur lg:min-h-11 ${slot === s ? 'bg-white text-[#14100d]' : 'bg-black/40 text-white/85 lg:bg-white/5'}`}>
+              {SLOT_LABEL[s]}{pickedSlots.includes(s) && <span className="ml-1.5 inline-block h-1.5 w-1.5 rounded-full bg-[var(--color-gold,#c9a45c)] align-middle" aria-label="(wearing)" />}
+            </button>
+          ))}
         </nav>
 
         {/* stage */}
         <div className="relative min-h-0 min-w-0 overflow-hidden">
           <video ref={videoRef} className="hidden" playsInline muted aria-hidden="true" />
-          <canvas ref={canvasRef} data-testid="try-on-canvas" data-fps={live.fps} data-ms={live.ms} data-tracked={mode === 'model' ? 'brand' : (mode === 'camera' ? (cameraOn ? (live.tracked ? 'live-face' : 'live-none') : 'off') : frame?.face ? 'face' : 'none')} aria-label={selected.length ? `Preview wearing ${selected.map((p) => p.name).join(', ')}` : 'Preview'}
+          <canvas ref={canvasRef} data-testid="try-on-canvas" data-fps={live.fps} data-ms={live.ms} data-hands={mode === "camera" ? live.hands : frame?.hands.length ?? 0} data-neck={mode === "photo" && frame?.neck ? "yes" : "no"} data-tracked={mode === 'model' ? 'brand' : (mode === 'camera' ? (cameraOn ? (live.tracked ? 'live-face' : 'live-none') : 'off') : frame?.face ? 'face' : 'none')} aria-label={selected.length ? `Preview wearing ${selected.map((p) => p.name).join(', ')}` : 'Preview'}
             className={`absolute inset-0 m-auto max-h-full max-w-full touch-none object-contain ${hasSource ? '' : 'invisible'} ${active ? 'cursor-grab' : ''}`}
             style={{ transform: mirror ? 'scaleX(-1)' : undefined, height: '100%', width: '100%' }}
             onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={onUp} />
@@ -327,13 +349,15 @@ export default function TryOn({ productId, mode: startMode, onClose }: { product
               <span className="h-2 w-2 animate-pulse rounded-full bg-red-500" aria-hidden="true" /> Camera on · nothing is recorded
             </p>
           )}
-          {mode === 'camera' && cameraOn && !busy && !live.tracked && (
-            <p className="absolute inset-x-0 bottom-16 mx-auto w-fit rounded-full bg-black/60 px-3 py-1.5 text-[12.5px]" role="status">Face the camera in good light so we can find your ears</p>
-          )}
+          {mode === 'camera' && cameraOn && !busy && (pickedSlots.some((x) => x === 'earrings' || x === 'necklace') && !live.tracked ? (
+            <p className="absolute inset-x-0 bottom-16 mx-auto w-fit rounded-full bg-black/60 px-3 py-1.5 text-[12.5px]" role="status">Face the camera in good light</p>
+          ) : pickedSlots.some((x) => x === 'ring' || x === 'bracelet' || x === 'bangles') && !live.hands ? (
+            <p className="absolute inset-x-0 bottom-16 mx-auto w-fit rounded-full bg-black/60 px-3 py-1.5 text-[12.5px]" role="status">Hold up the back of your hand, fingers apart</p>
+          ) : null)}
           {mode === 'camera' && !cameraOn && !askCamera && (
             <div className="absolute inset-0 grid place-items-center p-6 text-center">
               <div>
-                <p className="text-[15px]">See the earrings on you, live.</p>
+                <p className="text-[15px]">See the jewellery on you, live.</p>
                 <button type="button" onClick={() => setAskCamera(true)} className="mt-3 inline-flex min-h-11 items-center gap-2 rounded-full bg-white px-5 text-[14px] text-[#14100d]"><Camera size={17} /> Start camera</button>
               </div>
             </div>
@@ -349,7 +373,7 @@ export default function TryOn({ productId, mode: startMode, onClose }: { product
                 <div className="max-w-sm rounded-[22px] bg-[#fffaf7] p-5 text-[#2b1f19]">
                   <p className="font-serif text-[22px]">Before the camera starts</p>
                   <ul className="mt-2 list-disc pl-5 text-[13.5px] leading-relaxed">
-                    <li>The picture is processed only on this device, to find where the earrings go.</li>
+                    <li>The picture is processed only on this device, to find where the jewellery goes.</li>
                     <li>Nothing is recorded, uploaded or stored, and faces are not recognised.</li>
                     <li>The camera turns off when you stop or leave.</li>
                   </ul>
@@ -391,6 +415,14 @@ export default function TryOn({ productId, mode: startMode, onClose }: { product
               <ToolBtn small label="Larger" onClick={() => adjust((a) => ({ ...a, scale: Math.min(2.5, a.scale * 1.06) }))}><Plus size={15} /></ToolBtn>
               <ToolBtn small label="Rotate left" onClick={() => adjust((a) => ({ ...a, rotate: a.rotate - 0.05 }))}><RotateCcw size={15} /></ToolBtn>
               <ToolBtn small label="Rotate right" onClick={() => adjust((a) => ({ ...a, rotate: a.rotate + 0.05 }))}><RotateCw size={15} /></ToolBtn>
+              {items.some((i) => i.asset.productId === activeProduct.id && i.asset.slot === 'ring') && (
+                <label className="ml-1 flex items-center gap-1 whitespace-nowrap">Finger
+                  <select className="min-h-9 rounded-full bg-white/10 px-2 text-[12px]" value={picks[activeProduct.id].finger ?? 'ring'} data-testid="finger"
+                    onChange={(e) => adjust((a) => ({ ...a, finger: e.target.value as Finger }))}>
+                    {FINGERS.map(([f, l]) => <option key={f} value={f} className="text-black">{l}</option>)}
+                  </select>
+                </label>
+              )}
               <span className="mx-1 h-5 w-px bg-white/15" aria-hidden="true" />
               <ToolBtn small label="Undo" disabled={at === 0} onClick={() => setAt((i) => Math.max(0, i - 1))}><Undo2 size={15} /></ToolBtn>
               <ToolBtn small label="Redo" disabled={at >= history.length - 1} onClick={() => setAt((i) => Math.min(history.length - 1, i + 1))}><Redo2 size={15} /></ToolBtn>
