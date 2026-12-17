@@ -230,6 +230,8 @@ export interface ModelPose {
   thumb_url: string | null;
   width: number;
   height: number;
+  /** where the face is (centre and size, 0–1), found in the browser when the photo is chosen; frames the photo */
+  face?: { x: number; y: number; w: number; h?: number } | null;
   status: 'draft' | 'published';
 }
 export interface BrandModel {

@@ -5,6 +5,7 @@ import { asset } from '../../utils/format';
 import { href, useApi, useSession } from '../session';
 import { Badge, Button, Card, Empty, ErrorNote, Modal, PageHeader, Select, Skeleton, TextArea, TextInput, Toggle, useLoad, useToast } from '../ui';
 import { MediaPicker } from './Media';
+import { detectFaceBox } from '../faceBox';
 
 type ModelDraft = Omit<BrandModel, 'id' | 'poses'>;
 const blankModel: ModelDraft = { name: '', description: '', is_active: true, is_default: false, usage_permission_confirmed: false };
@@ -18,6 +19,18 @@ export default function Models() {
   const [pose, setPose] = useState<{ id?: string; d: Omit<ModelPose, 'id' | 'status'> } | null>(null);
   const [picker, setPicker] = useState(false);
   const [busy, setBusy] = useState(false);
+  // face finding for a newly chosen photo: 'finding' while the model runs in this browser
+  const [faceState, setFaceState] = useState<'idle' | 'finding' | 'found' | 'none'>('idle');
+  async function findFace(url: string) {
+    setFaceState('finding');
+    try {
+      const face = await detectFaceBox(asset(url));
+      setPose((cur) => (cur && cur.d.image_url === url ? { ...cur, d: { ...cur.d, face } } : cur));
+      setFaceState(face ? 'found' : 'none');
+    } catch {
+      setFaceState('none');
+    }
+  }
   const editable = can('catalogue.write');
 
   async function run(fn: () => Promise<unknown>, ok: string) {
@@ -50,7 +63,7 @@ export default function Models() {
               actions={editable && (
                 <div className="flex gap-2">
                   <Button onClick={() => { const { id, poses: _p, ...d } = m; void _p; setEdit({ id, d }); }}>Edit</Button>
-                  <Button icon={<Plus size={15} />} onClick={() => setPose({ d: { model_id: m.id, slug: '', label: '', kind: 'clean', image_url: null, medium_url: null, thumb_url: null, width: 1000, height: 1250 } })}>Add pose</Button>
+                  <Button icon={<Plus size={15} />} onClick={() => { setFaceState('idle'); setPose({ d: { model_id: m.id, slug: '', label: '', kind: 'clean', image_url: null, medium_url: null, thumb_url: null, width: 1000, height: 1250 } }); }}>Add pose</Button>
                 </div>
               )}>
               <p className="text-[13px] text-a-muted">{m.description}</p>
@@ -73,7 +86,7 @@ export default function Models() {
                         {editable && (p.status === 'published'
                           ? <Button tone="ghost" busy={busy} onClick={() => run(() => api.setPoseStatus(p.id, 'draft'), 'Pose unpublished')}>Unpublish</Button>
                           : <Button tone="ghost" busy={busy} onClick={() => run(() => api.setPoseStatus(p.id, 'published'), 'Pose published')}>Publish</Button>)}
-                        {editable && <Button tone="ghost" onClick={() => { const { id, status: _s, ...d } = p; void _s; setPose({ id, d }); }}>Edit</Button>}
+                        {editable && <Button tone="ghost" onClick={() => { const { id, status: _s, ...d } = p; void _s; setFaceState('idle'); setPose({ id, d }); }}>Edit</Button>}
                       </div>
                     </div>
                   </li>
@@ -101,6 +114,15 @@ export default function Models() {
           <div className="grid gap-4">
             {pose.d.image_url ? <img src={asset(pose.d.image_url)} alt="" className="max-h-56 w-full rounded-xl bg-a-raised object-contain" /> : null}
             <Button onClick={() => setPicker(true)}>{pose.d.image_url ? 'Change photo' : 'Choose photo from media library'}</Button>
+            {pose.d.image_url && (
+              <p className="flex flex-wrap items-center gap-2 text-[12.5px] text-a-muted" data-testid="pose-face">
+                {faceState === 'finding' ? 'Finding the face in this browser…'
+                  : pose.d.face ? 'Face found: the website frames this photo around her face on every screen.'
+                  : faceState === 'none' ? 'No face found. The photo will be centred; you can try again.'
+                  : 'The face has not been found yet.'}
+                {faceState !== 'finding' && <Button tone="ghost" onClick={() => void findFace(pose.d.image_url!)}>{pose.d.face ? 'Find again' : 'Find face'}</Button>}
+              </p>
+            )}
             <TextInput label="Short name (lowercase, dashes)" value={pose.d.slug} onChange={(e) => setPose({ ...pose, d: { ...pose.d, slug: e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, '-') } })} />
             <TextInput label="Label" value={pose.d.label} onChange={(e) => setPose({ ...pose, d: { ...pose.d, label: e.target.value } })} />
             <Select label="What is in the photo?" value={pose.d.kind} hint={pose.d.kind === 'look' ? 'Photos already wearing jewellery are shown as looks only; nothing can be placed on them.' : 'A clean photo: no jewellery worn. Jewellery cut-outs can be placed on it.'} onChange={(e) => setPose({ ...pose, d: { ...pose.d, kind: e.target.value as ModelPose['kind'] } })}>
@@ -110,7 +132,7 @@ export default function Models() {
           </div>
         )}
       </Modal>
-      <MediaPicker open={picker} kind="model" onClose={() => setPicker(false)} onPick={(m) => pose && setPose({ ...pose, d: { ...pose.d, image_url: m.url, medium_url: m.url, thumb_url: m.url, width: m.width ?? pose.d.width, height: m.height ?? pose.d.height } })} />
+      <MediaPicker open={picker} kind="model" onClose={() => setPicker(false)} onPick={(m) => { if (!pose) return; setPose({ ...pose, d: { ...pose.d, image_url: m.url, medium_url: m.url, thumb_url: m.url, width: m.width ?? pose.d.width, height: m.height ?? pose.d.height, face: null } }); void findFace(m.url); }} />
     </>
   );
 }

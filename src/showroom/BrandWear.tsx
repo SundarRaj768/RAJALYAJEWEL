@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { motion } from 'framer-motion';
-import { preview } from '../placement/preview';
+import { preview, previewPhoto } from '../placement/preview';
 import { brandFrame, brandFrameForEditing, tryOnAssets } from '../tryon/engine/assets';
 import { NO_ADJUST, draw, layout } from '../tryon/engine/scene';
 import { asset } from '../utils/format';
@@ -46,6 +46,8 @@ export function BrandWear({ productId, className = '' }: { productId: string; cl
   return (
     <motion.canvas ref={ref} data-testid="brand-wear" data-product={productId} aria-hidden="true"
       initial={{ opacity: 0 }} animate={{ opacity: ready ? 1 : 0 }} transition={{ duration: 0.5 }}
-      className={`h-full w-full object-cover ${className}`} style={{ objectPosition: '48% 22%' }} />
+      className={`h-full w-full object-cover ${className}`}
+      // framed on her face (found when the pose photo was added), like every other model photo
+      style={{ objectPosition: `${Math.round((previewPhoto.face?.x ?? 0.5) * 100)}% ${Math.round(Math.max(0, (previewPhoto.face?.y ?? 0.3) - 0.05) * 100)}%` }} />
   );
 }

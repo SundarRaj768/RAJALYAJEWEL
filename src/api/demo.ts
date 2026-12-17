@@ -316,7 +316,7 @@ export class DemoBackend implements Backend {
         const pose = model && b.poses.find((p) => p.model_id === model.id && p.kind === 'clean' && p.status === 'published' && p.image_url);
         if (!pose) return null;
         return {
-          pose: { image_url: pose.image_url!, medium_url: pose.medium_url, thumb_url: pose.thumb_url, width: pose.width, height: pose.height, face: null },
+          pose: { image_url: pose.image_url!, medium_url: pose.medium_url, thumb_url: pose.thumb_url, width: pose.width, height: pose.height, face: pose.face ? { h: pose.face.w, ...pose.face } : null },
           placements: b.placements
             .filter((pl) => pl.pose_id === pose.id && pl.status === 'published' && pl.src && ids.has(pl.product_id))
             .map((pl) => {

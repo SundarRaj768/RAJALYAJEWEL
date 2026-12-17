@@ -209,3 +209,21 @@ test('staff can change their own password', async ({ page }) => {
   await page.getByRole('dialog').getByRole('button', { name: 'Save password' }).click();
   await expectToast(page, 'Password changed');
 });
+
+test('models: the face in a pose photo is found in the browser so the website can frame it', async ({ page, viewport }) => {
+  test.skip((viewport?.width ?? 1440) < 1000, 'model loading once is enough');
+  test.setTimeout(120_000);
+  await signIn(page, 'owner');
+  await page.getByRole('link', { name: 'Brand models' }).click();
+  await page.getByTestId('pose-card').first().getByRole('button', { name: 'Edit' }).click();
+  const face = page.getByTestId('pose-face');
+  await face.getByRole('button', { name: /Find/ }).click();
+  await expect(face).toContainText('Face found', { timeout: 90_000 });
+  await page.getByRole('dialog').getByRole('button', { name: 'Save' }).click();
+  await expectToast(page, 'Pose saved');
+  const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('ai-demo-db-v1')!).poses[0].face);
+  expect(saved.x).toBeGreaterThan(0.3);
+  expect(saved.x).toBeLessThan(0.7);
+  expect(saved.y).toBeGreaterThan(0.1);
+  expect(saved.y).toBeLessThan(0.45);
+});

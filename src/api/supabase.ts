@@ -418,7 +418,7 @@ export class SupabaseBackend implements Backend {
   async listModels() {
     const [m, p] = await Promise.all([
       this.db.from('virtual_models').select('id, name, description, is_active, is_default, usage_permission_confirmed').is('deleted_at', null).order('display_order'),
-      this.db.from('model_poses').select('id, model_id, slug, label, kind, image_url, medium_url, thumb_url, width, height, status').order('display_order'),
+      this.db.from('model_poses').select('id, model_id, slug, label, kind, image_url, medium_url, thumb_url, width, height, face, status').order('display_order'),
     ]);
     const poses = check(p) as ModelPose[];
     return (check(m) as Omit<BrandModel, 'poses'>[]).map((x) => ({ ...x, poses: poses.filter((y) => y.model_id === x.id) }));
