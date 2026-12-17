@@ -122,3 +122,34 @@ describe('own data only', () => {
     });
   });
 });
+
+describe('details are kept between visits', () => {
+  it('a customer updates their own profile and address, and reads the same values in a new session', async () => {
+    // visit 1: change name, mobile and a preference, and edit an address
+    await as('ravi', async (c) => {
+      const upd = await c.query(`update public.customer_profiles set full_name = 'Ravi S', phone = '9840012345', marketing_email = true where user_id = $1 returning user_id`, [users.ravi]);
+      expect(upd.rowCount).toBe(1);
+      const id = (await c.query(`insert into public.customer_addresses (user_id, full_name, phone, line1, city, state, pincode, is_default) values ($1,'Ravi S','9840012345','8 Usman Road','Chennai','Tamil Nadu','600017',true) returning id`, [users.ravi])).rows[0].id;
+      const edit = await c.query(`update public.customer_addresses set line2 = 'T Nagar' where id = $1 returning id`, [id]);
+      expect(edit.rowCount).toBe(1);
+      await c.query('commit');
+    });
+    // visit 2 (a new connection, as after signing in again)
+    await as('ravi', async (c) => {
+      const p = (await c.query(`select full_name, phone, marketing_email from public.customer_profiles where user_id = $1`, [users.ravi])).rows[0];
+      expect(p).toEqual({ full_name: 'Ravi S', phone: '9840012345', marketing_email: true });
+      const a = (await c.query(`select line1, line2, city, pincode, is_default from public.customer_addresses`)).rows;
+      expect(a).toEqual([{ line1: '8 Usman Road', line2: 'T Nagar', city: 'Chennai', pincode: '600017', is_default: true }]);
+    });
+  });
+
+  it("another customer's profile or address cannot be changed: nothing is written (the site then says so)", async () => {
+    await as('asha', async (c) => {
+      expect((await c.query(`update public.customer_profiles set full_name = 'X' where user_id = $1 returning user_id`, [users.ravi])).rowCount).toBe(0);
+      expect((await c.query(`update public.customer_addresses set city = 'X' where user_id = $1 returning id`, [users.ravi])).rowCount).toBe(0);
+      await c.query('commit');
+    });
+    expect((await admin.query(`select full_name from public.customer_profiles where user_id = $1`, [users.ravi])).rows[0].full_name).toBe('Ravi S');
+    expect((await admin.query(`select city from public.customer_addresses where user_id = $1`, [users.ravi])).rows[0].city).toBe('Chennai');
+  });
+});

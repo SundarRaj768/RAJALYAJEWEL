@@ -253,6 +253,13 @@ class DemoCustomerApi implements CustomerApi {
 }
 
 // ------------------------------------------------------------------ Supabase
+/** The store's email sending is not set up yet (Supabase's built-in mail only reaches the project team). */
+export function mailProblem(message: string): string | null {
+  return /sending (confirmation|recovery|magic link)? ?email|email address.*not authorized|smtp|rate limit/i.test(message)
+    ? 'We could not send the email just now. Please try again later or contact the store on WhatsApp or phone.'
+    : null;
+}
+
 type Err = { message: string; code?: string } | null;
 const ok = <T,>(r: { data: T; error: Err }): T => {
   if (r.error) throw new ApiError(r.error.code === '42501' ? 'Please sign in again' : r.error.message, r.error.code === '42501' ? 'auth' : 'unknown');
@@ -293,7 +300,7 @@ class SupabaseCustomerApi implements CustomerApi {
       email: email.trim(), password,
       options: { data: { full_name: fullName.trim(), phone: phone.trim() }, emailRedirectTo: `${window.location.origin}/#/account` },
     });
-    if (r.error) throw new ApiError(r.error.message, 'invalid');
+    if (r.error) throw new ApiError(mailProblem(r.error.message) ?? r.error.message, 'invalid');
     return { needsVerification: !r.data.session };
   }
   async signIn(email: string, password: string) {
@@ -310,11 +317,13 @@ class SupabaseCustomerApi implements CustomerApi {
   }
   async resetPassword(email: string) {
     const r = await this.db.auth.resetPasswordForEmail(email.trim(), { redirectTo: `${window.location.origin}/?reset=1#/account` });
-    if (r.error) throw new ApiError(r.error.message, 'invalid');
+    if (r.error) throw new ApiError(mailProblem(r.error.message) ?? r.error.message, 'invalid');
   }
   async updateProfile(p: CustomerPrefs) {
     const u = await this.uid();
-    ok(await this.db.from('customer_profiles').update(p).eq('user_id', u.id));
+    // read back what was written: a save that changed nothing must not say "saved"
+    const rows = ok(await this.db.from('customer_profiles').update(p).eq('user_id', u.id).select('user_id')) as unknown[];
+    if (!rows?.length) throw new ApiError('Your details could not be saved. Please sign in again and retry.', 'auth');
   }
   async listAddresses() {
     return ok(await this.db.from('customer_addresses').select('*').order('created_at')) as Address[];
@@ -323,11 +332,13 @@ class SupabaseCustomerApi implements CustomerApi {
     const e = validateAddress(a);
     if (Object.keys(e).length) throw new ApiError(Object.values(e)[0], 'invalid', e);
     const u = await this.uid();
-    if (id) ok(await this.db.from('customer_addresses').update(a).eq('id', id));
+    let rows: unknown[];
+    if (id) rows = ok(await this.db.from('customer_addresses').update(a).eq('id', id).select('id')) as unknown[];
     else {
       const first = !(await this.listAddresses()).length;
-      ok(await this.db.from('customer_addresses').insert({ ...a, user_id: u.id, is_default: first }));
+      rows = ok(await this.db.from('customer_addresses').insert({ ...a, user_id: u.id, is_default: first }).select('id')) as unknown[];
     }
+    if (!rows?.length) throw new ApiError('This address could not be saved. Please sign in again and retry.', 'auth');
   }
   async deleteAddress(id: string) {
     ok(await this.db.from('customer_addresses').delete().eq('id', id));

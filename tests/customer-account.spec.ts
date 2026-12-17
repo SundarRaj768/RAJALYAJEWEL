@@ -133,3 +133,67 @@ test('account pages fit a phone', async ({ page }) => {
   expect(await page.evaluate(() => window.scrollX)).toBe(0);
   await page.screenshot({ path: `screenshots/account-phone-${page.viewportSize()!.width}.png` });
 });
+
+test('details given once are still there after signing out, reloading and signing back in, and checkout uses them', async ({ page }) => {
+  const errors = watchErrors(page);
+  await register(page, 'kavya@example.com');
+  // profile: name and mobile
+  await page.getByLabel('Full name').fill('Kavya Ramesh');
+  await page.getByLabel('Mobile number').first().fill('9840012345');
+  await page.getByRole('button', { name: 'Save profile' }).click();
+  await expectToast(page, 'Profile saved');
+  // an address
+  await page.getByRole('link', { name: 'Addresses' }).click();
+  await page.getByRole('button', { name: 'Add address' }).click();
+  const d = page.getByRole('dialog');
+  await d.getByLabel('Full name').fill('Kavya Ramesh');
+  await d.getByLabel('Mobile number').fill('9840012345');
+  await d.getByLabel('PIN code').fill('600017');
+  await d.getByLabel('Address line 1').fill('8 Usman Road');
+  await d.getByLabel('City / town').fill('Chennai');
+  await d.getByRole('button', { name: 'Save address' }).click();
+  await expectToast(page, 'Address saved');
+  // a preference
+  await page.getByRole('link', { name: 'Notifications' }).click();
+  await page.getByRole('switch', { name: 'Offers and new collections by email' }).click();
+  await expectToast(page, /saved/i);
+
+  // leave: sign out and reload the page
+  await page.getByRole('button', { name: 'Sign out' }).click();
+  await page.reload();
+  await expect(page.getByRole('button', { name: 'Sign in' })).toBeVisible();
+  await expect(page.getByText('Kavya Ramesh')).toHaveCount(0);
+
+  // come back: wrong password first, then the right one
+  await page.getByLabel('Email').fill('kavya@example.com');
+  await page.getByLabel('Password').fill('not-the-password-1');
+  await page.getByRole('button', { name: 'Sign in' }).click();
+  await expect(page.getByRole('alert')).toContainText(/incorrect/i);
+  await page.getByLabel('Password').fill('Jasmine-and-gold-9');
+  await page.getByRole('button', { name: 'Sign in' }).click();
+  await expect(page.getByRole('navigation', { name: 'Account' })).toContainText('Kavya Ramesh');
+  await page.getByRole('link', { name: 'Profile' }).click();
+  await expect(page.getByLabel('Full name')).toHaveValue('Kavya Ramesh');
+  await expect(page.getByLabel('Mobile number').first()).toHaveValue(/9840012345/);
+  await page.getByRole('link', { name: 'Addresses' }).click();
+  await expect(page.getByTestId('address-list')).toContainText('8 Usman Road');
+  await expect(page.getByTestId('address-list')).toContainText('Chennai, Tamil Nadu 600017');
+  await page.getByRole('link', { name: 'Notifications' }).click();
+  await expect(page.getByRole('switch', { name: 'Offers and new collections by email' })).toHaveAttribute('aria-checked', 'true');
+
+  // a reload keeps the session
+  await page.reload();
+  await expect(page.getByText('Signed in as')).toBeVisible();
+
+  // checkout offers the saved address and the account's contact details
+  await page.evaluate(() => {
+    const db = JSON.parse(localStorage.getItem('ai-demo-db-v1')!);
+    db.checkout = { ...(db.checkout ?? {}), checkout_enabled: true, cod_enabled: true, upi_enabled: false, shipping_fee_minor: 0, ship_states: [], min_order_minor: 0, order_prefix: 'EL', reservation_minutes: 30, gst_registered: false, prices_include_tax: true, free_shipping_above_minor: null, cod_max_order_minor: null };
+    localStorage.setItem('ai-demo-db-v1', JSON.stringify(db));
+    localStorage.setItem('ai-bag-v1', JSON.stringify([{ kind: 'item', productId: 'er-kamala-jhumka', quantity: 1 }]));
+  });
+  await page.goto('/#/checkout');
+  await expect(page.getByText('kavya@example.com')).toBeVisible();
+  await expect(page.getByText('8 Usman Road')).toBeVisible();
+  expect(errors).toEqual([]);
+});
