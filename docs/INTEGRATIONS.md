@@ -4,8 +4,8 @@ All on free plans (checked 17 December 2026). Nothing here takes payment details
 
 | Integration | What it does | Free plan | Status |
 |---|---|---|---|
-| Cloudflare Turnstile | Bot protection on new orders, return requests and reviews (usually invisible) | free, no request cap, up to 20 widgets | Widget "Rajalya Jewel" created; secrets stored in the site Worker |
-| Cloudflare Web Analytics | Page views and speed; no cookies, no personal data | free | Site created; beacon in the live build |
+| Cloudflare Turnstile | Bot protection on new orders, return requests and reviews (usually invisible) | free, no request cap, up to 20 widgets | **On** (17 Dec 2026): widget created, Worker secrets set, database check switched on |
+| Cloudflare Web Analytics | Page views and speed; no cookies, no personal data | free | **On**: beacon in the live build |
 | Sentry (Developer) | Email when the website throws errors; no replay, no tracing, no personal data, order links removed | 1 user, 5,000 errors/month | Ready; switches on when `VITE_SENTRY_DSN` is filled in `.env.supabase` |
 | Firebase Cloud Messaging | Opt-in push: order updates for shoppers, new-order alerts for staff | free (no-cost product on the Spark plan) | Ready; switches on with the Firebase settings below |
 | WhatsApp | Click-to-chat links (order help, enquiries) | free (opens the shopper's own WhatsApp) | Unchanged. The WhatsApp Cloud API is **not** used: Meta charges for order-update messages since 1 Oct 2026 |
@@ -30,10 +30,17 @@ Secrets are stored as Worker secrets in Cloudflare and in the database's private
 3. Project settings → **Cloud Messaging** → Web Push certificates → **Generate key pair** → copy the key (public).
 4. Project settings → **Service accounts** → **Generate new private key** (a JSON file). This one is secret: do not send
    it in chat; paste it into Supabase when asked (Edge Function secret `FIREBASE_SERVICE_ACCOUNT`).
-Then the developer fills `VITE_FIREBASE_*` in `.env.supabase`, deploys the `push-send` Edge Function and sets
-`push_enabled` / `push_url` in `private.settings`.
+Already done: `push-send` Edge Function deployed (does nothing until the secret is set) and `push_url` set.
+Still to do after the owner's step: fill `VITE_FIREBASE_*` in `.env.supabase`, enable the free `pg_net` extension
+(the database uses it to wake `push-send`), then set `push_enabled` to `true`.
 
 ## Sentry: what the owner does (free)
 
 https://sentry.io → sign up (Developer plan) → create a **Browser JavaScript** project → copy the **DSN** (public) →
 it goes into `VITE_SENTRY_DSN`.
+
+## First live check
+
+Checkout is still off and there are no orders yet. The first real test order (the planned ₹1 UPI test) is also the
+first end-to-end test of bot protection. If it fails with "Please confirm you are not a robot", set
+`human_check_required` back to `false` and investigate.
