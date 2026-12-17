@@ -77,6 +77,16 @@ test.describe('iPhone', () => {
     const steps = page.getByTestId('install-steps');
     await expect(steps).toContainText('Add to Home Screen');
     await expect(steps).toContainText('Share');
+    // the box is on top of the whole page (not trapped in the menu) and closes
+    const box = await steps.boundingBox();
+    const vh = page.viewportSize()!.height;
+    expect(box!.y + box!.height).toBeGreaterThan(vh * 0.6);
+    await page.getByTestId('install-steps-ok').click();
+    await expect(steps).toHaveCount(0);
+    // also from the menu
+    await page.getByRole('button', { name: 'Open menu' }).click();
+    await page.getByRole('navigation', { name: 'Mobile' }).getByTestId('install-app').click();
+    await expect(steps).toBeVisible();
     await steps.getByRole('button', { name: 'Close' }).click();
     await expect(steps).toHaveCount(0);
   });
