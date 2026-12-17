@@ -42,6 +42,16 @@ export function Studio() {
   };
   const photoMissing = missing.includes(camera.photo);
 
+  // no pieces published yet (a new shop): nothing to style
+  if (!product) {
+    return (
+      <section id="studio" aria-labelledby="studio-title" className="bg-night px-6 py-24 text-center text-on-night" data-testid="studio-empty">
+        <h2 id="studio-title" className="font-serif text-[clamp(28px,3vw,40px)]">Build Your Look</h2>
+        <p className="mx-auto mt-3 max-w-md text-[15px] opacity-75">The collection appears here as soon as pieces are added to the shop.</p>
+      </section>
+    );
+  }
+
   const stage = (
     <ModelStage
       photo={camera.photo}

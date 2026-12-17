@@ -76,22 +76,62 @@ test('the tray lists the shop\'s own products, and the room is one tap away', as
   await expect(page.getByTestId('dress-stage')).toBeVisible();
 });
 
-test('three looks: a ?showroom= link picks one and shows the owner\'s switch; the taps work the same in each', async ({ page }) => {
-  await page.goto('/?skipintro#/');
-  await expect(page.getByTestId('dress-stage')).toHaveAttribute('data-style', 'gallery');
-  await expect(page.getByTestId('style-picker')).toHaveCount(0);
-
+test('the glass-cards look is the only one, and an old ?showroom= link changes nothing', async ({ page }) => {
   await page.goto('/?skipintro&showroom=2#/');
-  await expect(page.getByTestId('dress-stage')).toHaveAttribute('data-style', 'spotlight');
-  await page.getByTestId('dress-clear').click();
-  await page.getByTestId('tray-nk-lakshmi-emerald').click();
-  await expect(layer(page, 'nk-lakshmi-emerald')).toBeVisible();
+  await expect(page.getByTestId('dress-stage')).toHaveAttribute('data-style', 'cards');
+  await expect(page.getByTestId('style-picker')).toHaveCount(0);
+});
 
-  await page.getByTestId('style-pick-3').click();
-  await expect(page.getByTestId('dress-stage')).toHaveAttribute('data-style', 'cards');
-  await expect(layer(page, 'nk-lakshmi-emerald')).toBeVisible();
-  // remembered on this device
+test('a shop with no pieces yet: empty displays, a short note, and nothing drawn on her', async ({ page }) => {
   await page.goto('/?skipintro#/');
-  await expect(page.getByTestId('dress-stage')).toHaveAttribute('data-style', 'cards');
-  await expect(page.getByTestId('style-picker')).toBeVisible();
+  await page.waitForFunction(() => !!localStorage.getItem('ai-demo-db-v1'));
+  await page.evaluate(() => {
+    const db = JSON.parse(localStorage.getItem('ai-demo-db-v1')!);
+    for (const p of db.products) p.deleted_at = new Date().toISOString();
+    localStorage.setItem('ai-demo-db-v1', JSON.stringify(db));
+    localStorage.removeItem('ai-catalogue-v2');
+  });
+  await page.reload();
+  await expect(page.getByTestId('dress-empty')).toBeVisible({ timeout: 10000 });
+  await expect(page.locator('[data-testid^="tray-"]')).toHaveCount(0);
+  await expect(page.locator('[data-testid="dress-layer"]')).toHaveCount(0);
+});
+
+test('"Seven rooms of the atelier": choosing a room lights its display and puts its first piece on her', async ({ page }) => {
+  await page.goto('/?skipintro#/');
+  await page.getByTestId('dress-clear').click();
+  await page.mouse.wheel(0, 60); // the sections below load on first interaction
+  const room = page.getByRole('button', { name: 'View Earrings in the showroom' });
+  await room.scrollIntoViewIfNeeded();
+  await room.click();
+  await expect(page.getByTestId('counter-left')).toHaveAttribute('data-glow', 'true');
+  await expect(page.locator('[data-testid="dress-layer"][data-product^="er-"]')).toHaveCount(1);
+  // the showroom is back on screen
+  await expect(page.getByTestId('dress-frame')).toBeInViewport();
+
+  await page.getByRole('button', { name: 'View Necklaces in the showroom' }).scrollIntoViewIfNeeded();
+  await page.getByRole('button', { name: 'View Necklaces in the showroom' }).click();
+  await expect(page.getByTestId('vitrine-necklaces')).toHaveAttribute('data-glow', 'true');
+  await expect(page.locator('[data-testid="dress-layer"][data-product^="nk-"]')).toHaveCount(1);
+});
+
+test('bangles go on her as soon as their try-on image is published', async ({ page }) => {
+  await page.goto('/?skipintro#/');
+  await page.waitForFunction(() => !!localStorage.getItem('ai-demo-db-v1'));
+  await expect(page.getByTestId('tray-bg-kanaka-stack')).toHaveAttribute('data-wear', 'details');
+  // as if the owner published a transparent bangle photo in Try-On Assets
+  await page.evaluate(() => {
+    const db = JSON.parse(localStorage.getItem('ai-demo-db-v1')!);
+    const p = db.products.find((x: { legacy_id: string }) => x.legacy_id === 'bg-kanaka-stack');
+    db.tryonAssets = [...(db.tryonAssets ?? []), { id: 'test-bangles', product_id: p.id, slot: 'bangles', image_url: 'images/preview/p9_bc.webp', image_left_url: null,
+      aspect: 0.53, scale: 1.2, dx: 0, dy: -0.25, rot: 0, status: 'published', notes: '', updated_at: new Date().toISOString() }];
+    localStorage.setItem('ai-demo-db-v1', JSON.stringify(db));
+  });
+  await page.reload();
+  const bangles = page.getByTestId('tray-bg-kanaka-stack');
+  await expect(bangles).toHaveAttribute('data-wear', 'on-model');
+  await page.getByTestId('dress-clear').click();
+  await bangles.scrollIntoViewIfNeeded();
+  await bangles.click();
+  await expect(page.locator('[data-testid="dress-layer"][data-product="bg-kanaka-stack"]')).toBeVisible();
 });

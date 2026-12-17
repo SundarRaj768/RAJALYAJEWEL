@@ -2,8 +2,8 @@ import { AnimatePresence, motion } from 'framer-motion';
 import { Rotate3d, Image as ImageIcon } from 'lucide-react';
 import { Suspense, lazy, useEffect, useRef, useState } from 'react';
 import { featuredProducts as allFeatured, categoryName, stockLabel } from '../../data/catalog';
-
-const featuredProducts = allFeatured.slice(0, 6);
+import { useCatalogueVersion } from '../../data/useCatalogue';
+import type { Product } from '../../types';
 import { gsap } from '../../animations/gsap';
 import { useScrollEffects } from '../../animations/useScrollEffects';
 import { usePrefersReducedMotion } from '../../hooks/useMediaQuery';
@@ -13,9 +13,20 @@ import { asset, formatPrice } from '../../utils/format';
 
 const RingViewer = lazy(() => import('../../three/RingViewer'));
 const INTERVAL = 6500;
+/** Wide editorial photos made for the sample pieces; any other piece uses its own main photo. */
+const EDITORIAL = new Set(['bc-tara-tennis', 'bd-maharani-emerald', 'bg-navaratna', 'er-mayil-jhumka', 'nk-kamala-pendant', 'nk-lakshmi-emerald', 'nk-rani-kundan', 'nk-tara-riviera']);
+const wide = (p: Product) => (EDITORIAL.has(p.id) ? `images/editorial/signature-${p.id}.webp` : p.images[0] ?? p.thumb);
+
+/** Shown only when the shop has featured pieces. */
+export function Signature() {
+  useCatalogueVersion();
+  const featured = allFeatured.slice(0, 6);
+  if (!featured.length) return null;
+  return <SignatureShow key={featured.map((p) => p.id).join()} featuredProducts={featured} />;
+}
 
 /** Signature pieces with cinematic mask transitions; optional 3D view where a 3D asset exists. */
-export function Signature() {
+function SignatureShow({ featuredProducts }: { featuredProducts: Product[] }) {
   const section = useRef<HTMLElement>(null);
   const stage = useRef<HTMLDivElement>(null);
   const reduced = usePrefersReducedMotion();
@@ -83,12 +94,12 @@ export function Signature() {
           <div ref={stage} className="relative aspect-[16/11] overflow-hidden rounded-[28px] bg-emerald-deep" data-reveal>
             {prev !== null && (
               <div className="absolute inset-0" data-slide="out">
-                <img src={asset(`images/editorial/signature-${featuredProducts[prev].id}.webp`)} alt="" className="h-full w-full object-cover" />
+                <img src={asset(wide(featuredProducts[prev]))} alt="" className="h-full w-full object-cover" />
               </div>
             )}
             <div key={product.id} className="absolute inset-0" data-slide="in">
               <img
-                src={asset(`images/editorial/signature-${product.id}.webp`)}
+                src={asset(wide(product))}
                 alt={product.name}
                 loading="lazy"
                 className="h-full w-full object-cover"

@@ -1,5 +1,5 @@
 import { AnimatePresence, motion } from 'framer-motion';
-import { useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { MouseEvent } from 'react';
 import { Check, Footprints, RotateCcw, ShoppingBag } from 'lucide-react';
 import { categories, getProduct, products } from '../data/catalog';
@@ -15,8 +15,7 @@ import { useStore } from '../state/StoreContext';
 import { useSiteSettings } from '../state/siteSettings';
 import { usePrefersReducedMotion } from '../hooks/useMediaQuery';
 import { MirrorButton } from './MirrorButton';
-import { ArchFloor, Backdrop, Rail, Shelf, StylePicker, TileFrame, archClass, barClass, darkStyle, photoRing, useDressStyle } from './dressStyles';
-import type { DressStyle } from './dressStyles';
+import { ARCH_CLASS, BAR_CLASS, Backdrop, Rail, Shelf, TileFrame, photoRing } from './dressStyles';
 import { useTryOnAssetsVersion } from './wear';
 import { canTryOn } from '../tryon/route';
 import { asset, formatPrice } from '../utils/format';
@@ -72,13 +71,11 @@ export function DressStage({ revealed, onWalk }: { revealed: boolean; onWalk: ()
   const site = useSiteSettings();
   const reduced = usePrefersReducedMotion();
   const { look, select, removeProduct, resetLook } = useLook();
-  const { setWearId, openDetail } = useShowroom();
+  const { setWearId, openDetail, category, selectCategory } = useShowroom();
   const { addLook } = useStore();
-  const styleState = useDressStyle();
-  const style = styleState.style;
-  const dark = darkStyle(style);
 
-  const worn = useMemo(() => [...new Set(Object.values(look).filter((id): id is string => !!id && !!getProduct(id)))], [look]);
+  // only pieces still in the shop (the catalogue can change under a saved look)
+  const worn = [...new Set(Object.values(look).filter((id): id is string => !!id && !!getProduct(id)))];
   const [current, setCurrent] = useState<string | null>(null);
   const [flight, setFlight] = useState<Flight | null>(null);
   const [landed, setLanded] = useState<{ key: number; x: number; y: number } | null>(null);
@@ -108,47 +105,80 @@ export function DressStage({ revealed, onWalk }: { revealed: boolean; onWalk: ()
   const at = (place: Place) => all.filter((p) => placeOf(p.category) === place);
   const label = (ids: string[]) => ids.map((id) => categories.find((c) => c.id === id)?.name.replace(' Collections', '') ?? id).join(' · ');
 
+  /** Puts a piece on her, flying it in from `from` (its picture on the display). */
+  const putOn = (p: Product, from?: Element | null) => {
+    const ops = opsFor(p.id);
+    select(p);
+    const frame = frameRef.current?.getBoundingClientRect();
+    const img = from?.querySelector('img')?.getBoundingClientRect();
+    if (!reduced && frame && img && ops.length) {
+      const c = centreOf(ops);
+      setFlight({
+        key: Date.now(), productId: p.id, src: ops[0].src, from: img,
+        to: { x: frame.left + c.x * frame.width, y: frame.top + c.y * frame.height, size: Math.max(30, c.w * frame.width) },
+      });
+    }
+  };
+
   const tap = (p: Product, e: MouseEvent<HTMLButtonElement>) => {
     setCurrent(p.id);
     if (canTryOn(p.id)) setWearId(p.id);
     if (worn.includes(p.id)) { removeProduct(p.id); return; }
-    if (wearable(p.id)) {
-      const ops = opsFor(p.id);
-      select(p);
-      const frame = frameRef.current?.getBoundingClientRect();
-      const img = e.currentTarget.querySelector('img')?.getBoundingClientRect();
-      if (!reduced && frame && img) {
-        const c = centreOf(ops);
-        setFlight({
-          key: Date.now(), productId: p.id, src: ops[0].src, from: img,
-          to: { x: frame.left + c.x * frame.width, y: frame.top + c.y * frame.height, size: Math.max(30, c.w * frame.width) },
-        });
-      }
-      return;
-    }
+    if (wearable(p.id)) { putOn(p, e.currentTarget); return; }
     // no try-on image yet: she cannot wear it here, so show its details
     openDetail(p.id);
   };
+
+  // a collection chosen elsewhere on the page ("Seven rooms of the atelier", the bridal edit):
+  // light up its display and put its first piece on her
+  const [glow, setGlow] = useState<Place | null>(null);
+  // the timers outlive the effect: clearing the chosen collection re-runs it
+  const timers = useRef<number[]>([]);
+  useEffect(() => () => timers.current.forEach((t) => window.clearTimeout(t)), []);
+  useEffect(() => {
+    if (!category) return;
+    timers.current.forEach((t) => window.clearTimeout(t));
+    const list = category === 'new-arrivals' ? all.filter((p) => p.newArrival) : all.filter((p) => p.category === category);
+    selectCategory(null);
+    if (!list.length) return;
+    const place = placeOf(list[0].category);
+    setGlow(place);
+    const pick = list.find((p) => wearable(p.id) && !worn.includes(p.id)) ?? list.find((p) => wearable(p.id)) ?? list[0];
+    const el = document.querySelector(`[data-testid="tray-${pick.id}"]`);
+    // bring it into view inside its display (never scrolls the page)
+    const box = el?.closest('.no-scrollbar');
+    if (el && box) {
+      const r = el.getBoundingClientRect(), b = box.getBoundingClientRect();
+      box.scrollBy({ left: r.left - b.left - (b.width - r.width) / 2, top: r.top - b.top - (b.height - r.height) / 2, behavior: reduced ? 'auto' : 'smooth' });
+    }
+    setCurrent(pick.id);
+    timers.current = [
+      window.setTimeout(() => {
+        if (wearable(pick.id) && !worn.includes(pick.id)) putOn(pick, document.querySelector(`[data-testid="tray-${pick.id}"]`));
+      }, reduced ? 0 : 450),
+      window.setTimeout(() => setGlow(null), 2600),
+    ];
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [category]);
+
   const piece = current ? getProduct(current) : undefined;
-  const tile = (p: Product, size: 'sm' | 'md', i: number) => <PieceTile key={p.id} p={p} index={i} style={style} on={worn.includes(p.id)} size={size} onTap={tap} />;
+  const tile = (p: Product, size: 'sm' | 'md') => <PieceTile key={p.id} p={p} on={worn.includes(p.id)} size={size} onTap={tap} />;
 
   return (
-    <section id="showroom" aria-label="Virtual showroom" data-testid="dress-stage" data-style={style} className="relative flex h-[100svh] min-h-[620px] flex-col overflow-hidden bg-night pt-16 md:pt-20">
-      <Backdrop style={style} />
-      {styleState.picker && <StylePicker value={style} onChange={styleState.set} dark={dark} />}
+    <section id="showroom" aria-label="Virtual showroom" data-testid="dress-stage" data-style="cards" className="relative flex h-[100svh] min-h-[620px] flex-col overflow-hidden bg-night pt-16 md:pt-20">
+      <Backdrop />
 
       <h1 className="sr-only">Step inside {site.name}</h1>
 
       <motion.div className="relative z-10 grid min-h-0 flex-1 grid-cols-[72px_minmax(0,1fr)_72px] gap-2 px-2 pt-2 md:grid-cols-[132px_minmax(0,1fr)_132px] md:gap-5 md:px-[3vw] md:pt-14 lg:grid-cols-[minmax(160px,240px)_auto_minmax(160px,240px)] lg:justify-center lg:gap-8 lg:px-[4vw] lg:pt-16"
         initial={{ opacity: 0 }} animate={revealed ? { opacity: 1, transition: { duration: reduced ? 0 : 0.9 } } : {}}>
-        <Rail style={style} testId="vitrine-rings" title={label(['rings'])} side="left">{at('rings').map((p, i) => tile(p, 'sm', i))}</Rail>
+        <Rail glow={glow === 'rings'} testId="vitrine-rings" title={label(['rings'])} side="left">{at('rings').map((p) => tile(p, 'sm'))}</Rail>
 
         {/* centre: she stands in the arch */}
         <div ref={cellRef} className="relative flex min-h-0 min-w-0 items-end justify-center lg:w-[min(46vw,calc((100svh-330px)*0.64))]">
           {aw > 0 && (
             <div className="relative" style={{ width: aw, height: ah }}>
-            <ArchFloor style={style} />
-            <div ref={archRef} className={`relative h-full w-full overflow-hidden ${archClass(style)}`}>
+            <div ref={archRef} className={`relative h-full w-full overflow-hidden ${ARCH_CLASS}`}>
               <motion.div ref={frameRef} data-testid="dress-frame" className="absolute top-0 isolate z-0" style={{ left, width: fw, height: fh }}
                 initial={{ opacity: 0, scale: 1.04 }} animate={revealed ? { opacity: 1, scale: 1, transition: { duration: reduced ? 0 : 1.1, ease: [0.22, 1, 0.36, 1] } } : {}}>
                 <img src={asset(preview.medium || preview.image)} alt={worn.length ? 'The model wearing the pieces you chose (a styling preview)' : 'The model, ready to wear the pieces you choose'} className="absolute inset-0 h-full w-full select-none" draggable={false} />
@@ -159,23 +189,27 @@ export function DressStage({ revealed, onWalk }: { revealed: boolean; onWalk: ()
 
               {landed && !reduced && <Sparkle key={landed.key} x={landed.x} y={landed.y} />}
               <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_50%_0%,rgba(255,236,200,0.16),transparent_60%)]" />
-              {dark && <div className="pointer-events-none absolute inset-x-0 bottom-0 h-1/4 bg-gradient-to-t from-[#120d0b] to-transparent" />}
             </div>
             </div>
           )}
         </div>
 
-        <Rail style={style} testId="vitrine-necklaces" title={label(['necklaces'])} side="right">{at('necklaces').map((p, i) => tile(p, 'sm', i))}</Rail>
+        <Rail glow={glow === 'necklaces'} testId="vitrine-necklaces" title={label(['necklaces'])} side="right">{at('necklaces').map((p) => tile(p, 'sm'))}</Rail>
       </motion.div>
 
       {/* counters below: earrings and sets on the left, bangles, bracelets and the rest on the right */}
       <div className="relative z-10 grid grid-cols-2 gap-2 px-2 pt-2 md:gap-8 md:px-[4vw]">
-        <Shelf style={style} testId="counter-left" title={label(['earrings', 'bridal'])}>{at('counterLeft').map((p, i) => tile(p, 'md', i))}</Shelf>
-        <Shelf style={style} testId="counter-right" title={label([...new Set(at('counterRight').map((p) => p.category))])}>{at('counterRight').map((p, i) => tile(p, 'md', i))}</Shelf>
+        <Shelf glow={glow === 'counterLeft'} testId="counter-left" title={label(['earrings', 'bridal'])}>{at('counterLeft').map((p) => tile(p, 'md'))}</Shelf>
+        <Shelf glow={glow === 'counterRight'} testId="counter-right" title={label([...new Set(at('counterRight').map((p) => p.category))])}>{at('counterRight').map((p) => tile(p, 'md'))}</Shelf>
       </div>
+      {all.length === 0 && (
+        <p className="relative z-10 mx-2 mt-1 rounded-2xl border border-white/80 bg-white/55 px-4 py-3 text-center text-[13px] text-ink/80 backdrop-blur-md md:mx-auto md:max-w-md" data-testid="dress-empty">
+          The collection appears here as soon as pieces are added.
+        </p>
+      )}
 
       {/* what she is wearing, and what to do with it */}
-      <div className={`relative z-10 flex min-h-12 items-center gap-2 px-3 pb-[max(env(safe-area-inset-bottom),6px)] pt-1.5 md:px-[4vw] ${barClass(style)}`}>
+      <div className={`relative z-10 flex min-h-12 items-center gap-2 px-3 pb-[max(env(safe-area-inset-bottom),6px)] pt-1.5 md:px-[4vw] ${BAR_CLASS}`}>
         {piece ? (
           <p className="min-w-0 flex-1 truncate text-[12.5px]" data-testid="dress-current">
             <span className="font-medium">{piece.name}</span> <span className="text-gold-light">· {formatPrice(piece.price)}</span>
@@ -232,18 +266,16 @@ export function DressStage({ revealed, onWalk }: { revealed: boolean; onWalk: ()
 }
 
 /** A piece on display; how it is framed depends on the look. */
-function PieceTile({ p, index, style, on, size, onTap }: { p: Product; index: number; style: DressStyle; on: boolean; size: 'sm' | 'md'; onTap: (p: Product, e: MouseEvent<HTMLButtonElement>) => void }) {
+function PieceTile({ p, on, onTap }: { p: Product; on: boolean; size: 'sm' | 'md'; onTap: (p: Product, e: MouseEvent<HTMLButtonElement>) => void }) {
   const canWear = wearable(p.id);
-  const d = style === 'cards'
-    ? 'h-[48px] w-[48px] md:h-[72px] md:w-[72px] rounded-xl'
-    : `${size === 'sm' ? 'h-[54px] w-[54px] md:h-[64px] md:w-[64px]' : 'h-[50px] w-[50px] md:h-[60px] md:w-[60px]'} rounded-full`;
+  const d = 'h-[48px] w-[48px] rounded-xl md:h-[72px] md:w-[72px]';
   return (
     <button type="button" onClick={(e) => onTap(p, e)} aria-pressed={on} data-testid={`tray-${p.id}`} data-wear={canWear ? 'on-model' : 'details'}
       aria-label={`${p.name}${on ? ', she is wearing it' : canWear ? ', put it on her' : ', see details'}`}
       title={p.name} className="group block shrink-0 outline-none">
-      <TileFrame style={style} index={index} name={p.name} price={formatPrice(p.price)} on={on} size={size}>
+      <TileFrame name={p.name} price={formatPrice(p.price)} on={on}>
         <span className="relative block">
-          <span className={`block ${d} overflow-hidden border-2 bg-white transition-transform duration-300 group-hover:-translate-y-0.5 group-active:scale-95 ${photoRing(style, on)}`}>
+          <span className={`block ${d} overflow-hidden border-2 bg-white transition-transform duration-300 group-hover:-translate-y-0.5 group-active:scale-95 ${photoRing(on)}`}>
             <img src={asset(p.thumb)} alt="" loading="lazy" draggable={false} className="h-full w-full object-cover" />
           </span>
           {/* badges sit on the rim, outside the picture */}

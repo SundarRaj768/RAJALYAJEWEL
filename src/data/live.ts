@@ -48,7 +48,7 @@ export function toSiteCatalogue(c: PublicCatalogue): { categories: Category[]; p
     toUuid.set(keyOf(p), p.id);
     toSite.set(p.id, keyOf(p));
   }
-  if (c.products.length) markIdsReady();
+  markIdsReady();
   const key = new Map(c.products.map((p) => [p.id, keyOf(p)]));
   const collectionOf = (id: string) => c.collections.find((col) => col.slug !== 'new-arrivals' && col.product_ids.includes(id))?.name;
   const products: Product[] = c.products.map((p) => {
@@ -138,7 +138,7 @@ export function bootCatalogue() {
   if (raw) {
     try {
       const c = JSON.parse(raw) as PublicCatalogue;
-      if (Array.isArray(c.products) && c.products.length) return apply(c);
+      if (Array.isArray(c.products)) return apply(c);
     } catch {
       /* ignore a broken cache */
     }

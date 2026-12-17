@@ -9,7 +9,9 @@ import { validateProducts } from './validate';
   bindings: importers always see the current values.
 */
 export let categories: Category[] = raw.categories as Category[];
-export let products: Product[] = raw.products as unknown as Product[];
+// the live shop starts empty and shows only what the owner has published; the demo starts from the bundled sample
+const LIVE = !!import.meta.env.VITE_SUPABASE_URL;
+export let products: Product[] = LIVE ? [] : (raw.products as unknown as Product[]);
 export let featuredProducts: Product[] = [];
 export let newArrivals: Product[] = [];
 let byId = new Map<string, Product>();
