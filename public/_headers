@@ -1,6 +1,17 @@
 /assets/*
   Cache-Control: public, max-age=31536000, immutable
 
+/manifest.webmanifest
+  Content-Type: application/manifest+json
+  Cache-Control: public, max-age=3600
+
+/push-sw.js
+  Cache-Control: no-cache
+  Service-Worker-Allowed: /
+
+/icons/*
+  Cache-Control: public, max-age=604800
+
 /images/*
   Cache-Control: public, max-age=604800
 

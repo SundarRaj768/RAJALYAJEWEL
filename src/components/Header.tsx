@@ -1,3 +1,4 @@
+import { InstallApp } from '../pwa/InstallApp';
 import { AnimatePresence, motion, useScroll, useMotionValueEvent } from 'framer-motion';
 import { Heart, Menu, ShoppingBag, UserRound, X } from 'lucide-react';
 import { useCustomer } from '../account/sync';
@@ -134,6 +135,9 @@ export function Header({ visible }: { visible: boolean }) {
                   </a>
                 </motion.li>
               ))}
+              <motion.li variants={{ hidden: { opacity: 0, x: -12 }, show: { opacity: 1, x: 0 } }} className="mt-3">
+                <InstallApp />
+              </motion.li>
             </motion.ul>
           </motion.nav>
         )}

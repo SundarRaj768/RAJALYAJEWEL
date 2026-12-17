@@ -24,7 +24,8 @@ async function deviceToken(ask: boolean): Promise<string | null> {
     if (!ask) return null;
     if ((await Notification.requestPermission()) !== 'granted') throw new Error('Notifications were not allowed.');
   }
-  const reg = await navigator.serviceWorker.register('/push-sw.js');
+  // the site's one worker (also used for the installed app); registering again returns the same one
+  const reg = await navigator.serviceWorker.register('/push-sw.js', { scope: '/' });
   const [{ initializeApp, getApps }, { getMessaging, getToken, onMessage }] = await Promise.all([import('firebase/app'), import('firebase/messaging')]);
   const app = getApps()[0] ?? initializeApp({ ...cfg, authDomain: `${cfg.projectId}.firebaseapp.com` });
   const messaging = getMessaging(app);

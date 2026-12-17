@@ -1,5 +1,6 @@
 import { Mail, MapPin, MessageCircle, Phone } from 'lucide-react';
 import { chatLink, storeWhatsApp } from '../domain/whatsapp';
+import { InstallApp } from '../pwa/InstallApp';
 import { brand } from '../config/brand';
 import { categories } from '../data/catalog';
 import { useShowroom } from '../state/ShowroomContext';
@@ -42,6 +43,7 @@ export function Footer() {
             <span className="font-serif text-[28px]">{site.name}</span>
           </div>
           <p className="mt-3 max-w-[32ch] text-[14px] leading-relaxed text-on-night/65">{site.tagline}.</p>
+          <InstallApp className="mt-6 mr-3" />
           {whatsapp && (
             <a href={whatsapp} target="_blank" rel="noreferrer" className="btn-gold mt-6 min-h-12 px-6" data-testid="footer-whatsapp">
               <MessageCircle size={16} aria-hidden="true" /> Chat on WhatsApp
