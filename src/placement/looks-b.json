@@ -1,0 +1,298 @@
+{
+  "ivory-showroom": {
+    "image": "images/looks/ivory-showroom-b.webp",
+    "medium": "images/looks/ivory-showroom-b-md.webp",
+    "thumb": "images/looks/ivory-showroom-b-thumb.webp",
+    "blur": "images/looks/ivory-showroom-b-blur.webp",
+    "width": 1024,
+    "height": 1536,
+    "face": {
+      "x": 0.455,
+      "y": 0.1,
+      "w": 0.13
+    },
+    "pieces": [
+      {
+        "productId": "nk-sundari-choker",
+        "x": 0.41,
+        "y": 0.175,
+        "w": 0.14,
+        "h": 0.08,
+        "hotspot": true
+      },
+      {
+        "productId": "bg-sundari-beads",
+        "x": 0.39,
+        "y": 0.395,
+        "w": 0.05,
+        "h": 0.06,
+        "hotspot": true
+      }
+    ]
+  },
+  "maroon-temple": {
+    "image": "images/looks/maroon-temple-b.webp",
+    "medium": "images/looks/maroon-temple-b-md.webp",
+    "thumb": "images/looks/maroon-temple-b-thumb.webp",
+    "blur": "images/looks/maroon-temple-b-blur.webp",
+    "width": 1121,
+    "height": 1403,
+    "face": {
+      "x": 0.505,
+      "y": 0.25,
+      "w": 0.3
+    },
+    "pieces": [
+      {
+        "productId": "nk-gajalakshmi",
+        "x": 0.4,
+        "y": 0.395,
+        "w": 0.27,
+        "h": 0.175,
+        "hotspot": true
+      },
+      {
+        "productId": "er-gopuram-jhumka",
+        "x": 0.35,
+        "y": 0.33,
+        "w": 0.065,
+        "h": 0.065,
+        "hotspot": true
+      },
+      {
+        "productId": "bg-navaratna",
+        "x": 0.36,
+        "y": 0.85,
+        "w": 0.11,
+        "h": 0.12,
+        "hotspot": true
+      },
+      {
+        "productId": "rg-navaratna",
+        "x": 0.52,
+        "y": 0.8,
+        "w": 0.07,
+        "h": 0.07,
+        "hotspot": true
+      },
+      {
+        "productId": "bd-gajalakshmi",
+        "x": 0.345,
+        "y": 0.25,
+        "w": 0.325,
+        "h": 0.32,
+        "hotspot": false
+      }
+    ]
+  },
+  "ivory-ruby": {
+    "image": "images/looks/ivory-ruby-b.webp",
+    "medium": "images/looks/ivory-ruby-b-md.webp",
+    "thumb": "images/looks/ivory-ruby-b-thumb.webp",
+    "blur": "images/looks/ivory-ruby-b-blur.webp",
+    "width": 1121,
+    "height": 1403,
+    "face": {
+      "x": 0.55,
+      "y": 0.39,
+      "w": 0.5
+    },
+    "pieces": [
+      {
+        "productId": "nk-malli-ruby",
+        "x": 0.38,
+        "y": 0.61,
+        "w": 0.385,
+        "h": 0.25,
+        "hotspot": true
+      },
+      {
+        "productId": "er-mayil-jhumka",
+        "x": 0.27,
+        "y": 0.445,
+        "w": 0.12,
+        "h": 0.155,
+        "hotspot": true
+      }
+    ]
+  },
+  "emerald-bridal": {
+    "image": "images/looks/emerald-bridal-b.webp",
+    "medium": "images/looks/emerald-bridal-b-md.webp",
+    "thumb": "images/looks/emerald-bridal-b-thumb.webp",
+    "blur": "images/looks/emerald-bridal-b-blur.webp",
+    "width": 1121,
+    "height": 1403,
+    "face": {
+      "x": 0.495,
+      "y": 0.1,
+      "w": 0.12
+    },
+    "pieces": [
+      {
+        "productId": "bg-maharani",
+        "x": 0.435,
+        "y": 0.355,
+        "w": 0.045,
+        "h": 0.06,
+        "hotspot": true
+      },
+      {
+        "productId": "bd-maharani-emerald",
+        "x": 0.44,
+        "y": 0.095,
+        "w": 0.14,
+        "h": 0.215,
+        "hotspot": true
+      }
+    ]
+  },
+  "ivory-temple": {
+    "image": "images/looks/ivory-temple-b.webp",
+    "medium": "images/looks/ivory-temple-b-md.webp",
+    "thumb": "images/looks/ivory-temple-b-thumb.webp",
+    "blur": "images/looks/ivory-temple-b-blur.webp",
+    "width": 1122,
+    "height": 1402,
+    "face": {
+      "x": 0.5,
+      "y": 0.285,
+      "w": 0.34
+    },
+    "pieces": [
+      {
+        "productId": "nk-kamala-pendant",
+        "x": 0.405,
+        "y": 0.44,
+        "w": 0.29,
+        "h": 0.23,
+        "hotspot": true
+      },
+      {
+        "productId": "er-kamala-jhumka",
+        "x": 0.36,
+        "y": 0.335,
+        "w": 0.07,
+        "h": 0.11,
+        "hotspot": true
+      },
+      {
+        "productId": "bd-kamala",
+        "x": 0.355,
+        "y": 0.33,
+        "w": 0.355,
+        "h": 0.34,
+        "hotspot": false
+      }
+    ]
+  },
+  "emerald-temple": {
+    "image": "images/looks/emerald-temple-b.webp",
+    "medium": "images/looks/emerald-temple-b-md.webp",
+    "thumb": "images/looks/emerald-temple-b-thumb.webp",
+    "blur": "images/looks/emerald-temple-b-blur.webp",
+    "width": 1087,
+    "height": 1446,
+    "face": {
+      "x": 0.52,
+      "y": 0.325,
+      "w": 0.33
+    },
+    "pieces": [
+      {
+        "productId": "nk-lakshmi-emerald",
+        "x": 0.35,
+        "y": 0.485,
+        "w": 0.355,
+        "h": 0.185,
+        "hotspot": true
+      },
+      {
+        "productId": "er-lakshmi-pearl",
+        "x": 0.34,
+        "y": 0.37,
+        "w": 0.065,
+        "h": 0.095,
+        "hotspot": true
+      }
+    ]
+  },
+  "champagne-diamond": {
+    "image": "images/looks/champagne-diamond-b.webp",
+    "medium": "images/looks/champagne-diamond-b-md.webp",
+    "thumb": "images/looks/champagne-diamond-b-thumb.webp",
+    "blur": "images/looks/champagne-diamond-b-blur.webp",
+    "width": 1121,
+    "height": 1403,
+    "face": {
+      "x": 0.51,
+      "y": 0.28,
+      "w": 0.33
+    },
+    "pieces": [
+      {
+        "productId": "nk-tara-riviera",
+        "x": 0.385,
+        "y": 0.44,
+        "w": 0.22,
+        "h": 0.14,
+        "hotspot": true
+      },
+      {
+        "productId": "er-tara-drops",
+        "x": 0.365,
+        "y": 0.345,
+        "w": 0.04,
+        "h": 0.07,
+        "hotspot": true
+      },
+      {
+        "productId": "rg-tara-solitaire",
+        "x": 0.65,
+        "y": 0.37,
+        "w": 0.035,
+        "h": 0.035,
+        "hotspot": true
+      },
+      {
+        "productId": "bc-tara-tennis",
+        "x": 0.725,
+        "y": 0.585,
+        "w": 0.15,
+        "h": 0.075,
+        "hotspot": true
+      }
+    ]
+  },
+  "sapphire-silk": {
+    "image": "images/looks/sapphire-silk-b.webp",
+    "medium": "images/looks/sapphire-silk-b-md.webp",
+    "thumb": "images/looks/sapphire-silk-b-thumb.webp",
+    "blur": "images/looks/sapphire-silk-b-blur.webp",
+    "width": 1085,
+    "height": 1450,
+    "face": {
+      "x": 0.5,
+      "y": 0.345,
+      "w": 0.46
+    },
+    "pieces": [
+      {
+        "productId": "nk-neela-sapphire",
+        "x": 0.34,
+        "y": 0.56,
+        "w": 0.34,
+        "h": 0.23,
+        "hotspot": true
+      },
+      {
+        "productId": "er-neela-chandelier",
+        "x": 0.3,
+        "y": 0.42,
+        "w": 0.065,
+        "h": 0.13,
+        "hotspot": true
+      }
+    ]
+  }
+}

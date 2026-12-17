@@ -4,7 +4,7 @@ import type { KeyboardEvent, ReactNode } from 'react';
 import { productsFor } from '../data/catalog';
 import { useCatalogueVersion } from '../data/useCatalogue';
 import { useLook } from '../state/lookStore';
-import { usePlacements } from '../placement';
+import { lookImage, usePlacements } from '../placement';
 import { SafeImage } from '../components/SafeImage';
 import { asset, formatPrice } from '../utils/format';
 import { usePreload } from '../hooks/usePreload';
@@ -96,7 +96,7 @@ export function CollectionGallery({ compact = false, aside }: { compact?: boolea
 
   usePreload(isLooks ? config.order.map((id) => config.looks[id].image) : [-1, 1, 2].flatMap((d) => {
     const p = list[(index + d + list.length) % list.length];
-    return p ? [p.overlay, p.thumb] : [];
+    return p ? [lookImage(p.look) || p.overlay, p.thumb] : [];
   }));
 
   const choose = (p: Product, from?: HTMLElement | null) => {

@@ -19,6 +19,7 @@ import { ProductActions } from './ProductActions';
 import { ZoomImage } from './ZoomImage';
 import { asset, formatPrice } from '../utils/format';
 import { silk } from '../animations/motion';
+import { lookImage } from '../placement';
 
 
 /** Full-screen product view, routed by #/product/:id so Back works. */
@@ -116,7 +117,7 @@ export function ProductDetail() {
                     >
                       {v === 'model' ? (
                         <span className="relative block h-full w-full">
-                          <img src={asset(product.modelImage ?? product.overlay ?? '')} alt="" className="h-full w-full object-cover object-top" />
+                          <img src={asset(lookImage(product.look, 'thumb') || product.modelImage || product.overlay || '')} alt="" className="h-full w-full object-cover object-top" />
                           <span className="absolute inset-x-0 bottom-0 bg-night/75 py-0.5 text-center text-[10px] text-on-night">On model</span>
                         </span>
                       ) : (
