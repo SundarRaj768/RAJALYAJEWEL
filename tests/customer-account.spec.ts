@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
+import { TRYON_ON } from './helpers/features.ts';
 
 /** Phase 4.1: customer accounts on the demo backend (the same rules run in PostgreSQL: supabase/tests/customers.test.ts). */
 function watchErrors(page: Page) {
@@ -49,8 +50,13 @@ test('guest wishlist and saved look move into a new account', async ({ page }) =
   await register(page);
   await page.getByRole('link', { name: 'Wishlist' }).click();
   await expect(page.getByTestId('account-wishlist')).toContainText('Kamala Lakshmi Pendant Necklace');
-  await page.getByRole('link', { name: 'Saved looks' }).click();
-  await expect(page.getByTestId('account-looks')).toContainText('Temple evening');
+  if (TRYON_ON) {
+    await page.getByRole('link', { name: 'Saved looks' }).click();
+    await expect(page.getByTestId('account-looks')).toContainText('Temple evening');
+  } else {
+    // the product-first shop has no styled looks to show
+    await expect(page.getByRole('link', { name: 'Saved looks' })).toHaveCount(0);
+  }
   await expect(page.getByTestId('sync-saved')).toBeVisible();
   // the account keeps them: sign out, clear this browser's lists, sign back in
   await page.getByRole('button', { name: 'Sign out' }).click();
@@ -64,8 +70,10 @@ test('guest wishlist and saved look move into a new account', async ({ page }) =
   await page.getByRole('button', { name: 'Sign in' }).click();
   await page.getByRole('link', { name: 'Wishlist' }).click();
   await expect(page.getByTestId('account-wishlist')).toContainText('Kamala Lakshmi Pendant Necklace');
-  await page.getByRole('link', { name: 'Saved looks' }).click();
-  await expect(page.getByTestId('account-looks')).toContainText('Temple evening');
+  if (TRYON_ON) {
+    await page.getByRole('link', { name: 'Saved looks' }).click();
+    await expect(page.getByTestId('account-looks')).toContainText('Temple evening');
+  }
   expect(errors).toEqual([]);
 });
 

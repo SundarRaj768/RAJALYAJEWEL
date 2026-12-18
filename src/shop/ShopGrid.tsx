@@ -1,9 +1,10 @@
-import { useState, useSyncExternalStore } from 'react';
+import { useDeferredValue, useState, useSyncExternalStore } from 'react';
+import { Search, X } from 'lucide-react';
 import { motion } from 'framer-motion';
 import { gemFill } from '../utils/gems';
 import { categoryGem } from '../data/categoryGem';
 import { usePrefersReducedMotion } from '../hooks/useMediaQuery';
-import { catalogueVersion, categories, products, subscribeCatalogue } from '../data/catalog';
+import { catalogueVersion, categories, categoryName, products, subscribeCatalogue } from '../data/catalog';
 import { useShowroom } from '../state/ShowroomContext';
 import { ProductCard } from '../components/ProductCard';
 import { useSiteSettings } from '../state/siteSettings';
@@ -30,6 +31,8 @@ export function ShopGrid() {
   const site = useSiteSettings();
   const { category, selectCategory } = useShowroom();
   const [sort, setSort] = useState<Sort>('featured');
+  const [query, setQuery] = useState('');
+  const q = useDeferredValue(query.trim().toLowerCase());
 
   // only categories that have pieces, in the shop's own order
   const cats = categories.filter((c) => products.some((p) => p.category === c.id));
@@ -40,7 +43,13 @@ export function ShopGrid() {
     low: (a, b) => a.price - b.price,
     high: (a, b) => b.price - a.price,
   };
-  const shown = products.filter((p) => !category || p.category === category).sort(by[sort]);
+  const words = q.split(/\s+/).filter(Boolean);
+  const matches = (p: Product) => {
+    if (!words.length) return true;
+    const hay = `${p.name} ${categoryName(p.category)}`.toLowerCase();
+    return words.every((w) => hay.includes(w));
+  };
+  const shown = products.filter((p) => (!category || p.category === category) && matches(p)).sort(by[sort]);
 
   const reduced = usePrefersReducedMotion();
   /** a category button in its own gem colour; the chosen one is filled, with a highlight that slides between them */
@@ -59,44 +68,67 @@ export function ShopGrid() {
   };
 
   return (
-    <section id="showroom" className="relative overflow-hidden pt-24 pb-16 md:pt-32 md:pb-24" data-testid="shop-grid" aria-labelledby="shop-title">
-      <div className="jewel-blobs" aria-hidden="true"><span /><span /><span /></div>
-      <div className="relative z-[1] mx-auto max-w-[1400px] px-4 md:px-10">
-        <div className="flex flex-wrap items-end justify-between gap-4">
-          <div>
-            <p className="eyebrow-dark">{site.name}</p>
-            <h1 id="shop-title" className="mt-1 font-serif text-[clamp(34px,4.4vw,60px)] leading-[1.02] text-ink">Shop the <span className="text-jewel">collection</span></h1>
-          </div>
-          {products.length > 0 && (
-            <label className="flex items-center gap-2 text-[13px] text-ink/75">
-              Sort by
-              <select value={sort} onChange={(e) => setSort(e.target.value as Sort)} className="min-h-10 rounded-full border border-ink/20 bg-day px-3 text-[13.5px] text-ink" data-testid="shop-sort">
-                {SORTS.map((s) => <option key={s.id} value={s.id}>{s.label}</option>)}
-              </select>
-            </label>
-          )}
-        </div>
+    <section id="showroom" className="relative pt-20 pb-10 md:pt-24 md:pb-16" data-testid="shop-grid" aria-labelledby="shop-title">
+      <div className="mx-auto max-w-[1400px] px-3 md:px-8">
+        <motion.div initial={reduced ? false : { opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.6, ease: [0.22, 1, 0.36, 1] }} className="px-1">
+          <p className="eyebrow-dark">{site.name}</p>
+          <h1 id="shop-title" className="mt-1 font-serif text-[clamp(30px,4vw,52px)] leading-[1.04] text-ink">Shop the <span className="text-jewel">collection</span></h1>
+        </motion.div>
 
-        {cats.length > 1 && (
-          <div className="-mx-4 mt-6 flex gap-2 overflow-x-auto px-4 pb-1 md:mx-0 md:flex-wrap md:px-0" role="group" aria-label="Categories" data-testid="shop-categories">
-            {chip(null, 'All')}
-            {cats.map((c) => chip(c.id, c.name))}
-          </div>
+        {products.length > 0 && (
+          <motion.div initial={reduced ? false : { opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.6, delay: 0.08, ease: [0.22, 1, 0.36, 1] }}
+            className="glass-panel sticky top-[60px] z-20 mt-4 rounded-[22px] p-2.5 md:top-[70px] md:mt-6 md:p-3" data-testid="shop-toolbar">
+            <div className="flex items-center gap-2">
+              <label className="glass-input flex min-h-11 min-w-0 flex-1 items-center gap-2 rounded-full pr-1 pl-3.5">
+                <Search size={17} className="shrink-0 text-ink/55" aria-hidden="true" />
+                <span className="sr-only">Search the collection</span>
+                <input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search jewellery" enterKeyHint="search"
+                  className="min-w-0 flex-1 bg-transparent text-[15px] text-ink outline-none placeholder:text-ink/45 [&::-webkit-search-cancel-button]:hidden" data-testid="shop-search" />
+                {query && (
+                  <button type="button" onClick={() => setQuery('')} aria-label="Clear search" className="grid h-9 w-9 shrink-0 place-items-center rounded-full text-ink/60 hover:bg-ink/5"><X size={16} /></button>
+                )}
+              </label>
+              <label className="glass-input relative flex min-h-11 shrink-0 items-center rounded-full">
+                <span className="sr-only">Sort by</span>
+                <select value={sort} onChange={(e) => setSort(e.target.value as Sort)} className="min-h-11 max-w-[42vw] cursor-pointer appearance-none rounded-full bg-transparent pr-3 pl-3.5 text-[13.5px] font-medium text-ink outline-none sm:max-w-none" data-testid="shop-sort">
+                  {SORTS.map((o) => <option key={o.id} value={o.id}>{o.label}</option>)}
+                </select>
+              </label>
+            </div>
+            {cats.length > 1 && (
+              <div className="no-scrollbar -mx-2.5 mt-2.5 flex gap-2 overflow-x-auto px-2.5 md:-mx-3 md:px-3" role="group" aria-label="Categories" data-testid="shop-categories">
+                {chip(null, 'All')}
+                {cats.map((c) => chip(c.id, c.name))}
+              </div>
+            )}
+          </motion.div>
         )}
 
         {products.length === 0 ? (
-          <p className="mt-16 text-center text-[15px] text-ink/70" data-testid="shop-empty">The collection appears here as soon as pieces are added.</p>
+          <p className="glass-panel mt-10 rounded-[22px] p-10 text-center text-[15px] text-ink/70" data-testid="shop-empty">The collection appears here as soon as pieces are added.</p>
         ) : (
           <>
-            <p className="mt-5 text-[13px] text-ink/70" aria-live="polite">{shown.length} {shown.length === 1 ? 'piece' : 'pieces'}</p>
-            <ul className="mt-4 grid grid-cols-2 gap-x-3 gap-y-8 sm:gap-x-5 md:grid-cols-3 lg:grid-cols-4" data-testid="shop-list">
-              {shown.map((p, i) => (
-                <motion.li key={`${category ?? 'all'}-${sort}-${p.id}`} initial={reduced ? false : { opacity: 0, y: 22, scale: 0.97 }} animate={{ opacity: 1, y: 0, scale: 1 }}
-                  transition={{ duration: 0.5, ease: [0.22, 1, 0.36, 1], delay: Math.min(i, 11) * 0.045 }}>
-                  <ProductCard product={p} priority={i < 4} compact />
-                </motion.li>
-              ))}
-            </ul>
+            <p className="mt-4 px-1 text-[13px] text-ink/70" aria-live="polite" data-testid="shop-count">
+              {shown.length} {shown.length === 1 ? 'piece' : 'pieces'}{q ? ` for “${query.trim()}”` : ''}
+            </p>
+            {shown.length === 0 ? (
+              <div className="glass-panel mt-3 rounded-[22px] p-8 text-center" data-testid="shop-no-match">
+                <p className="text-[15px] text-ink/75">Nothing matches that search.</p>
+                <button type="button" onClick={() => { setQuery(''); selectCategory(null); }} className="btn-gold mt-4 min-h-11 rounded-full px-6 text-[13.5px]">Show all pieces</button>
+              </div>
+            ) : (
+              <ul className="mt-3 grid grid-cols-2 gap-2.5 sm:gap-4 md:grid-cols-3 lg:grid-cols-4 lg:gap-5" data-testid="shop-list">
+                {shown.map((p, i) => (
+                  <motion.li key={`${category ?? 'all'}-${sort}-${q}-${p.id}`} className="h-full"
+                    initial={reduced ? false : { opacity: 0, y: 26, scale: 0.97 }}
+                    whileInView={{ opacity: 1, y: 0, scale: 1 }}
+                    viewport={{ once: true, margin: '0px 0px -8% 0px' }}
+                    transition={{ duration: 0.55, ease: [0.22, 1, 0.36, 1], delay: (i % 4) * 0.06 }}>
+                    <ProductCard product={p} priority={i < 4} compact />
+                  </motion.li>
+                ))}
+              </ul>
+            )}
           </>
         )}
       </div>

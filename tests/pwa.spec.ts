@@ -84,7 +84,8 @@ test.describe('iPhone', () => {
     expect(box!.y + box!.height).toBeGreaterThan(vh * 0.6);
     await page.getByTestId('install-steps-ok').click();
     await expect(steps).toHaveCount(0);
-    // also from the menu
+    // also from the menu (the showroom header has one; the product-first shop keeps it in the footer)
+    if (!TRYON_ON) return;
     await page.getByRole('button', { name: 'Open menu' }).click();
     await page.getByRole('navigation', { name: 'Mobile' }).getByTestId('install-app').click();
     await expect(steps).toBeVisible();
@@ -94,6 +95,7 @@ test.describe('iPhone', () => {
 });
 
 test('the installed app plays the door opening on every launch, but not on a reload inside the app', async ({ page }) => {
+  test.skip(!TRYON_ON, 'the product-first shop has no door intro');
   // the session flag is already set, as when an app is reopened from the Home Screen
   await page.goto('/?source=app');
   await expect(page.getByTestId('intro')).toBeVisible();

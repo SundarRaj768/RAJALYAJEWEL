@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { TRYON } from '../config/features';
 import type { FormEvent, ReactNode } from 'react';
 import { ArrowLeft, Bell, Heart, Home, LifeBuoy, LogOut, MapPin, Package, RotateCcw, Shield, Sparkles, Truck, UserRound } from 'lucide-react';
 import { getCustomerApi, passwordProblem, validateAddress } from '../api/customer';
@@ -58,7 +59,7 @@ function Shell({ children }: { children: ReactNode }) {
   return (
     <div className="mx-auto w-full max-w-[1180px] px-4 pt-5 pb-16 md:px-8">
       <div className="mb-6 flex items-center justify-between gap-3">
-        <a href="#/" className="inline-flex min-h-11 items-center gap-2 text-[13.5px] text-a-muted hover:text-a-text"><ArrowLeft size={16} /> Back to the showroom</a>
+        <a href="#/" className="inline-flex min-h-11 items-center gap-2 text-[13.5px] text-a-muted hover:text-a-text"><ArrowLeft size={16} /> Back to the shop</a>
         <span className="font-serif text-[22px]">{site.name}</span>
       </div>
       {children}
@@ -150,7 +151,7 @@ function Dashboard({ api }: { api: CustomerApi }) {
       <nav aria-label="Account" className="min-w-0 lg:sticky lg:top-6 lg:self-start">
         <p className="mb-3 px-1 text-[13px] text-a-muted">Signed in as<br /><b className="font-medium text-a-text">{customer.full_name || customer.email}</b></p>
         <ul className="flex gap-1.5 overflow-x-auto pb-2 lg:flex-col lg:overflow-visible">
-          {SECTIONS.map(({ key, label, icon: Icon }) => (
+          {SECTIONS.filter((x) => TRYON || x.key !== 'looks').map(({ key, label, icon: Icon }) => (
             <li key={key} className="shrink-0">
               <a href={`#/account/${key}`} aria-current={section === key ? 'page' : undefined}
                 onClick={(e) => e.currentTarget.scrollIntoView({ block: 'nearest', inline: 'nearest' })}
@@ -174,7 +175,7 @@ function Dashboard({ api }: { api: CustomerApi }) {
         {section === 'track' && <Track />}
         {section === 'addresses' && <Addresses api={api} />}
         {section === 'wishlist' && <Wishlist />}
-        {section === 'looks' && <Looks />}
+        {TRYON && section === 'looks' && <Looks />}
         {section === 'returns' && <Returns />}
         {section === 'notifications' && <Notifications api={api} />}
         {section === 'privacy' && <Privacy api={api} />}
@@ -351,7 +352,7 @@ function Wishlist() {
     <>
       <PageHeader title="Wishlist" sub="Kept in your account, so it follows you to other devices." />
       <SyncNote />
-      {!items.length ? <Empty title="Your wishlist is empty">Tap the heart on any piece in the showroom to keep it here.</Empty> : (
+      {!items.length ? <Empty title="Your wishlist is empty">Tap the heart on any piece in the shop to keep it here.</Empty> : (
         <ul className="grid grid-cols-2 gap-3 md:grid-cols-3" data-testid="account-wishlist">
           {items.map((p) => (
             <li key={p.id} className="a-card overflow-hidden">

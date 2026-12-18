@@ -1,4 +1,5 @@
 import { AnimatePresence, motion } from 'framer-motion';
+import { TRYON } from '../config/features';
 import { Check, Pencil, RotateCcw, ShoppingBag, Trash2, X } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { getProduct, products } from '../data/catalog';
@@ -40,7 +41,7 @@ export function SavedDrawer() {
     <AnimatePresence>
       {wishlistOpen && (
         <div className="fixed inset-0 z-[70]">
-          <motion.div className="absolute inset-0 bg-night/60" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={close} />
+          <motion.div className="absolute inset-0 bg-[rgb(40_18_40/0.3)] backdrop-blur-[6px]" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={close} />
           <motion.div
             ref={panel}
             role="dialog"
@@ -49,20 +50,20 @@ export function SavedDrawer() {
             initial={{ x: '100%' }}
             animate={{ x: 0, transition: { type: 'spring', stiffness: 260, damping: 32 } }}
             exit={{ x: '100%', transition: { duration: 0.3 } }}
-            className="absolute inset-y-0 right-0 flex w-full max-w-[440px] flex-col bg-day text-ink shadow-2xl"
+            className="glass-drawer absolute inset-y-0 right-0 flex w-full max-w-[440px] flex-col text-ink"
             data-testid="saved-drawer"
           >
-            <div className="flex items-center justify-between border-b border-ink/10 px-6 py-5">
-              <h2 className="font-serif text-[28px]">Saved</h2>
-              <button type="button" onClick={close} aria-label="Close saved" className="grid h-11 w-11 place-items-center rounded-full border border-ink/15 hover:border-gold"><X size={18} /></button>
+            <div className="flex items-center justify-between border-b border-white/70 px-6 py-5">
+              <h2 className="font-serif text-[28px]">{TRYON ? 'Saved' : `Wishlist (${favourites.length})`}</h2>
+              <button type="button" onClick={close} aria-label="Close saved" className="icon-glass grid h-11 w-11 place-items-center rounded-full"><X size={18} /></button>
             </div>
-            <div className="flex gap-1 px-6 pt-4" role="tablist">
+            {TRYON && <div className="flex gap-1 px-6 pt-4" role="tablist">
               {(['wishlist', 'looks'] as const).map((t) => (
-                <button key={t} role="tab" aria-selected={tab === t} type="button" onClick={() => setTab(t)} className={`min-h-10 flex-1 rounded-full text-[13px] font-medium ${tab === t ? 'bg-night text-on-night' : 'text-ink/75 hover:bg-night/5'}`}>
+                <button key={t} role="tab" aria-selected={tab === t} type="button" onClick={() => setTab(t)} className={`min-h-10 flex-1 rounded-full text-[13px] font-medium ${tab === t ? 'btn-gold' : 'text-ink/75 hover:bg-white/60'}`}>
                   {t === 'wishlist' ? `Wishlist (${favourites.length})` : `Saved looks (${saved.length})`}
                 </button>
               ))}
-            </div>
+            </div>}
 
             <div className="flex-1 overflow-y-auto px-6 py-4">
               {tab === 'wishlist' && (

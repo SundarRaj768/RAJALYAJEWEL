@@ -1,3 +1,4 @@
+import { TRYON } from '../../config/features';
 import { useEffect, useState } from 'react';
 import { ArrowDown, ArrowUp, Eye, EyeOff } from 'lucide-react';
 import type { ShowroomSettings } from '../../api';
@@ -69,7 +70,7 @@ export default function Showroom() {
         </Card>
         <Card title="Opening animation">
           <div className="grid gap-4">
-            <Toggle label="Play the door animation on a visitor's first visit" disabled={!editable} checked={s.intro_enabled} onChange={(v) => setS({ ...s, intro_enabled: v })} />
+            {TRYON && <Toggle label="Play the door animation on a visitor's first visit" disabled={!editable} checked={s.intro_enabled} onChange={(v) => setS({ ...s, intro_enabled: v })} />}
             <p className="text-[12px] text-a-muted">Visitors who prefer reduced motion never see the animation.</p>
           </div>
         </Card>

@@ -10,16 +10,21 @@ test.beforeEach(async ({ page }) => {
 test('a part of the site that fails to load (an old page after an update) reloads once instead of a white screen', async ({ page }) => {
   let blocked = 0;
   // the first request for the product view chunk fails, as an outdated file would
-  await page.route(/\/assets\/(Studio|Collections|Signature)-[^/]+\.js$/, (route) => {
+  await page.route(TRYON_ON ? /\/assets\/(Studio|Collections|Signature)-[^/]+\.js$/ : /\/assets\/CheckoutApp-[^/]+\.js$/, (route) => {
     if (blocked++ === 0) return route.fulfill({ status: 404, body: 'gone' });
     return route.continue();
   });
   const loads: string[] = [];
   page.on('load', () => loads.push(page.url()));
-  await page.goto('/?skipintro#/');
-  await page.mouse.wheel(0, 300); // the sections below start loading
+  if (TRYON_ON) {
+    await page.goto('/?skipintro#/');
+    await page.mouse.wheel(0, 300); // the sections below start loading
+  } else {
+    await page.goto('/?skipintro#/checkout'); // checkout is its own part of the site
+  }
   await expect.poll(() => loads.length, { timeout: 15000 }).toBeGreaterThan(1);
-  await expect(page.getByTestId(FIRST)).toBeVisible();
+  if (TRYON_ON) await expect(page.getByTestId(FIRST)).toBeVisible();
+  else await expect(page.getByRole('heading', { name: 'Your bag is empty' })).toBeVisible();
   await expect(page.getByTestId('app-error')).toHaveCount(0);
 });
 

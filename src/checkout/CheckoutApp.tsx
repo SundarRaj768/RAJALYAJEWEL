@@ -65,7 +65,7 @@ function Shell({ children }: { children: ReactNode }) {
   return (
     <div className="mx-auto w-full max-w-[1180px] px-4 pt-5 pb-16 md:px-8">
       <div className="mb-6 flex items-center justify-between gap-3">
-        <a href="#/" className="inline-flex min-h-11 items-center gap-2 text-[13.5px] text-a-muted hover:text-a-text"><ArrowLeft size={16} /> Back to the showroom</a>
+        <a href="#/" className="inline-flex min-h-11 items-center gap-2 text-[13.5px] text-a-muted hover:text-a-text"><ArrowLeft size={16} /> Back to the shop</a>
         <span className="font-serif text-[22px]">{site.name}</span>
       </div>
       {children}
@@ -233,8 +233,8 @@ function Checkout() {
       <Shell>
         <div className="a-card mx-auto max-w-[520px] p-8 text-center">
           <h1 className="font-serif text-[32px]">Your bag is empty</h1>
-          <p className="mt-2 text-[14px] text-a-muted">Add pieces from the showroom or the Build Your Look studio, then come back to check out.</p>
-          <a href="#/" className="mt-5 inline-flex min-h-11 items-center rounded-full bg-a-accent px-6 text-[14px] text-a-accent-ink">Browse the showroom</a>
+          <p className="mt-2 text-[14px] text-a-muted">Add pieces from the shop, then come back to check out.</p>
+          <a href="#/" className="mt-5 inline-flex min-h-11 items-center rounded-full bg-a-accent px-6 text-[14px] text-a-accent-ink">Browse the shop</a>
         </div>
       </Shell>
     );

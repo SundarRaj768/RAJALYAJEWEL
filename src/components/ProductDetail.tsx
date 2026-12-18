@@ -18,7 +18,7 @@ import type { Product } from '../types';
 import { FavouriteButton } from './ProductActions';
 import { ProductCard } from './ProductCard';
 import { PriceLine } from './PriceLine';
-import { asset } from '../utils/format';
+import { asset, formatPrice } from '../utils/format';
 import { silk } from '../animations/motion';
 import { TRYON } from '../config/features';
 import { getBackend } from '../api';
@@ -83,7 +83,7 @@ export function ProductDetail() {
           initial={{ opacity: 0, y: 24 }}
           animate={{ opacity: 1, y: 0, transition: { duration: 0.35, ease: [0.22, 1, 0.36, 1] } }}
           exit={{ opacity: 0, y: 24, transition: { duration: 0.25 } }}
-          className="fixed inset-0 z-[65] overflow-y-auto bg-day text-ink"
+          className="detail-backdrop fixed inset-0 z-[65] overflow-y-auto text-ink"
           data-testid="product-detail"
         >
           <ProductPage product={product} closeRef={closeRef} />
@@ -122,38 +122,38 @@ function ProductPage({ product, closeRef }: { product: Product; closeRef: React.
   ];
 
   return (
-    <div className="mx-auto max-w-[1300px] px-4 pt-4 pb-16 md:px-10 md:pt-6">
-      <div className="flex items-center justify-between gap-3">
-        <button type="button" onClick={closeDetail} className="inline-flex min-h-11 items-center gap-2 text-[14px] text-ink/80 hover:text-gold">
+    <div className="mx-auto max-w-[1300px] px-4 pt-4 pb-28 md:px-10 md:pt-6 md:pb-16">
+      <div className="glass-panel sticky top-2 z-10 flex items-center justify-between gap-3 rounded-full py-1 pr-1 pl-4">
+        <button type="button" onClick={closeDetail} className="inline-flex min-h-11 items-center gap-2 text-[14px] font-medium text-ink/85 hover:text-[color:var(--j-ruby)]">
           <ArrowLeft size={17} aria-hidden="true" /> Back to shop
         </button>
-        <button ref={closeRef} type="button" onClick={closeDetail} aria-label="Close product details" className="grid h-11 w-11 place-items-center rounded-full border border-ink/15 hover:border-gold">
+        <button ref={closeRef} type="button" onClick={closeDetail} aria-label="Close product details" className="icon-glass grid h-11 w-11 place-items-center rounded-full">
           <X size={18} />
         </button>
       </div>
 
       <motion.div key={product.id} initial={{ opacity: 0 }} animate={{ opacity: 1, transition: { ...silk, delay: 0.1 } }}
-        className="mt-3 grid gap-8 md:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)] md:gap-14">
+        className="mt-4 grid gap-5 md:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)] md:items-start md:gap-8">
         <div>
           {TRYON && product.overlay ? <Gallery product={product} imgRef={imgRef} extra={<OnModelView product={product} reduced={reduced} />} /> : <Gallery product={product} imgRef={imgRef} />}
         </div>
 
-        <div>
+        <div className="glass-panel rounded-[26px] p-5 md:sticky md:top-20 md:p-7">
           <p className="text-[12px] font-bold tracking-[0.2em] uppercase" style={{ color: categoryGem(product.category).deep }}>{categoryName(product.category)}</p>
           <h1 className="mt-1 font-serif text-[clamp(30px,3.6vw,48px)] leading-[1.06]">{product.name}</h1>
-          <div className="mt-4 border-t border-ink/10 pt-4">
+          <div className="mt-4 border-t border-white/80 pt-4">
             <PriceLine product={product} size="lg" />
             <p className={`mt-1.5 text-[14px] font-medium ${out ? 'text-[#b3261e]' : product.stock === 'low_stock' ? 'text-[#9a5b00]' : 'text-[#1e6b3a]'}`} data-testid="detail-stock">
               {product.stock === 'low_stock' && product.stockQty > 0 ? `Only ${product.stockQty} left in stock` : stockLabel[product.stock]}
             </p>
           </div>
 
-          <div className="mt-5 grid max-w-[460px] gap-2.5">
-            <button type="button" disabled={out} onClick={() => add(product.id, imgRef.current)} className="btn-gold min-h-12 w-full disabled:opacity-50">
+          <div className="mt-5 grid gap-2.5">
+            <button type="button" disabled={out} onClick={() => add(product.id, imgRef.current)} className="btn-gold min-h-12 w-full rounded-full">
               <ShoppingBag size={17} aria-hidden="true" /> {out ? 'Out of stock' : 'Add to Bag'}
             </button>
             <button type="button" disabled={out} onClick={buyNow} data-testid="buy-now"
-              className="btn-gold btn-cool min-h-12 w-full text-[14px] disabled:opacity-50">
+              className="btn-gold btn-cool min-h-12 w-full rounded-full text-[14px]">
               <Zap size={16} aria-hidden="true" /> Buy now
             </button>
             <div className="flex items-center gap-2">
@@ -174,10 +174,10 @@ function ProductPage({ product, closeRef }: { product: Product; closeRef: React.
         </div>
       </motion.div>
 
-      <section className="mt-10 grid gap-8 md:grid-cols-2 md:gap-14" aria-label="Product details">
-        <div>
+      <section className="mt-5 grid gap-5 md:mt-8 md:grid-cols-2 md:gap-8" aria-label="Product details">
+        <div className="glass-panel rounded-[26px] p-5 md:p-7">
           <h2 className="font-serif text-[26px]"><span className="text-jewel">Product</span> details</h2>
-          <dl className="mt-3 grid grid-cols-[minmax(110px,40%)_1fr] gap-y-2.5 border-y border-ink/10 py-4 text-[14px]" data-testid="product-specs">
+          <dl className="mt-3 grid grid-cols-[minmax(110px,40%)_1fr] gap-y-2.5 border-t border-white/80 pt-4 text-[14px]" data-testid="product-specs">
             {specs.filter(([, v]) => v && String(v).trim()).map(([k, v]) => (
               <div key={k} className="contents"><dt className="text-ink/65">{k}</dt><dd className="font-medium">{v}</dd></div>
             ))}
@@ -185,7 +185,7 @@ function ProductPage({ product, closeRef }: { product: Product; closeRef: React.
           {!LIVE && <p className="mt-2 text-[12px] text-ink/60">Demo: names, prices and specifications are sample values.</p>}
         </div>
         {product.care && (
-          <div>
+          <div className="glass-panel rounded-[26px] p-5 md:p-7">
             <h2 className="font-serif text-[26px] text-jewel">Care</h2>
             <p className="mt-3 text-[14.5px] leading-relaxed text-ink/80">{product.care}</p>
           </div>
@@ -194,10 +194,19 @@ function ProductPage({ product, closeRef }: { product: Product; closeRef: React.
 
       {uuidOf(product.id) && <Reviews productId={uuidOf(product.id)!} />}
 
+      {/* phones: price and the two buttons stay in reach while the shopper scrolls the photos and details */}
+      <div className="glass-panel fixed inset-x-2 bottom-[max(8px,env(safe-area-inset-bottom))] z-20 flex items-center gap-2 rounded-full py-1.5 pr-1.5 pl-4 md:hidden" data-testid="detail-buybar">
+        <span className="min-w-0 flex-1 truncate text-[16px] font-semibold text-ink">{formatPrice(product.price)}</span>
+        <button type="button" disabled={out} onClick={() => add(product.id, imgRef.current)} aria-label={`Add ${product.name} to bag`}
+          className="btn-gold min-h-11 shrink-0 rounded-full px-4 text-[13px]">{out ? 'Sold out' : 'Add to Bag'}</button>
+        <button type="button" disabled={out} onClick={buyNow} aria-label={`Buy ${product.name} now`}
+          className="btn-gold btn-cool min-h-11 shrink-0 rounded-full px-4 text-[13px]">Buy now</button>
+      </div>
+
       {similar.length > 0 && (
-        <section className="mt-14" aria-labelledby="similar-title" data-testid="similar-products">
+        <section className="mt-10" aria-labelledby="similar-title" data-testid="similar-products">
           <h2 id="similar-title" className="font-serif text-[28px]"><span className="text-jewel">Similar</span> products</h2>
-          <ul className="mt-5 grid grid-cols-2 gap-x-3 gap-y-8 sm:gap-x-5 md:grid-cols-4">
+          <ul className="mt-5 grid grid-cols-2 gap-2.5 sm:gap-4 md:grid-cols-4 lg:gap-5">
             {similar.map((p) => <li key={p.id}><ProductCard product={p} compact /></li>)}
           </ul>
         </section>
@@ -217,7 +226,7 @@ function ShopInfo({ pay, name, sku }: { pay: PaymentOptions | null; name: string
   const payWays = [pay?.cod_enabled && 'Cash on delivery', pay?.upi_enabled && 'UPI'].filter(Boolean) as string[];
   const row = 'flex items-start gap-3 py-3 text-[14px]';
   return (
-    <div className="mt-6 max-w-[460px] divide-y divide-ink/10 rounded-2xl border border-ink/10 bg-white/80 px-4 shadow-[0_18px_40px_-28px_rgba(138,63,224,0.6)] backdrop-blur" data-testid="shop-info">
+    <div className="glass-soft mt-6 divide-y divide-white/80 rounded-2xl px-4" data-testid="shop-info">
       <div className={row}><span className="grid h-9 w-9 shrink-0 place-items-center rounded-full text-white shadow" style={{ background: 'linear-gradient(135deg, #0b7650, #0e9fb3)' }}><Truck size={17} aria-hidden="true" /></span><p><b className="font-medium">Delivery</b><br /><span className="text-ink/75">Delivery charges are shown at checkout, before you pay.</span></p></div>
       {payWays.length > 0 && (
         <div className={row}><span className="grid h-9 w-9 shrink-0 place-items-center rounded-full text-white shadow" style={{ background: 'linear-gradient(135deg, #2a45b5, #8a3fe0)' }}><Wallet size={17} aria-hidden="true" /></span><p><b className="font-medium">Payment</b><br /><span className="text-ink/75">{payWays.join(' or ')}{pay?.cod_enabled && pay.cod_max_order_minor ? ` (cash on delivery on orders up to ₹${Math.round(pay.cod_max_order_minor / 100).toLocaleString('en-IN')})` : ''}</span></p></div>
@@ -260,9 +269,9 @@ function Gallery({ product, imgRef, extra }: { product: Product; imgRef: React.R
 
   return (
     <div data-testid="gallery">
-      <div ref={imgRef} className="relative overflow-hidden rounded-[22px] border border-ink/10 bg-white shadow-[0_30px_60px_-36px_rgba(214,31,105,0.55)]">
+      <div ref={imgRef} className="glass-panel relative overflow-hidden rounded-[26px] p-2">
         {isPhoto ? (
-          <div className="relative aspect-square w-full touch-pan-y select-none" onPointerDown={onDown} onPointerUp={onUp}
+          <div className="relative aspect-square w-full touch-pan-y overflow-hidden rounded-[20px] bg-white select-none" onPointerDown={onDown} onPointerUp={onUp}
             onPointerMove={(e) => { if (e.pointerType !== 'mouse') return; const r = e.currentTarget.getBoundingClientRect(); setOrigin(`${((e.clientX - r.left) / r.width) * 100}% ${((e.clientY - r.top) / r.height) * 100}%`); }}
             onPointerLeave={() => setOrigin(null)}>
             <img src={asset(photos[at])} alt={`${product.name}, photo ${at + 1} of ${photos.length}`} draggable={false} data-testid="gallery-main"

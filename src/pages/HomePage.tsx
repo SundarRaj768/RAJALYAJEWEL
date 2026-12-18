@@ -46,6 +46,12 @@ function useBelowFold() {
 }
 
 export function HomePage({ revealed }: { revealed: boolean }) {
+  // the shop is product-first: the products are the whole page (the editorial sections belong to the showroom)
+  if (!TRYON) return <><div id="top" /><ShopGrid /></>;
+  return <ShowroomHome revealed={revealed} />;
+}
+
+function ShowroomHome({ revealed }: { revealed: boolean }) {
   const ready = useBelowFold();
   return (
     <>

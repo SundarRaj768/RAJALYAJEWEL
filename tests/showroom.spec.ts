@@ -22,7 +22,18 @@ async function chooseCategory(page: Page, name: string) {
 }
 
 test.describe('Entry animation', () => {
+  test('the product-first shop opens straight on the products (no door intro)', async ({ page }) => {
+    test.skip(TRYON_ON, 'the showroom plays the intro');
+    const errors = watchErrors(page);
+    await page.goto('/');
+    await expect(page.getByTestId('shop-grid')).toBeVisible();
+    await expect(page.getByTestId('intro')).toHaveCount(0);
+    await expect(page.getByTestId('product-card').first()).toBeVisible();
+    expect(errors).toEqual([]);
+  });
+
   test('plays the intro, reveals the showroom and does not replay in the same session', async ({ page }, info) => {
+    test.skip(!TRYON_ON, TRYON_OFF_REASON);
     const errors = watchErrors(page);
     await page.goto('/');
     const intro = page.getByTestId('intro');
@@ -135,12 +146,16 @@ test.describe('Showroom', () => {
 
   test('product details open as their own view and close with Escape', async ({ page }, info) => {
     await page.goto('/');
-    await page.mouse.wheel(0, 60);
-    await page.locator('#new-arrivals').scrollIntoViewIfNeeded();
-    await page.waitForTimeout(1200);
-    const card = page.locator('#new-arrivals').getByTestId('product-card').first();
-    await card.hover();
-    await card.getByRole('button', { name: 'View Details' }).click();
+    if (TRYON_ON) {
+      await page.mouse.wheel(0, 60);
+      await page.locator('#new-arrivals').scrollIntoViewIfNeeded();
+      await page.waitForTimeout(1200);
+      const card = page.locator('#new-arrivals').getByTestId('product-card').first();
+      await card.hover();
+      await card.getByRole('button', { name: 'View Details' }).click();
+    } else {
+      await page.getByTestId('shop-list').getByTestId('product-card').first().getByRole('button', { name: /^View / }).click();
+    }
     const detail = page.getByTestId('product-detail');
     await expect(detail).toBeVisible();
     await expect(page).toHaveURL(/#\/product\//);
@@ -165,7 +180,9 @@ test.describe('Showroom', () => {
     const errors = watchErrors(page);
     await page.goto('/');
     await page.mouse.wheel(0, 60);
-    const ids = [...(TRYON_ON ? ['studio'] : []), 'collections', 'signature', 'bridal', 'new-arrivals', 'story'];
+    // the product-first shop has no editorial sections: only the products and the footer
+    const ids = TRYON_ON ? ['studio', 'collections', 'signature', 'bridal', 'new-arrivals', 'story'] : [];
+    if (!TRYON_ON) for (const id of ['collections', 'signature', 'bridal', 'new-arrivals', 'story']) await expect(page.locator(`#${id}`)).toHaveCount(0);
     for (const id of ids) {
       await page.locator(`#${id}`).scrollIntoViewIfNeeded();
       await page.mouse.wheel(0, 200);
@@ -192,6 +209,13 @@ test.describe('Accessibility and fallbacks', () => {
     const page = await ctx.newPage();
     await page.goto('/');
     await expect(page.getByTestId('intro')).toHaveCount(0, { timeout: 2500 });
+    if (!TRYON_ON) {
+      // with reduced motion the cards are there at once, not waiting to rise in
+      await expect(page.getByTestId('product-card').first()).toBeVisible();
+      expect(await page.getByTestId('shop-list').locator('li').first().evaluate((el) => getComputedStyle(el).opacity)).toBe('1');
+      await ctx.close();
+      return;
+    }
     await page.mouse.wheel(0, 60);
     await page.locator('#bridal').scrollIntoViewIfNeeded();
     await expect(page.locator('#bridal h2')).toBeVisible();
@@ -201,6 +225,7 @@ test.describe('Accessibility and fallbacks', () => {
   });
 
   test('signature pieces are real photographs (no illustrated 3D stand-in)', async ({ page }) => {
+    test.skip(!TRYON_ON, 'the product-first shop has no signature section');
     await page.goto('/');
     await page.mouse.wheel(0, 60);
     await page.locator('#signature').waitFor({ state: 'attached', timeout: 15000 });
@@ -216,6 +241,14 @@ test.describe('Accessibility and fallbacks', () => {
     await expect(page.getByTestId('bag-button')).toBeVisible();
     await page.keyboard.press('Tab');
     await expect(page.getByRole('link', { name: 'Skip to content' })).toBeFocused();
+    if (!TRYON_ON) {
+      // no section links in the header: the search box is reachable from the keyboard
+      await expect(page.getByRole('navigation', { name: 'Main' })).toHaveCount(0);
+      await page.getByTestId('shop-search').focus();
+      await page.keyboard.type('jhumka');
+      await expect(page.getByTestId('shop-count')).toContainText('jhumka');
+      return;
+    }
     await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Bridal' }).focus();
     await page.keyboard.press('Enter');
     await expect(page).toHaveURL(/#bridal/);

@@ -26,6 +26,8 @@ function introAlreadySeen() {
   const params = new URLSearchParams(window.location.search);
   if (params.has('intro')) return false;
   if (params.has('skipintro')) return true;
+  // the door animation belongs to the showroom; the product-first shop opens straight on the products
+  if (!TRYON) return true;
   // the owner can switch the intro animation off (Showroom settings)
   if (!useSiteSettings.getState().introEnabled) return true;
   if (window.location.hash.startsWith('#/product/') || isTryOn()) return true;

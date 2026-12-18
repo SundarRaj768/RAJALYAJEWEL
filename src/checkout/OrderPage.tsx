@@ -40,7 +40,7 @@ export function OrderPage({ token }: { token: string }) {
   return (
     <div className="mx-auto w-full max-w-[880px] px-4 pt-5 pb-16 md:px-8">
       <div className="mb-6 flex items-center justify-between gap-3">
-        <a href="#/" className="inline-flex min-h-11 items-center gap-2 text-[13.5px] text-a-muted hover:text-a-text"><ArrowLeft size={16} /> Back to the showroom</a>
+        <a href="#/" className="inline-flex min-h-11 items-center gap-2 text-[13.5px] text-a-muted hover:text-a-text"><ArrowLeft size={16} /> Back to the shop</a>
         <span className="font-serif text-[22px]">{site.name}</span>
       </div>
       {order === undefined && <p role="status" className="py-20 text-center text-a-muted">Loading your order…</p>}

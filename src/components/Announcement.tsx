@@ -11,7 +11,7 @@ export function Announcement() {
   const [closed, setClosed] = useState(() => safeStorage('session')?.getItem(KEY) ?? '');
   if (!text || closed === text) return null;
   return (
-    <div role="status" className="fixed inset-x-3 bottom-3 z-[60] mx-auto flex max-w-[560px] items-center gap-3 rounded-full border border-gold/30 bg-day/95 py-2 pr-2 pl-5 text-[13.5px] text-ink shadow-lg backdrop-blur" data-testid="announcement">
+    <div role="status" className="fixed inset-x-3 bottom-3 z-[60] mx-auto flex max-w-[560px] items-center gap-3 glass-panel rounded-full py-2 pr-2 pl-5 text-[13.5px] text-ink" data-testid="announcement">
       <span className="min-w-0 flex-1">{text}</span>
       <button
         type="button"

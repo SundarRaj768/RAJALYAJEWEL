@@ -45,7 +45,7 @@ export function BagDrawer() {
       {bagOpen && (
         <div className="fixed inset-0 z-[70]" data-testid="bag-drawer">
           <motion.div
-            className="absolute inset-0 bg-night/60 backdrop-blur-[2px]"
+            className="absolute inset-0 bg-[rgb(40_18_40/0.3)] backdrop-blur-[6px]"
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
@@ -59,14 +59,14 @@ export function BagDrawer() {
             initial={{ x: '100%' }}
             animate={{ x: 0, transition: { type: 'spring', stiffness: 260, damping: 32 } }}
             exit={{ x: '100%', transition: { duration: 0.35, ease: [0.4, 0, 1, 1] } }}
-            className="absolute inset-y-0 right-0 flex w-full max-w-[440px] flex-col bg-day text-ink shadow-2xl"
+            className="glass-drawer absolute inset-y-0 right-0 flex w-full max-w-[440px] flex-col text-ink"
           >
-            <div className="flex items-center justify-between border-b border-ink/10 px-6 py-5">
+            <div className="flex items-center justify-between border-b border-white/70 px-6 py-5">
               <div>
                 <p className="text-[11px] tracking-[0.24em] text-ink/75 uppercase">Your selection</p>
                 <h2 className="font-serif text-[28px]">Shopping Bag ({count})</h2>
               </div>
-              <button type="button" onClick={closeBag} aria-label="Close shopping bag" className="grid h-11 w-11 place-items-center rounded-full border border-ink/15 hover:border-gold">
+              <button type="button" onClick={closeBag} aria-label="Close shopping bag" className="icon-glass grid h-11 w-11 place-items-center rounded-full">
                 <X size={18} />
               </button>
             </div>
@@ -77,18 +77,18 @@ export function BagDrawer() {
                   <div>
                     <ShoppingBag className="mx-auto text-gold" size={32} strokeWidth={1.3} />
                     <p className="mt-4 font-serif text-[22px]">Your bag is empty</p>
-                    <p className="mt-1 text-[14px] text-ink/65">Explore the showroom and add a piece you love.</p>
+                    <p className="mt-1 text-[14px] text-ink/65">Browse the shop and add a piece you love.</p>
                   </div>
                 </div>
               ) : (
-                <ul className="divide-y divide-ink/10">
+                <ul className="grid gap-2.5">
                   <AnimatePresence initial={false}>
                     {lines.map((l) => {
                       if (isLook(l)) {
                         const pieces = l.productIds.map((id) => getProduct(id)).filter(Boolean) as Product[];
                         const each = pieces.reduce((t, p) => t + p.price, 0);
                         return (
-                          <motion.li key={l.id} layout initial={{ opacity: 0, x: 20 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: 40, height: 0 }} className="py-4" data-testid="bag-line" data-kind="look">
+                          <motion.li key={l.id} layout initial={{ opacity: 0, x: 20 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: 40, height: 0 }} className="glass-soft rounded-2xl p-3" data-testid="bag-line" data-kind="look">
                             <div className="flex items-start justify-between gap-2">
                               <div>
                                 <p className="text-[11px] tracking-[0.2em] text-gold-dark uppercase">Complete look · {pieces.length} pieces</p>
@@ -122,10 +122,10 @@ export function BagDrawer() {
                           initial={{ opacity: 0, x: 20 }}
                           animate={{ opacity: 1, x: 0 }}
                           exit={{ opacity: 0, x: 40, height: 0 }}
-                          className="flex gap-4 py-4"
+                          className="glass-soft flex gap-3.5 rounded-2xl p-2.5"
                           data-testid="bag-line"
                         >
-                          <SafeImage src={p.thumb} alt="" className="h-24 w-24 shrink-0 rounded-xl object-cover" />
+                          <SafeImage src={p.thumb} alt="" className="h-24 w-24 shrink-0 rounded-xl bg-white object-contain p-1" />
                           <div className="flex min-w-0 flex-1 flex-col">
                             <div className="flex items-start justify-between gap-2">
                               <p className="font-serif text-[19px] leading-tight">{p.name}</p>
@@ -147,14 +147,14 @@ export function BagDrawer() {
               )}
             </div>
 
-            <div className="border-t border-ink/10 px-6 py-5">
+            <div className="border-t border-white/70 px-6 py-5">
               <div className="flex items-baseline justify-between">
                 <span className="text-[14px] text-ink/70">Subtotal</span>
                 <span className="font-serif text-[26px]" data-testid="bag-subtotal">{formatPrice(subtotal)}</span>
               </div>
               <p className="mt-1 text-[12px] text-ink/75">Delivery and any taxes are shown at checkout, where the store confirms prices and stock.</p>
               <a href="#/checkout" onClick={closeBag} data-testid="go-checkout"
-                className="mt-4 flex min-h-12 w-full items-center justify-center rounded-full bg-night text-[14px] font-medium text-on-night hover:bg-gold-dark">
+                className="btn-gold mt-4 flex min-h-12 w-full items-center justify-center rounded-full text-[14.5px]">
                 Checkout
               </a>
               {(() => { const t = lines.flatMap((l) => (l.kind === "look" ? l.productIds : [l.productId])).find((id) => canTryOn(id)); return t ? <TryOnButton productId={t} onOpen={closeBag} label="Try on pieces in your bag" className="mt-2 w-full border border-ink/20 hover:border-gold" /> : null; })()}
