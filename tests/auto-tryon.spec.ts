@@ -92,6 +92,19 @@ test('in Try-On Assets the piece is moved by dragging it and sized with the butt
   // and the try-on can be made again from the product photo
   await page.getByRole('button', { name: 'Make again from product photo' }).click();
   await expect(page.getByText('Made again from the product photo')).toBeVisible({ timeout: 15_000 });
+
+  // AI finish: our picture and the piece go to the site's free AI route; the answer is shown beside it
+  let parts: string[] = [];
+  await page.route('**/api/enhance', async (r) => {
+    const body = r.request().postDataBuffer()?.toString('latin1') ?? '';
+    parts = [...body.matchAll(/name="(\w+)"/g)].map((m) => m[1]);
+    const png = (await sharp({ create: { width: 64, height: 100, channels: 3, background: '#c8962e' } }).png().toBuffer()).toString('base64');
+    await r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ image: `data:image/png;base64,${png}` }) });
+  });
+  await page.getByRole('button', { name: '✨ AI finish' }).click();
+  await expect(page.getByTestId('ai-finish-result')).toBeVisible({ timeout: 15_000 });
+  expect(parts).toEqual(['scene', 'piece', 'kind']);
+  await expect(page.getByRole('link', { name: 'Download' })).toBeVisible();
 });
 
 test('a necklace bends: pulling one chain end moves that side only, and publishing saves the bent chain', async ({ page, viewport }) => {

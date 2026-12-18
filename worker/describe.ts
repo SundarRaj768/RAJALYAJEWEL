@@ -63,7 +63,7 @@ Reply with JSON only:
  "alt": "one line describing the photo for screen readers"}
 Never mention purity, carat, karat, hallmark, weight, price, or whether gold or stones are real, natural or certified.`;
 
-async function isStaff(req: Request, env: Env) {
+export async function isStaff(req: Request, env: Env) {
   const auth = req.headers.get('Authorization') ?? '';
   if (!/^Bearer [\w-]+\.[\w-]+\.[\w-]+$/.test(auth) || !env.SUPABASE_URL || !env.SUPABASE_PUBLISHABLE_KEY) return false;
   const r = await fetch(`${env.SUPABASE_URL}/rest/v1/rpc/is_staff`, {

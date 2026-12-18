@@ -1,5 +1,7 @@
 import { prepareImage } from '../image';
 import { autoFit, makeTryOn, oneEarring, removePlainBackground, taperNecklace, toPng } from '../cutout';
+import { AiFinish } from '../AiFinish';
+import type { FinishInputs } from '../AiFinish';
 import { NO_BEND, bendImage, bentPlacement, chainEnds, isBent } from '../bend';
 import type { Bend, Pt } from '../bend';
 import { useEffect, useMemo, useRef, useState } from 'react';
@@ -279,6 +281,8 @@ function Preview({ a, productId, onPlace, bend, onBend }: { a: TryOnAssetInput; 
   const [base, setBase] = useState<HTMLImageElement | null>(null);
   const [img, setImg] = useState<HTMLImageElement | null>(null);
   const [close, setClose] = useState(true);
+  const [finish, setFinish] = useState(false);
+  const api = useApi();
   // the latest placement, updated at once so quick drags never lose a step between renders
   const live = useRef(a);
   useEffect(() => { live.current = a; }, [a]);
@@ -366,6 +370,33 @@ function Preview({ a, productId, onPlace, bend, onBend }: { a: TryOnAssetInput; 
   // centre of the piece, as shares of the view (for tests and screen readers' sake, read from the canvas)
   const pieceOp = shown ? layout([{ asset: rowToAsset(shown.a, productId), adjust: NO_ADJUST }], frame)[0] : undefined;
   const pieceAt = pieceOp ? [r3((pieceOp.x - view.x) / view.w), r3((pieceOp.y + (pieceOp.h / 2) * Math.cos(pieceOp.rotation) - view.y) / view.h)] : null;
+  /** our picture of her wearing the piece, and the piece alone, small enough for the free AI finish */
+  async function finishInputs(): Promise<FinishInputs> {
+    if (!base || !shown) throw new Error('Upload the piece first');
+    const fit = (w: number, h: number, max: number) => { const k = Math.min(1, max / Math.max(w, h)); return [Math.round(w * k), Math.round(h * k)]; };
+    const full = document.createElement('canvas');
+    full.width = base.naturalWidth; full.height = base.naturalHeight;
+    const fx = full.getContext('2d')!;
+    fx.drawImage(base, 0, 0);
+    const asset = rowToAsset(shown.a, productId);
+    draw(fx, layout([{ asset, adjust: NO_ADJUST }], brandFrameForEditing(1, 1)), new Map([[asset.src, shown.src as HTMLImageElement]]));
+    const shrink = (src: CanvasImageSource, w: number, h: number, max: number, white: boolean) => {
+      const [cw, ch] = fit(w, h, max);
+      const c = document.createElement('canvas');
+      c.width = cw; c.height = ch;
+      const x = c.getContext('2d')!;
+      if (white) { x.fillStyle = '#fff'; x.fillRect(0, 0, cw, ch); }
+      x.drawImage(src, 0, 0, cw, ch);
+      return c;
+    };
+    const blob = (c: HTMLCanvasElement) => new Promise<Blob>((ok, no) => c.toBlob((b) => (b ? ok(b) : no(new Error('The picture could not be made'))), 'image/jpeg', 0.9));
+    return {
+      scene: await blob(shrink(full, full.width, full.height, 508, false)),
+      piece: await blob(shrink(shown.src, shown.w, shown.h, 508, true)),
+      before: shrink(full, full.width, full.height, 900, false).toDataURL('image/jpeg', 0.88),
+    };
+  }
+
   /** whether a point on the photo is on the piece (its drawn box, plus a margin) */
   function onPiece(p: Pt, margin: number) {
     const o = shown && opsFor(shown.a)[0];
@@ -456,7 +487,9 @@ function Preview({ a, productId, onPlace, bend, onBend }: { a: TryOnAssetInput; 
         <button type="button" className={btn} onClick={() => setClose((v) => !v)} aria-pressed={close}>{close ? 'Full photo' : 'Close up'}</button>
         {/* kept in place (only hidden) so the preview never jumps while a chain end is being pulled */}
         {bendable && <button type="button" className={`${btn} ${isBent(bend) ? '' : 'invisible'}`} onClick={() => onBend(NO_BEND)}>Straighten</button>}
+        <button type="button" className={btn} disabled={!img || !base} onClick={() => setFinish(true)}>✨ AI finish</button>
       </div>
+      {finish && <AiFinish kind={a.slot} inputs={finishInputs} token={() => api.staffToken()} onClose={() => setFinish(false)} />}
       <p className="text-center text-[11.5px] text-a-muted">{!img ? 'Upload the piece to place it on her.' : bendable ? 'Drag a dot at either end of the chain to bend that side. Drag the chain itself to move all of it; two fingers change its size and turn it.' : 'Drag the piece itself to move it. Two fingers (or the mouse wheel) change its size and turn it.'}</p>
     </div>
   );

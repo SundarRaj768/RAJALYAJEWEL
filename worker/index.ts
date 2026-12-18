@@ -3,9 +3,10 @@
 // signed pass that the database accepts once for a new order, return request or review.
 // Secrets live in the Worker (TURNSTILE_SECRET, HUMAN_SECRET), never in the website or in Git.
 // /api/describe (staff only) reads a product photo with Cloudflare Workers AI (free daily allowance) and
-// suggests the catalogue fields; see describe.ts.
+// suggests the catalogue fields; see describe.ts. /api/enhance (staff only) gives a try-on picture an AI finish; see enhance.ts.
 
 import { describe } from './describe';
+import { enhance } from './enhance';
 import { json } from './http';
 
 export interface Env {
@@ -50,6 +51,7 @@ export default {
     const url = new URL(req.url);
     if (url.pathname === '/api/human') return human(req, env);
     if (url.pathname === '/api/describe') return describe(req, env);
+    if (url.pathname === '/api/enhance') return enhance(req, env);
     if (url.pathname.startsWith('/api/')) return json(404, { error: 'Not found' });
     return env.ASSETS.fetch(req);
   },
