@@ -1,0 +1,32 @@
+import { expect, test } from '@playwright/test';
+import sharp from 'sharp';
+
+/** A product photo as shops take them: the piece on a plain cream background. */
+const photo = () => sharp(Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="600" height="600"><rect width="600" height="600" fill="#f7efe9"/>
+  <path d="M80 20 Q300 500 520 20" stroke="#c8962e" stroke-width="18" fill="none"/>
+  <circle cx="300" cy="400" r="60" fill="#b07d22"/><circle cx="300" cy="490" r="16" fill="#eae3da" stroke="#9c8f80" stroke-width="3"/></svg>`)).jpeg().toBuffer();
+
+test('saving a new product with its photo makes the try-on image by itself, and the showroom model can wear it', async ({ page, viewport }) => {
+  test.skip((viewport?.width ?? 1440) < 900, 'admin editor on desktop');
+  test.setTimeout(60_000);
+  await page.route('**/api/describe', (r) => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ suggestion: {
+    category: 'necklaces', name: 'Cream Test Temple Necklace', description: 'A temple necklace with a round pendant.', design_style: 'temple', occasion: 'festive',
+    colour: 'gold', stone_type: 'pearl drop', finish: 'antique gold-tone', alt: 'A temple necklace' } }) }));
+  await page.goto('/#/admin');
+  await page.getByLabel('Email').fill('owner@demo.aurum');
+  await page.getByLabel('Password').fill('Owner#2026');
+  await page.getByRole('button', { name: 'Sign in' }).click();
+  await expect(page.getByRole('heading', { name: 'Dashboard' })).toBeVisible();
+  await page.goto('/#/admin/products/new');
+  await page.getByRole('button', { name: 'Choose from media library' }).click();
+  await page.getByRole('dialog').locator('input[type=file]').setInputFiles({ name: 'cream-necklace.jpg', mimeType: 'image/jpeg', buffer: await photo() });
+  await expect(page.getByLabel('Product name')).toHaveValue('Cream Test Temple Necklace');
+  await page.getByLabel('Selling price (₹)').fill('12500');
+  await page.getByRole('button', { name: 'Create product' }).click();
+  await expect(page.getByTestId('toast').filter({ hasText: 'Try-on ready' }).first()).toBeVisible({ timeout: 20_000 });
+
+  // the try-on image is published, see-through, with its own placement
+  await page.getByRole('link', { name: 'Try-On Assets' }).click();
+  await page.getByTestId('tryon-readiness').getByRole('button', { name: /Necklaces/ }).click();
+  await expect(page.getByTestId('tryon-table').getByRole('row').filter({ hasText: 'Cream Test Temple Necklace' })).toContainText('Ready');
+});

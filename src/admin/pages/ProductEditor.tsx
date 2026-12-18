@@ -15,6 +15,8 @@ import {
 import { stockStatus } from '../../domain/rules';
 import { MediaPicker } from './Media';
 import { readPhoto } from '../readPhoto';
+import { makeTryOn, slotFor } from '../cutout';
+import { prepareImage } from '../image';
 
 type Img = ProductInput['images'][number];
 /** Form state: money and numbers are kept as typed text until save. */
@@ -220,6 +222,7 @@ export default function ProductEditor({ id }: { id: string }) {
       setDirty(false);
       setErrors({});
       toast('ok', isNew ? 'Product created' : nextStatus ? `Product ${nextStatus === 'active' ? 'published' : nextStatus}` : 'Changes saved');
+      await ensureTryOn(saved.id, input);
       if (isNew) go('products', saved.id);
       else prod.reload();
     } catch (err) {
@@ -227,6 +230,30 @@ export default function ProductEditor({ id }: { id: string }) {
       toast('error', (err as Error).message);
     } finally {
       setSaving(false);
+    }
+  }
+
+  /**
+   * The first time a product is saved with a main photo, its try-on image is made from that photo
+   * (background removed in the browser, placed on the model automatically) and published, so the
+   * showroom model can wear it. An existing try-on image is never replaced.
+   */
+  async function ensureTryOn(productId: string, input: ProductInput) {
+    const slug = cats.data?.find((c) => c.id === input.category_id)?.slug ?? '';
+    const slot = slotFor(slug);
+    const main = input.images.find((i) => i.kind === 'main');
+    if (!slot || !main || !can('catalogue.write')) return;
+    try {
+      const have = await api.listTryOnAssets(true);
+      if (have.some((a) => a.product_id === productId)) return;
+      toast('ok', 'Making the try-on image from the photo…');
+      const t = await makeTryOn(asset(main.url), slot);
+      const file = await prepareImage(new File([t.png], 'try-on.png', { type: 'image/png' }), 'jewellery');
+      const m = await api.uploadMedia(file.blob, { name: `${input.name} try-on`, kind: 'jewellery', alt: `${input.name} try-on cut-out`, width: file.width, height: file.height, type: file.type });
+      await api.saveTryOnAsset({ product_id: productId, slot, image_url: m.url, image_left_url: null, ...t.fit, status: 'published', notes: 'Made automatically from the product photo. Adjust it here if needed.' });
+      toast('ok', 'Try-on ready: the showroom model can wear it now');
+    } catch (e) {
+      toast('error', `Try-on not made: ${(e as Error).message}`);
     }
   }
 

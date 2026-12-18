@@ -1,4 +1,5 @@
 import { prepareImage } from '../image';
+import { autoFit, oneEarring, removePlainBackground, toPng } from '../cutout';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { ApiError } from '../../api';
 import type { AdminProduct } from '../../api';
@@ -124,23 +125,31 @@ function Editor({ product, slot: startSlot, row, onClose, onSaved }: { product: 
   async function upload(file: File | undefined) {
     if (!file) return;
     setWarn(null);
-    if (!['image/png', 'image/webp'].includes(file.type)) { setErrors({ image_url: 'Use a transparent PNG or WebP' }); return; }
+    if (!['image/png', 'image/webp', 'image/jpeg'].includes(file.type)) { setErrors({ image_url: 'Use a PNG, WebP or JPEG photo' }); return; }
     setBusy('Uploading…');
     try {
       // big photos are made smaller first (see-through parts are kept)
-      const img = await prepareImage(file, 'jewellery');
+      let img = await prepareImage(file, 'jewellery');
       const bmp = await createImageBitmap(img.blob);
       const c = document.createElement('canvas');
       c.width = bmp.width; c.height = bmp.height;
-      const x = c.getContext('2d')!;
+      const x = c.getContext('2d', { willReadFrequently: true })!;
       x.drawImage(bmp, 0, 0);
-      // a cut-out needs a see-through background: check the corners
-      const corners = [[0, 0], [bmp.width - 1, 0], [0, bmp.height - 1], [bmp.width - 1, bmp.height - 1]].map(([px, py]) => x.getImageData(px, py, 1, 1).data[3]);
-      if (corners.some((al) => al > 24)) setWarn('This image does not look see-through at the corners. Remove the background first, or the piece will show a box around it.');
-      const m = await api.uploadMedia(img.blob, { name: `${product.name} try-on`, kind: 'jewellery', alt: `${product.name} try-on cut-out`, width: bmp.width, height: bmp.height, type: img.type });
-      const aspect = Math.round((bmp.height / bmp.width) * 1000) / 1000;
-      set({ image_url: m.url, aspect, ...(row || bundled ? {} : defaultPlacement(a.slot, aspect)) });
       bmp.close();
+      // not see-through yet: remove a plain background here, in the browser, and place it on her
+      let pixels = x.getImageData(0, 0, c.width, c.height);
+      const cut = removePlainBackground(pixels);
+      if ('error' in cut) {
+        setWarn(`${cut.error} The photo was kept as it is, so it may show a box around the piece.`);
+      } else if (!cut.wasTransparent) {
+        setBusy('Removing the background…');
+        pixels = a.slot === 'earrings' ? oneEarring(cut.data) : cut.data;
+        img = await prepareImage(new File([await toPng(pixels)], 'try-on.png', { type: 'image/png' }), 'jewellery');
+        setWarn('The background was removed automatically. Check the preview, then publish.');
+      }
+      const m = await api.uploadMedia(img.blob, { name: `${product.name} try-on`, kind: 'jewellery', alt: `${product.name} try-on cut-out`, width: img.width, height: img.height, type: img.type });
+      const fit = autoFit(a.slot, pixels);
+      set({ image_url: m.url, aspect: fit.aspect, ...(row || bundled ? {} : { scale: fit.scale, dx: fit.dx, dy: fit.dy, rot: fit.rot }) });
     } catch (e) {
       setErrors({ image_url: (e as Error).message });
     } finally {
@@ -189,8 +198,8 @@ function Editor({ product, slot: startSlot, row, onClose, onSaved }: { product: 
           </Select>
           <div>
             <Button onClick={() => fileRef.current?.click()} busy={busy === 'Uploading…'}>{a.image_url ? 'Replace image' : 'Upload transparent image'}</Button>
-            <input ref={fileRef} type="file" accept="image/png,image/webp" className="hidden" aria-label="Try-on image" onChange={(e) => void upload(e.target.files?.[0])} />
-            <p className="mt-1 text-[11.5px] text-a-muted">PNG or WebP with the background removed. Large photos are made smaller automatically. {a.slot === 'earrings' ? 'One earring (worn on her right ear); the other ear is mirrored.' : 'Photographed straight on.'}</p>
+            <input ref={fileRef} type="file" accept="image/png,image/webp,image/jpeg" className="hidden" aria-label="Try-on image" onChange={(e) => void upload(e.target.files?.[0])} />
+            <p className="mt-1 text-[11.5px] text-a-muted">Any photo of the piece on a plain background: the background is removed and the piece is placed on her automatically. Large photos are made smaller. {a.slot === 'earrings' ? 'One earring (worn on her right ear); the other ear is mirrored.' : 'Photographed straight on.'}</p>
             {errors.image_url && <p className="text-[12.5px] text-a-danger">{errors.image_url}</p>}
             {warn && <p className="mt-1 text-[12.5px] text-a-warn" role="alert">{warn}</p>}
           </div>
