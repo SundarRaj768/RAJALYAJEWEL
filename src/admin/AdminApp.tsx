@@ -1,11 +1,11 @@
 import { gem } from '../utils/gems';
-import { motion } from 'framer-motion';
+import { AnimatePresence, motion } from 'framer-motion';
 import { Suspense, lazy, useEffect, useState } from 'react';
 import { TRYON } from '../config/features';
 import type { ComponentType } from 'react';
 import {
   Boxes, ExternalLink, FileSpreadsheet, FolderTree, Gem, History, Images, KeyRound, Layers, LayoutDashboard, LogOut, Menu, Moon, Palette, Receipt, ShoppingBag, Mail, Ticket, MessageSquareQuote, Undo2, BarChart3, ScanFace,
-  PanelLeftClose, PanelLeftOpen, Store, Sun, Tag, Type, UserRound, Users, Wand2,
+  PanelLeftClose, PanelLeftOpen, Store, Sun, Tag, Type, UserRound, Users, Wand2, X,
 } from 'lucide-react';
 import { backendMode } from '../api';
 import { ROLE_LABEL } from '../domain/rules';
@@ -136,15 +136,29 @@ function Shell({ mode, onMode }: { mode: 'light' | 'dark'; onMode: (m: 'light' |
   const [mobileOpen, setMobileOpen] = useState(false);
   const [pwOpen, setPwOpen] = useState(false);
   useEffect(() => setMobileOpen(false), [route.section, route.id]);
+  // phone menu: the page behind stays still, and Escape or the back of the drawer closes it
+  useEffect(() => {
+    if (!mobileOpen) return;
+    const html = document.documentElement;
+    const prev = html.style.overflow;
+    html.style.overflow = 'hidden';
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') setMobileOpen(false); };
+    window.addEventListener('keydown', onKey);
+    return () => { html.style.overflow = prev; window.removeEventListener('keydown', onKey); };
+  }, [mobileOpen]);
   // with model try-on off, its three pages leave the menu
   const items = NAV.filter((n) => can(n.cap) && (TRYON || !['models', 'studio', 'tryon'].includes(n.key)));
   const allowed = items.some((n) => n.key === route.section);
 
-  const nav = (
-    <nav aria-label="Admin" className="flex h-full flex-col gap-1 p-3">
-      <a href={href('dashboard')} className={`mb-3 flex items-center gap-2 px-2 py-2 ${collapsed ? 'justify-center' : ''}`}>
+  // one menu for the side bar and one for the phone drawer: each has its own sliding highlight
+  const renderNav = (where: 'side' | 'drawer') => {
+    const slim = where === 'side' && collapsed;
+    const close = where === 'drawer' ? () => setMobileOpen(false) : undefined;
+    return (
+    <nav aria-label="Admin" className="flex min-h-full flex-col gap-1 p-3">
+      <a href={href('dashboard')} onClick={close} className={`mb-3 flex items-center gap-2 px-2 py-2 ${slim ? 'justify-center' : ''}`}>
         <span className="grid h-9 w-9 place-items-center rounded-xl text-white shadow-md" style={{ background: 'var(--j-grad)' }}><Gem size={18} /></span>
-        {!collapsed && <span className="font-serif text-[20px] leading-none">Rajalya Jewel<span className="block text-[10.5px] tracking-[0.2em] text-a-muted uppercase">Admin</span></span>}
+        {!slim && <span className="font-serif text-[20px] leading-none">Rajalya Jewel<span className="block text-[10.5px] tracking-[0.2em] text-a-muted uppercase">Admin</span></span>}
       </a>
       {items.map(({ key, label, icon: Icon }, i) => {
         const active = route.section === key;
@@ -153,21 +167,22 @@ function Shell({ mode, onMode }: { mode: 'light' | 'dark'; onMode: (m: 'light' |
           <a
             key={key}
             href={href(key)}
+            onClick={close}
             aria-current={active ? 'page' : undefined}
-            title={collapsed ? label : undefined}
-            className={`group relative isolate flex min-h-10 items-center gap-3 rounded-xl px-2 text-[13.5px] transition-colors ${collapsed ? 'justify-center' : ''} ${active ? 'font-semibold text-white' : 'text-a-text/80 hover:text-a-text'}`}
+            title={slim ? label : undefined}
+            className={`group relative isolate flex items-center gap-3 rounded-xl px-2 text-[13.5px] transition-colors [-webkit-tap-highlight-color:transparent] ${where === 'drawer' ? 'min-h-12' : 'min-h-10'} ${slim ? 'justify-center' : ''} ${active ? 'font-semibold text-white' : 'text-a-text/80 hover:text-a-text'}`}
           >
-            {active && <motion.span layoutId="admin-nav-active" className="absolute inset-0 -z-10 rounded-xl" style={{ background: `linear-gradient(120deg, ${g.deep}, ${g.c})`, boxShadow: `0 10px 22px -12px ${g.c}` }} transition={{ type: 'spring', stiffness: 420, damping: 36 }} />}
+            {active && <motion.span layoutId={`admin-nav-active-${where}`} className="absolute inset-0 -z-10 rounded-xl" style={{ background: `linear-gradient(120deg, ${g.deep}, ${g.c})`, boxShadow: `0 10px 22px -12px ${g.c}` }} transition={{ type: 'spring', stiffness: 420, damping: 36 }} />}
             {!active && <span className="absolute inset-0 -z-10 rounded-xl opacity-0 transition-opacity group-hover:opacity-100" style={{ background: `${g.c}14` }} />}
             <span className="grid h-7 w-7 shrink-0 place-items-center rounded-lg transition-transform duration-300 group-hover:scale-110 group-hover:-rotate-6"
               style={active ? { background: 'rgb(255 255 255 / 0.22)', color: '#fff' } : { background: `${g.c}1f`, color: g.deep }}>
               <Icon size={16} />
             </span>
-            {!collapsed && <span className="truncate transition-transform duration-300 group-hover:translate-x-0.5">{label}</span>}
+            {!slim && <span className="truncate transition-transform duration-300 group-hover:translate-x-0.5">{label}</span>}
           </a>
         );
       })}
-      <div className="mt-auto pt-3">
+      {where === 'side' && <div className="mt-auto pt-3">
         <button
           type="button"
           onClick={() => { setCollapsed(!collapsed); write(COLLAPSE_KEY, collapsed ? '0' : '1'); }}
@@ -176,19 +191,31 @@ function Shell({ mode, onMode }: { mode: 'light' | 'dark'; onMode: (m: 'light' |
         >
           {collapsed ? <PanelLeftOpen size={17} /> : <><PanelLeftClose size={17} /> Collapse</>}
         </button>
-      </div>
+      </div>}
     </nav>
-  );
+    );
+  };
 
   return (
     <div className="flex min-h-svh">
-      <aside className={`sticky top-0 hidden h-svh shrink-0 border-r border-a-border bg-a-surface/80 backdrop-blur lg:block ${collapsed ? 'w-[76px]' : 'w-[248px]'}`}>{nav}</aside>
-      {mobileOpen && (
-        <div className="fixed inset-0 z-40 bg-black/30 lg:hidden" onClick={() => setMobileOpen(false)}>
-          <aside className="h-full w-[260px] bg-a-surface shadow-xl" onClick={(e) => e.stopPropagation()}>{nav}</aside>
-        </div>
-      )}
-      <div className="flex min-w-0 flex-1 flex-col">
+      <aside className={`sticky top-0 hidden h-svh shrink-0 overflow-y-auto overscroll-contain border-r border-a-border bg-a-surface/80 backdrop-blur lg:block ${collapsed ? 'w-[76px]' : 'w-[248px]'}`}>{renderNav('side')}</aside>
+      <AnimatePresence>
+        {mobileOpen && (
+          <motion.div key="drawer" className="fixed inset-0 z-40 lg:hidden" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.2 }}>
+            <div aria-hidden="true" className="absolute inset-0 bg-black/35 backdrop-blur-[2px]" onClick={() => setMobileOpen(false)} />
+            <motion.aside
+              role="dialog" aria-modal="true" aria-label="Admin menu"
+              className="absolute inset-y-0 left-0 w-[min(290px,84vw)] overflow-y-auto overscroll-contain bg-a-surface pb-[env(safe-area-inset-bottom)] shadow-2xl"
+              initial={{ x: '-100%' }} animate={{ x: 0 }} exit={{ x: '-100%' }} transition={{ type: 'tween', duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
+              data-testid="admin-drawer"
+            >
+              <button type="button" onClick={() => setMobileOpen(false)} aria-label="Close menu" className="absolute top-3 right-3 z-10 grid h-10 w-10 place-items-center rounded-full text-a-muted hover:bg-a-raised"><X size={19} /></button>
+              {renderNav('drawer')}
+            </motion.aside>
+          </motion.div>
+        )}
+      </AnimatePresence>
+      <div className="flex min-w-0 flex-1 flex-col overflow-x-clip">
         <header className="sticky top-0 z-30 flex items-center gap-2 border-b border-a-border bg-a-surface/85 px-4 py-2.5 backdrop-blur md:px-6">
           <button type="button" className="grid h-10 w-10 place-items-center rounded-full text-a-muted hover:bg-a-raised lg:hidden" aria-label="Open menu" onClick={() => setMobileOpen(true)}><Menu size={19} /></button>
           {backendMode === 'demo' && <span className="truncate rounded-full bg-a-accent-soft px-3 py-1 text-[11.5px] font-medium whitespace-nowrap text-a-accent">Demo data<span className="hidden sm:inline"> · this browser only</span></span>}
