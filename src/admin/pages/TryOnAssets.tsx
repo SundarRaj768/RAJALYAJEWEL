@@ -2,7 +2,7 @@ import { prepareImage } from '../image';
 import { autoFit, makeTryOn, oneEarring, removePlainBackground, taperNecklace, toPng } from '../cutout';
 import { AiFinish } from '../AiFinish';
 import type { FinishInputs } from '../AiFinish';
-import { NO_BEND, bendImage, bentPlacement, chainEnds, isBent } from '../bend';
+import { NO_BEND, bendImage, bentPlacement, chainHandles, isBent } from '../bend';
 import type { Bend, Pt } from '../bend';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { ApiError } from '../../api';
@@ -175,7 +175,7 @@ function Editor({ product, slot: startSlot, row, onClose, onSaved }: { product: 
     src.crossOrigin = 'anonymous';
     src.src = assetUrl(a.image_url);
     await src.decode();
-    const { canvas, pad } = bendImage(src, bend);
+    const { canvas, pad } = bendImage(src, chainHandles(src), bend);
     const blob = await new Promise<Blob>((ok, no) => canvas.toBlob((b) => (b ? ok(b) : no(new Error('The bent chain could not be saved'))), 'image/png'));
     const img = await prepareImage(new File([blob], 'try-on-bent.png', { type: 'image/png' }), 'jewellery');
     const m = await api.uploadMedia(img.blob, { name: `${product.name} try-on`, kind: 'jewellery', alt: `${product.name} try-on cut-out`, width: img.width, height: img.height, type: img.type });
@@ -300,21 +300,21 @@ function Preview({ a, productId, onPlace, bend, onBend }: { a: TryOnAssetInput; 
   const frame = useMemo(() => brandFrameForEditing(bw / BRAND_CALIBRATION.width, bh / BRAND_CALIBRATION.height), [bw, bh]);
   const opsFor = (p: TryOnAssetInput) => layout([{ asset: rowToAsset(p, productId), adjust: NO_ADJUST }], frame);
 
-  // necklaces: the two chain ends can be pulled on their own; the chain is drawn bent as they move
+  // necklaces: dots along the chain can each be pulled on their own; the chain is drawn reshaped as they move
   const bendable = a.slot === 'necklace' && !!img;
-  const ends = useMemo(() => (bendable && img ? chainEnds(img) : null), [bendable, img]);
-  const bent = useMemo(() => (bendable && img && isBent(bend) ? bendImage(img, bend) : null), [bendable, img, bend]);
+  const handles = useMemo(() => (bendable && img ? chainHandles(img) : null), [bendable, img]);
+  const bent = useMemo(() => (bendable && img && handles && isBent(bend) ? bendImage(img, handles, bend) : null), [bendable, img, handles, bend]);
   const bendRef = useRef(bend);
   useEffect(() => { bendRef.current = bend; }, [bend]);
   /** what is drawn: the bent image and its placement, or the image as it is */
   const shown = useMemo(() => {
     if (!img) return null;
-    if (!bent) return { a, src: img as CanvasImageSource, w: img.naturalWidth, h: img.naturalHeight, pad: { x: 0, top: 0 } };
+    if (!bent) return { a, src: img as CanvasImageSource, w: img.naturalWidth, h: img.naturalHeight, pad: { x: 0, top: 0, bottom: 0 } };
     return { a: { ...a, ...bentPlacement(a, img.naturalWidth, bent.pad, bent.canvas.width, bent.canvas.height) }, src: bent.canvas as CanvasImageSource, w: bent.canvas.width, h: bent.canvas.height, pad: bent.pad };
   }, [img, bent, a]);
-  /** where the two chain-end dots are on the photo */
-  const dots = useMemo((): { l: Pt; r: Pt } | null => {
-    if (!ends || !shown) return null;
+  /** where the dots are on the photo (each dot is exactly where it was pulled to) */
+  const dots = useMemo((): Pt[] | null => {
+    if (!handles || !shown) return null;
     const o = layout([{ asset: rowToAsset(shown.a, productId), adjust: NO_ADJUST }], frame)[0];
     if (!o) return null;
     const k = o.w / shown.w, cos = Math.cos(o.rotation), sin = Math.sin(o.rotation);
@@ -322,8 +322,8 @@ function Preview({ a, productId, onPlace, bend, onBend }: { a: TryOnAssetInput; 
       const lx = (p.x + d.x + shown.pad.x - shown.w / 2) * k, ly = (p.y + d.y + shown.pad.top) * k;
       return { x: o.x + lx * cos - ly * sin, y: o.y + lx * sin + ly * cos };
     };
-    return { l: at(ends.l, bend.l), r: at(ends.r, bend.r) };
-  }, [ends, shown, bend, frame, productId]);
+    return handles.map((h, i) => at(h, bend[i] ?? { x: 0, y: 0 }));
+  }, [handles, shown, bend, frame, productId]);
 
   // the part of the photo shown: around her neck and face, or her hand, when close up
   const view = useMemo(() => {
@@ -331,7 +331,7 @@ function Preview({ a, productId, onPlace, bend, onBend }: { a: TryOnAssetInput; 
     const fh = frame.face?.faceHeight ?? bh / 4;
     const hand = a.slot === 'ring' || a.slot === 'bracelet' || a.slot === 'bangles';
     const c = hand && frame.hands[0] ? frame.hands[0].wrist : frame.neck ?? { x: bw / 2, y: bh / 2 };
-    const w = Math.min(bw, fh * (hand ? 1.8 : 2.6)), h = Math.min(bh, w * 1.15);
+    const w = Math.min(bw, fh * (hand ? 1.8 : a.slot === 'necklace' ? 2.0 : 2.6)), h = Math.min(bh, w * 1.15);
     const cy = hand ? c.y - h * 0.25 : c.y - h * 0.22;
     return { x: clamp(c.x - w / 2, 0, bw - w), y: clamp(cy - h / 2 + h * 0.1, 0, bh - h), w, h };
   }, [close, bw, bh, frame, a.slot]);
@@ -347,11 +347,12 @@ function Preview({ a, productId, onPlace, bend, onBend }: { a: TryOnAssetInput; 
     const asset = rowToAsset(shown.a, productId);
     draw(x, layout([{ asset, adjust: NO_ADJUST }], frame), new Map([[asset.src, shown.src as HTMLImageElement]]));
     if (dots) {
-      const r = (view.w / Math.max(1, c.getBoundingClientRect().width || view.w)) * 13;
-      for (const d of [dots.l, dots.r]) {
+      const r = (view.w / Math.max(1, c.getBoundingClientRect().width || view.w)) * 8;
+      for (const d of dots) {
         x.beginPath(); x.arc(d.x, d.y, r, 0, Math.PI * 2);
-        x.fillStyle = 'rgba(255,255,255,0.85)'; x.fill();
-        x.lineWidth = r * 0.35; x.strokeStyle = '#a3546f'; x.stroke();
+        x.fillStyle = 'rgba(255,255,255,0.35)'; x.fill();
+        x.lineWidth = r * 0.4; x.strokeStyle = '#a3546f'; x.stroke();
+        x.beginPath(); x.arc(d.x, d.y, r * 0.25, 0, Math.PI * 2); x.fillStyle = '#a3546f'; x.fill();
       }
     }
   }, [base, img, shown, productId, frame, view, dots]);
@@ -405,14 +406,15 @@ function Preview({ a, productId, onPlace, bend, onBend }: { a: TryOnAssetInput; 
     const lx = (p.x - o.x) * cos - (p.y - o.y) * sin, ly = (p.x - o.x) * sin + (p.y - o.y) * cos;
     return Math.abs(lx) <= o.w / 2 + margin && ly >= -margin && ly <= o.h + margin;
   }
-  /** pulls one chain end by a move on the photo (turned back into the image's own pixels) */
-  function pull(side: 'l' | 'r', px: number, py: number) {
+  /** pulls one dot by a move on the photo (turned back into the image's own pixels) */
+  function pull(i: number, px: number, py: number) {
     const o = shown && opsFor(shown.a)[0];
     if (!o || !shown) return;
     const k = o.w / shown.w, cos = Math.cos(-o.rotation), sin = Math.sin(-o.rotation);
     const ix = (px * cos - py * sin) / k, iy = (px * sin + py * cos) / k;
     const b = bendRef.current, lim = (img?.naturalWidth ?? 1000) * 0.6;
-    const next = { ...b, [side]: { x: clamp(b[side].x + ix, -lim, lim), y: clamp(b[side].y + iy, -lim, lim) } };
+    const next = (handles ?? []).map((_, j) => b[j] ?? { x: 0, y: 0 });
+    next[i] = { x: clamp(next[i].x + ix, -lim, lim), y: clamp(next[i].y + iy, -lim, lim) };
     bendRef.current = next;
     onBend(next);
   }
@@ -423,7 +425,7 @@ function Preview({ a, productId, onPlace, bend, onBend }: { a: TryOnAssetInput; 
   const pts = useRef(new Map<number, { x: number; y: number }>());
   const pinch = useRef<{ d: number; ang: number; scale: number; rot: number } | null>(null);
   // what the finger holds: a chain end, the whole piece, or nothing (pressing beside the piece does nothing)
-  const grab = useRef<'l' | 'r' | 'move' | null>(null);
+  const grab = useRef<number | 'move' | null>(null);
   const toPhoto = (e: React.PointerEvent | React.WheelEvent) => {
     const r = ref.current!.getBoundingClientRect();
     return { x: view.x + ((e.clientX - r.left) / r.width) * view.w, y: view.y + ((e.clientY - r.top) / r.height) * view.h };
@@ -436,8 +438,10 @@ function Preview({ a, productId, onPlace, bend, onBend }: { a: TryOnAssetInput; 
     pts.current.set(e.pointerId, p);
     if (pts.current.size === 1) {
       const css = view.w / ref.current!.getBoundingClientRect().width;
-      const dl = dots ? Math.hypot(p.x - dots.l.x, p.y - dots.l.y) : Infinity, dr = dots ? Math.hypot(p.x - dots.r.x, p.y - dots.r.y) : Infinity;
-      grab.current = Math.min(dl, dr) <= css * 40 ? (dl <= dr ? 'l' : 'r') : onPiece(p, css * 24) ? 'move' : null;
+      // the nearest dot within reach, else the piece itself
+      let best = -1, bd = css * 34;
+      (dots ?? []).forEach((d, i) => { const dd = Math.hypot(p.x - d.x, p.y - d.y); if (dd <= bd) { bd = dd; best = i; } });
+      grab.current = best >= 0 ? best : onPiece(p, css * 24) ? 'move' : null;
     }
     if (pts.current.size === 2) { grab.current = null; const t = two(); pinch.current = { ...t, scale: live.current.scale, rot: live.current.rot }; }
   }
@@ -446,7 +450,7 @@ function Preview({ a, productId, onPlace, bend, onBend }: { a: TryOnAssetInput; 
     if (!prev) return;
     const now = toPhoto(e);
     pts.current.set(e.pointerId, now);
-    if (pts.current.size === 1 && (grab.current === 'l' || grab.current === 'r') && shown) pull(grab.current, now.x - prev.x, now.y - prev.y);
+    if (pts.current.size === 1 && typeof grab.current === 'number' && shown) pull(grab.current, now.x - prev.x, now.y - prev.y);
     else if (pts.current.size === 1 && grab.current === 'move') move(now.x - prev.x, now.y - prev.y);
     else if (pts.current.size === 2 && pinch.current) {
       const t = two(), s0 = pinch.current;
@@ -474,7 +478,7 @@ function Preview({ a, productId, onPlace, bend, onBend }: { a: TryOnAssetInput; 
         onWheel={(e) => { if (img) resize(e.deltaY < 0 ? 1.04 : 1 / 1.04); }}
         className={`w-full touch-none rounded-2xl bg-a-surface outline-none focus-visible:ring-2 focus-visible:ring-a-accent ${img ? 'cursor-grab active:cursor-grabbing' : ''}`}
         data-piece={pieceAt ? JSON.stringify(pieceAt) : undefined}
-        data-dots={dots ? JSON.stringify([dots.l, dots.r].map((d) => [r3((d.x - view.x) / view.w), r3((d.y - view.y) / view.h)])) : undefined}
+        data-dots={dots ? JSON.stringify(dots.map((d) => [r3((d.x - view.x) / view.w), r3((d.y - view.y) / view.h)])) : undefined}
         aria-label="Preview on the model. Drag the piece to move it; two fingers or the mouse wheel make it bigger or smaller; arrow keys nudge it." data-testid="tryon-preview" />
       <div className="flex flex-wrap items-center justify-center gap-1.5" data-testid="tryon-handles">
         <button type="button" className={btn} disabled={!img} onClick={() => resize(1 / 1.05)} aria-label="Smaller">−</button>
@@ -490,7 +494,7 @@ function Preview({ a, productId, onPlace, bend, onBend }: { a: TryOnAssetInput; 
         <button type="button" className={btn} disabled={!img || !base} onClick={() => setFinish(true)}>✨ AI finish</button>
       </div>
       {finish && <AiFinish kind={a.slot} inputs={finishInputs} token={() => api.staffToken()} onClose={() => setFinish(false)} />}
-      <p className="text-center text-[11.5px] text-a-muted">{!img ? 'Upload the piece to place it on her.' : bendable ? 'Drag a dot at either end of the chain to bend that side. Drag the chain itself to move all of it; two fingers change its size and turn it.' : 'Drag the piece itself to move it. Two fingers (or the mouse wheel) change its size and turn it.'}</p>
+      <p className="text-center text-[11.5px] text-a-muted">{!img ? 'Upload the piece to place it on her.' : bendable ? 'Drag any dot to shape the chain there (the other dots stay put). Drag the chain itself to move all of it; two fingers change its size and turn it.' : 'Drag the piece itself to move it. Two fingers (or the mouse wheel) change its size and turn it.'}</p>
     </div>
   );
 }
