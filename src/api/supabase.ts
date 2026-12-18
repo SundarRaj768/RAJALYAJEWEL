@@ -761,6 +761,17 @@ export class SupabaseBackend implements Backend {
   async emailTest() {
     return check(await this.db.rpc('email_test')) as string;
   }
+  async waStatus() {
+    return check(await this.db.rpc('wa_status')) as EmailStatus;
+  }
+  async waSetEnabled(on: boolean) {
+    // the sender is this project's wa-send Edge Function
+    const url = `${String(import.meta.env.VITE_SUPABASE_URL ?? '').replace(/\/+$/, '')}/functions/v1/wa-send`;
+    check(await this.db.rpc('wa_set_enabled', { p_on: on, p_url: on ? url : null }));
+  }
+  async waTest() {
+    check(await this.db.rpc('wa_test'));
+  }
   async pushState(deviceToken: string, orderToken: string | null) {
     return !!check(await this.db.rpc('push_state', { p_token: deviceToken, p_order_token: orderToken }));
   }

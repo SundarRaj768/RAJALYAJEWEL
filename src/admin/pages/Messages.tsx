@@ -107,6 +107,68 @@ function EmailCard() {
   );
 }
 
+/**
+ * WhatsApp alerts to the owner (Meta's official Cloud API, charged per message by Meta): a new order, and a
+ * shopper's UPI payment details. Off until the owner turns it on after adding the secrets to Supabase.
+ */
+function WhatsAppCard() {
+  const api = useApi();
+  const toast = useToast();
+  const { user } = useSession();
+  const st = useLoad(() => api.waStatus(), []);
+  const [busy, setBusy] = useState<string | null>(null);
+  const owner = user?.role === 'owner';
+  async function run(what: string, fn: () => Promise<void>, ok: string) {
+    setBusy(what);
+    try {
+      await fn();
+      toast('ok', ok);
+      st.reload();
+    } catch (e) {
+      toast('error', (e as Error).message);
+    } finally {
+      setBusy(null);
+    }
+  }
+  const s = st.data;
+  return (
+    <Card className="mb-5" title="WhatsApp alerts to you" actions={s && <Badge tone={s.enabled ? 'ok' : 'neutral'}>{s.enabled ? 'On' : 'Off'}</Badge>}>
+      <div className="grid gap-3 text-[13.5px]" data-testid="wa-card">
+        <p className="text-a-muted">
+          A WhatsApp message to your number when a new order is placed and when a customer sends UPI payment details. Sent with Meta's official
+          WhatsApp Cloud API: Meta charges for each message (about ₹0.12 plus GST in India; check your Meta billing for the current rate).
+        </p>
+        {s && (s.queued > 0 || s.failed > 0) && <p>{s.queued} waiting{s.failed ? ` · ${s.failed} could not be sent` : ''}{s.last_error ? ` · Last error: ${s.last_error}` : ''}</p>}
+        {owner && (
+          <div className="flex flex-wrap gap-2">
+            {s?.enabled
+              ? <>
+                  <Button tone="primary" busy={busy === 'test'} onClick={() => void run('test', () => api.waTest(), 'Test message sent. It should reach your WhatsApp within a minute.')}>Send me a test message</Button>
+                  <Button busy={busy === 'off'} onClick={() => void run('off', () => api.waSetEnabled(false), 'WhatsApp alerts are off.')}>Turn off</Button>
+                </>
+              : <Button tone="primary" busy={busy === 'on'} onClick={() => void run('on', () => api.waSetEnabled(true), 'WhatsApp alerts are on. Send a test message to check.')}>Turn on</Button>}
+          </div>
+        )}
+        {owner && (
+          <details className="rounded-xl border border-a-border p-3">
+            <summary className="cursor-pointer font-medium">How to set it up (once)</summary>
+            <ol className="mt-2 grid list-decimal gap-1.5 pl-5 text-a-muted">
+              <li>At developers.facebook.com create an app (type Business) and add the WhatsApp product.</li>
+              <li>In WhatsApp → API Setup, add a phone number for the shop to send from (a number not used in the WhatsApp app). Note its Phone number ID.</li>
+              <li>In Meta Business Settings → System users, create an admin system user and generate a permanent token with the whatsapp_business_messaging permission. Add a payment method to the WhatsApp account.</li>
+              <li>In WhatsApp Manager → Message templates, create a template named <b>order_alert</b>, category <b>Utility</b>, language <b>English</b>, with this body, and wait for approval:
+                <pre className="mt-1 whitespace-pre-wrap rounded-lg bg-a-raised p-2 text-[12px] text-a-text">{'Rajalya Jewel order alert: {{1}}.\nOrder number: {{2}}\nCustomer: {{3}}\nAmount: {{4}}\nPlease check it in your admin.'}</pre>
+              </li>
+              <li>In Supabase → Edge Functions → Secrets add WHATSAPP_TOKEN, WHATSAPP_PHONE_NUMBER_ID, and WHATSAPP_TO (your WhatsApp number with 91, digits only). Never paste these anywhere else.</li>
+              <li>Come back here, press Turn on, then Send me a test message.</li>
+            </ol>
+          </details>
+        )}
+      </div>
+    </Card>
+  );
+}
+
 export default function Messages() {
   const api = useApi();
   const [status, setStatus] = useState<'queued' | 'all'>('queued');
@@ -117,6 +179,7 @@ export default function Messages() {
   return (
     <>
       <PageHeader title="Customer messages" sub="Order updates waiting to be sent from your own email or WhatsApp. Times are in IST." />
+      <WhatsAppCard />
       <EmailCard />
       <div className="mb-4 max-w-[240px]">
         <Select label="Show" value={status} onChange={(e) => { setStatus(e.target.value as 'queued' | 'all'); setPage(1); }}>

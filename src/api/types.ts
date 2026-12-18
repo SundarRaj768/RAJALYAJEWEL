@@ -415,6 +415,12 @@ export interface Backend {
   emailStatus(): Promise<EmailStatus>;
   /** owner only: queues a test email to their own sign-in address; returns that address */
   emailTest(): Promise<string>;
+  // WhatsApp alerts to the owner (official Cloud API, charged per message by Meta)
+  waStatus(): Promise<EmailStatus>;
+  /** owner only */
+  waSetEnabled(on: boolean): Promise<void>;
+  /** owner only: queues a test alert to the owner's WhatsApp */
+  waTest(): Promise<void>;
 }
 
 export interface EmailStatus { enabled: boolean; queued: number; failed: number; last_error: string | null }
