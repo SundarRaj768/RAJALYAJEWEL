@@ -13,7 +13,7 @@ import {
   Badge, Button, Card, ErrorNote, PageHeader, STATUS_TONE, STOCK_LABEL, STOCK_TONE, Select, Skeleton, TextArea, TextInput, Toggle, rupees, useConfirm, useLoad, useToast,
 } from '../ui';
 import { stockStatus } from '../../domain/rules';
-import { MediaPicker } from './Media';
+import { UploadButton } from './Media';
 import { readPhoto } from '../readPhoto';
 import { makeTryOn, slotFor } from '../cutout';
 import { prepareImage } from '../image';
@@ -92,7 +92,6 @@ export default function ProductEditor({ id }: { id: string }) {
   const [saving, setSaving] = useState(false);
   const [dirty, setDirty] = useState(false);
   const [newImg, setNewImg] = useState('');
-  const [picker, setPicker] = useState(false);
   // fields typed or chosen by hand: a photo reading never overwrites them
   const touched = useRef(new Set<string>());
   const [reading, setReading] = useState(false);
@@ -377,9 +376,17 @@ export default function ProductEditor({ id }: { id: string }) {
               <label className="flex-1"><span className="sr-only">Photo link</span><input className="a-input" placeholder="https://… photo link" value={newImg} onChange={(e) => setNewImg(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); addImage(); } }} /></label>
               <Button icon={<ImagePlus size={15} />} onClick={addImage}>Add</Button>
             </div>
-            <Button className="mt-2" onClick={() => setPicker(true)}>Choose from media library</Button>
+            {can('catalogue.write') && (
+              <div className="mt-2">
+                <UploadButton kind="product" label="Upload photos" onDone={(ms) => {
+                  const x = fRef.current;
+                  let hasMain = x.images.some((i) => i.kind === 'main');
+                  const added = ms.map((m) => { const k = hasMain ? 'gallery' as const : 'main' as const; hasMain = true; return { url: m.url, kind: k, alt: m.alt || x.name }; });
+                  upd('images', [...x.images, ...added]);
+                }} />
+              </div>
+            )}
             <p className="mt-2 text-[12px] text-a-muted">Use only photos you own or have permission to use.</p>
-            <MediaPicker open={picker} kind="product" onClose={() => setPicker(false)} onPick={(m) => upd('images', [...f.images, { url: m.url, kind: f.images.some((i) => i.kind === 'main') ? 'gallery' : 'main', alt: m.alt || f.name }])} />
           </Card>
         </div>
 

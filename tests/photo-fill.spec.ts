@@ -60,7 +60,7 @@ test('what the owner typed is never overwritten, and a used-up day says so plain
   await expect(page.getByLabel('Description')).toHaveValue(SUGGESTION.description);
 });
 
-test('a photo can be deleted straight from the picker, with a small button on its corner', async ({ page, viewport }) => {
+test('a new product starts fresh: no old photos are offered, uploads go straight onto this product', async ({ page, viewport }) => {
   test.skip((viewport?.width ?? 1440) < 900, 'admin editor on desktop');
   await page.goto('/#/admin');
   await page.getByLabel('Email').fill('owner@demo.aurum');
@@ -68,19 +68,14 @@ test('a photo can be deleted straight from the picker, with a small button on it
   await page.getByRole('button', { name: 'Sign in' }).click();
   await expect(page.getByRole('heading', { name: 'Dashboard' })).toBeVisible();
   await page.goto('/#/admin/products/new');
-  await page.getByRole('button', { name: 'Choose from media library' }).click();
-  // upload two photos so there is something unused to delete
+  await expect(page.getByRole('button', { name: 'Upload photos' })).toBeVisible();
+  await expect(page.getByRole('button', { name: /media library/i })).toHaveCount(0);
   const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64');
-  const dialog = page.getByRole('dialog');
-  await dialog.locator('input[type=file]').setInputFiles({ name: 'spare-photo.png', mimeType: 'image/png', buffer: png });
-  await expect(dialog).toHaveCount(0); // picking closes it
-  await page.getByRole('button', { name: 'Choose from media library' }).click();
-  const tiles = page.getByRole('dialog').getByTestId('media-delete');
-  await expect(page.getByRole('dialog').getByRole('button', { name: 'Delete spare-photo' })).toBeVisible();
-  const before = await tiles.count();
-  // the new photo is only on this unsaved form; nothing saved uses it, so it can go
-  await page.getByRole('dialog').getByRole('button', { name: 'Delete spare-photo' }).click();
-  await page.getByRole('button', { name: 'Delete', exact: true }).last().click();
-  await expect(page.getByTestId('toast').filter({ hasText: 'Photo deleted' }).first()).toBeVisible();
-  await expect(tiles).toHaveCount(before - 1);
+  await page.getByTestId('upload-product').setInputFiles([
+    { name: 'front.png', mimeType: 'image/png', buffer: png },
+    { name: 'side.png', mimeType: 'image/png', buffer: png },
+  ]);
+  await expect(page.getByTestId('toast').filter({ hasText: '2 photos added' }).first()).toBeVisible();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Remove photo' })).toHaveCount(2);
 });

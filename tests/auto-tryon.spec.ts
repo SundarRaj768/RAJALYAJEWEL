@@ -18,8 +18,7 @@ test('saving a new product with its photo makes the try-on image by itself, and 
   await page.getByRole('button', { name: 'Sign in' }).click();
   await expect(page.getByRole('heading', { name: 'Dashboard' })).toBeVisible();
   await page.goto('/#/admin/products/new');
-  await page.getByRole('button', { name: 'Choose from media library' }).click();
-  await page.getByRole('dialog').locator('input[type=file]').setInputFiles({ name: 'cream-necklace.jpg', mimeType: 'image/jpeg', buffer: await photo() });
+    await page.getByTestId('upload-product').setInputFiles({ name: 'cream-necklace.jpg', mimeType: 'image/jpeg', buffer: await photo() });
   await expect(page.getByLabel('Product name')).toHaveValue('Cream Test Temple Necklace');
   await page.getByLabel('Selling price (₹)').fill('12500');
   await page.getByRole('button', { name: 'Create product' }).click();
