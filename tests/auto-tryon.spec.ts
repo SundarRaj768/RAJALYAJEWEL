@@ -64,10 +64,20 @@ test('in Try-On Assets the piece is moved by dragging it and sized with the butt
 
   const across = page.getByLabel('Left / right'), upDown = page.getByLabel('Up / down'), size = page.getByLabel('Size', { exact: true });
   const [x0, y0, s0] = [Number(await across.inputValue()), Number(await upDown.inputValue()), Number(await size.inputValue())];
-  const box = (await page.getByTestId('tryon-preview').boundingBox())!;
-  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  const preview = page.getByTestId('tryon-preview');
+  const box = (await preview.boundingBox())!;
+  // pressing beside the piece does nothing
+  await page.mouse.move(box.x + 4, box.y + box.height - 4);
   await page.mouse.down();
-  for (let i = 1; i <= 5; i++) await page.mouse.move(box.x + box.width / 2 + i * 8, box.y + box.height / 2 + i * 6);
+  await page.mouse.move(box.x + 60, box.y + box.height - 40, { steps: 4 });
+  await page.mouse.up();
+  expect(Number(await across.inputValue())).toBeCloseTo(x0, 3);
+  // dragging the piece itself moves it
+  const [cx, cy] = JSON.parse((await preview.getAttribute('data-piece'))!) as [number, number];
+  const sx = box.x + cx * box.width, sy = box.y + cy * box.height;
+  await page.mouse.move(sx, sy);
+  await page.mouse.down();
+  for (let i = 1; i <= 5; i++) await page.mouse.move(sx + i * 8, sy + i * 6);
   await page.mouse.up();
   await expect.poll(async () => Number(await across.inputValue())).toBeGreaterThan(x0 + 0.05);
   await expect.poll(async () => Number(await upDown.inputValue())).toBeGreaterThan(y0 + 0.03);
@@ -75,6 +85,13 @@ test('in Try-On Assets the piece is moved by dragging it and sized with the butt
   await expect.poll(async () => Number(await size.inputValue())).toBeGreaterThan(s0);
   await page.getByRole('button', { name: 'Full photo' }).click();
   await expect(page.getByRole('button', { name: 'Close up' })).toBeVisible();
+  // a mistake is one tap away from undone
+  await page.getByRole('button', { name: 'Undo changes' }).click();
+  await expect.poll(async () => Number(await across.inputValue())).toBeCloseTo(x0, 3);
+  await expect.poll(async () => Number(await size.inputValue())).toBeCloseTo(s0, 3);
+  // and the try-on can be made again from the product photo
+  await page.getByRole('button', { name: 'Make again from product photo' }).click();
+  await expect(page.getByText('Made again from the product photo')).toBeVisible({ timeout: 15_000 });
 });
 
 test('a necklace bends: pulling one chain end moves that side only, and publishing saves the bent chain', async ({ page, viewport }) => {
