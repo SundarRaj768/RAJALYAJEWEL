@@ -9,6 +9,8 @@ import { FavouriteButton } from './ProductActions';
 import { useStore } from '../state/StoreContext';
 import type { Product } from '../types';
 import { PriceLine } from './PriceLine';
+import { percentOff } from '../utils/price';
+import { categoryGem } from '../data/categoryGem';
 
 /** A plain shop card (the first screen's grid): the photo opens the piece, the button adds it to the bag. */
 function CompactCard({ product, priority }: { product: Product; priority: boolean }) {
@@ -16,21 +18,27 @@ function CompactCard({ product, priority }: { product: Product; priority: boolea
   const { add } = useStore();
   const imgRef = useRef<HTMLImageElement>(null);
   const out = product.stock === 'out_of_stock';
+  const g = categoryGem(product.category);
+  const off = percentOff(product);
   return (
-    <article className="group flex h-full flex-col" data-testid="product-card">
-      <div className="relative overflow-hidden rounded-2xl border border-ink/10 bg-white">
-        <button type="button" onClick={() => openDetail(product.id)} className="block w-full" aria-label={`View ${product.name}`}>
+    <article className="jewel-card group flex h-full flex-col" data-testid="product-card" style={{ ['--jc' as string]: `linear-gradient(135deg, ${g.c}, ${g.deep})` }}>
+      <div className="jewel-frame overflow-hidden">
+        <button type="button" onClick={() => openDetail(product.id)} className="block w-full overflow-hidden rounded-[18px]" aria-label={`View ${product.name}`}>
           <img ref={imgRef} src={asset(product.images[0])} alt={product.name} loading={priority ? 'eager' : 'lazy'} decoding="async"
-            className="aspect-square w-full object-contain p-2 transition-transform duration-500 group-hover:scale-[1.04]" />
+            className="aspect-square w-full object-contain p-2 transition-transform duration-700 ease-out group-hover:scale-[1.07]" />
         </button>
-        {product.newArrival && <span className="pointer-events-none absolute top-2 left-2 rounded-full bg-ink/85 px-2.5 py-0.5 text-[10.5px] tracking-[0.14em] text-day uppercase">New</span>}
-        <FavouriteButton product={product} tone="light" className="absolute top-1.5 right-1.5 bg-day/85 backdrop-blur" />
+        <div className="pointer-events-none absolute top-2 left-2 z-[3] flex flex-col items-start gap-1">
+          {off > 0 && <span className="rounded-full px-2.5 py-0.5 text-[11px] font-bold text-white shadow" style={{ background: 'linear-gradient(120deg, #ad1452, #f0603d)' }}>{off}% OFF</span>}
+          {product.newArrival && <span className="rounded-full px-2.5 py-0.5 text-[10.5px] font-semibold tracking-[0.12em] text-white uppercase shadow" style={{ background: 'linear-gradient(120deg, #0b7650, #08707f)' }}>New</span>}
+        </div>
+        <FavouriteButton product={product} tone="light" className="absolute top-1.5 right-1.5 z-[3] bg-day/85 backdrop-blur transition-transform hover:scale-110" />
       </div>
-      <button type="button" onClick={() => openDetail(product.id)} className="mt-2.5 text-left">
-        <h3 className="line-clamp-2 text-[14.5px] leading-snug text-ink hover:text-gold">{product.name}</h3>
+      <p className="mt-2.5 text-[10.5px] font-bold tracking-[0.16em] uppercase" style={{ color: g.deep }}>{categoryName(product.category)}</p>
+      <button type="button" onClick={() => openDetail(product.id)} className="mt-0.5 text-left">
+        <h3 className="line-clamp-2 text-[14.5px] leading-snug text-ink transition-colors group-hover:text-[color:var(--hc)]" style={{ ['--hc' as string]: g.deep }}>{product.name}</h3>
       </button>
       <div className="mt-1"><PriceLine product={product} /></div>
-      <p className={`mt-0.5 text-[12px] ${out ? 'text-[#b3261e]' : product.stock === 'low_stock' ? 'text-[#9a5b00]' : 'text-ink/65'}`}>
+      <p className={`mt-0.5 text-[12px] font-medium ${out ? 'text-[#b3261e]' : product.stock === 'low_stock' ? 'text-[#9a5b00]' : 'text-[#0b7650]'}`}>
         {product.stock === 'low_stock' && product.stockQty > 0 ? `Only ${product.stockQty} left` : stockLabel[product.stock]}
       </p>
       <div className="flex-1" />

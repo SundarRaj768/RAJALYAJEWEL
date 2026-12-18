@@ -37,6 +37,7 @@ export function Footer() {
   const whatsapp = wa ? chatLink(wa, `Hello ${site.name}, I would like to know more about a piece.`) : null;
   return (
     <footer className="bg-night text-on-night">
+      <div className="rainbow-line" aria-hidden="true" />
       <div className="mx-auto grid max-w-[1400px] gap-12 px-5 py-16 md:grid-cols-12 md:px-10 md:py-20">
         <div className="md:col-span-4">
           <div className="flex items-center gap-3">

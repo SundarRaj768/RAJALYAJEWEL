@@ -89,7 +89,7 @@ export function Header({ visible }: { visible: boolean }) {
           >
             <ShoppingBag size={18} strokeWidth={1.6} />
             {count > 0 && (
-              <span className="absolute -top-1 -right-1 grid h-5 min-w-5 place-items-center rounded-full bg-gold px-1 text-[11px] font-semibold text-ink" data-testid="bag-count">
+              <span key={count} className="pop-in absolute -top-1 -right-1 grid h-5 min-w-5 place-items-center rounded-full px-1 text-[11px] font-bold text-white shadow" style={{ background: 'var(--j-grad)' }} data-testid="bag-count">
                 {count}
               </span>
             )}

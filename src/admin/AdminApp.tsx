@@ -1,3 +1,5 @@
+import { gem } from '../utils/gems';
+import { motion } from 'framer-motion';
 import { Suspense, lazy, useEffect, useState } from 'react';
 import { TRYON } from '../config/features';
 import type { ComponentType } from 'react';
@@ -141,21 +143,27 @@ function Shell({ mode, onMode }: { mode: 'light' | 'dark'; onMode: (m: 'light' |
   const nav = (
     <nav aria-label="Admin" className="flex h-full flex-col gap-1 p-3">
       <a href={href('dashboard')} className={`mb-3 flex items-center gap-2 px-2 py-2 ${collapsed ? 'justify-center' : ''}`}>
-        <span className="grid h-9 w-9 place-items-center rounded-xl bg-a-accent-soft text-a-accent"><Gem size={18} /></span>
+        <span className="grid h-9 w-9 place-items-center rounded-xl text-white shadow-md" style={{ background: 'var(--j-grad)' }}><Gem size={18} /></span>
         {!collapsed && <span className="font-serif text-[20px] leading-none">Rajalya Jewel<span className="block text-[10.5px] tracking-[0.2em] text-a-muted uppercase">Admin</span></span>}
       </a>
-      {items.map(({ key, label, icon: Icon }) => {
+      {items.map(({ key, label, icon: Icon }, i) => {
         const active = route.section === key;
+        const g = gem(i);
         return (
           <a
             key={key}
             href={href(key)}
             aria-current={active ? 'page' : undefined}
             title={collapsed ? label : undefined}
-            className={`flex min-h-10 items-center gap-3 rounded-xl px-3 text-[13.5px] transition ${collapsed ? 'justify-center' : ''} ${active ? 'bg-a-accent-soft font-medium text-a-accent' : 'text-a-muted hover:bg-a-raised hover:text-a-text'}`}
+            className={`group relative isolate flex min-h-10 items-center gap-3 rounded-xl px-2 text-[13.5px] transition-colors ${collapsed ? 'justify-center' : ''} ${active ? 'font-semibold text-white' : 'text-a-text/80 hover:text-a-text'}`}
           >
-            <Icon size={17} />
-            {!collapsed && label}
+            {active && <motion.span layoutId="admin-nav-active" className="absolute inset-0 -z-10 rounded-xl" style={{ background: `linear-gradient(120deg, ${g.deep}, ${g.c})`, boxShadow: `0 10px 22px -12px ${g.c}` }} transition={{ type: 'spring', stiffness: 420, damping: 36 }} />}
+            {!active && <span className="absolute inset-0 -z-10 rounded-xl opacity-0 transition-opacity group-hover:opacity-100" style={{ background: `${g.c}14` }} />}
+            <span className="grid h-7 w-7 shrink-0 place-items-center rounded-lg transition-transform duration-300 group-hover:scale-110 group-hover:-rotate-6"
+              style={active ? { background: 'rgb(255 255 255 / 0.22)', color: '#fff' } : { background: `${g.c}1f`, color: g.deep }}>
+              <Icon size={16} />
+            </span>
+            {!collapsed && <span className="truncate transition-transform duration-300 group-hover:translate-x-0.5">{label}</span>}
           </a>
         );
       })}

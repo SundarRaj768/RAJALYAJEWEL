@@ -1,4 +1,5 @@
 import { AnimatePresence, motion } from 'framer-motion';
+import { categoryGem } from '../data/categoryGem';
 import { Reviews } from './Reviews';
 import { TryOnButton } from '../tryon/TryOnButton';
 import { uuidOf } from '../data/live';
@@ -138,7 +139,7 @@ function ProductPage({ product, closeRef }: { product: Product; closeRef: React.
         </div>
 
         <div>
-          <p className="text-[12px] tracking-[0.2em] text-ink/65 uppercase">{categoryName(product.category)}</p>
+          <p className="text-[12px] font-bold tracking-[0.2em] uppercase" style={{ color: categoryGem(product.category).deep }}>{categoryName(product.category)}</p>
           <h1 className="mt-1 font-serif text-[clamp(30px,3.6vw,48px)] leading-[1.06]">{product.name}</h1>
           <div className="mt-4 border-t border-ink/10 pt-4">
             <PriceLine product={product} size="lg" />
@@ -152,7 +153,7 @@ function ProductPage({ product, closeRef }: { product: Product; closeRef: React.
               <ShoppingBag size={17} aria-hidden="true" /> {out ? 'Out of stock' : 'Add to Bag'}
             </button>
             <button type="button" disabled={out} onClick={buyNow} data-testid="buy-now"
-              className="flex min-h-12 w-full items-center justify-center gap-2 rounded-full bg-ink text-[14px] font-medium text-day hover:bg-ink/90 disabled:opacity-50">
+              className="btn-gold btn-cool min-h-12 w-full text-[14px] disabled:opacity-50">
               <Zap size={16} aria-hidden="true" /> Buy now
             </button>
             <div className="flex items-center gap-2">
@@ -175,17 +176,17 @@ function ProductPage({ product, closeRef }: { product: Product; closeRef: React.
 
       <section className="mt-10 grid gap-8 md:grid-cols-2 md:gap-14" aria-label="Product details">
         <div>
-          <h2 className="font-serif text-[26px]">Product details</h2>
+          <h2 className="font-serif text-[26px]"><span className="text-jewel">Product</span> details</h2>
           <dl className="mt-3 grid grid-cols-[minmax(110px,40%)_1fr] gap-y-2.5 border-y border-ink/10 py-4 text-[14px]" data-testid="product-specs">
             {specs.filter(([, v]) => v && String(v).trim()).map(([k, v]) => (
-              <div key={k} className="contents"><dt className="text-ink/65">{k}</dt><dd>{v}</dd></div>
+              <div key={k} className="contents"><dt className="text-ink/65">{k}</dt><dd className="font-medium">{v}</dd></div>
             ))}
           </dl>
           {!LIVE && <p className="mt-2 text-[12px] text-ink/60">Demo: names, prices and specifications are sample values.</p>}
         </div>
         {product.care && (
           <div>
-            <h2 className="font-serif text-[26px]">Care</h2>
+            <h2 className="font-serif text-[26px] text-jewel">Care</h2>
             <p className="mt-3 text-[14.5px] leading-relaxed text-ink/80">{product.care}</p>
           </div>
         )}
@@ -195,7 +196,7 @@ function ProductPage({ product, closeRef }: { product: Product; closeRef: React.
 
       {similar.length > 0 && (
         <section className="mt-14" aria-labelledby="similar-title" data-testid="similar-products">
-          <h2 id="similar-title" className="font-serif text-[28px]">Similar products</h2>
+          <h2 id="similar-title" className="font-serif text-[28px]"><span className="text-jewel">Similar</span> products</h2>
           <ul className="mt-5 grid grid-cols-2 gap-x-3 gap-y-8 sm:gap-x-5 md:grid-cols-4">
             {similar.map((p) => <li key={p.id}><ProductCard product={p} compact /></li>)}
           </ul>
@@ -214,14 +215,14 @@ function ShopInfo({ pay, name, sku }: { pay: PaymentOptions | null; name: string
   const site = useSiteSettings();
   const number = storeWhatsApp(site.content);
   const payWays = [pay?.cod_enabled && 'Cash on delivery', pay?.upi_enabled && 'UPI'].filter(Boolean) as string[];
-  const row = 'flex gap-3 py-3 text-[14px]';
+  const row = 'flex items-start gap-3 py-3 text-[14px]';
   return (
-    <div className="mt-6 max-w-[460px] divide-y divide-ink/10 rounded-2xl border border-ink/10 px-4" data-testid="shop-info">
-      <div className={row}><Truck size={18} className="mt-0.5 shrink-0 text-gold" aria-hidden="true" /><p><b className="font-medium">Delivery</b><br /><span className="text-ink/75">Delivery charges are shown at checkout, before you pay.</span></p></div>
+    <div className="mt-6 max-w-[460px] divide-y divide-ink/10 rounded-2xl border border-ink/10 bg-white/80 px-4 shadow-[0_18px_40px_-28px_rgba(138,63,224,0.6)] backdrop-blur" data-testid="shop-info">
+      <div className={row}><span className="grid h-9 w-9 shrink-0 place-items-center rounded-full text-white shadow" style={{ background: 'linear-gradient(135deg, #0b7650, #0e9fb3)' }}><Truck size={17} aria-hidden="true" /></span><p><b className="font-medium">Delivery</b><br /><span className="text-ink/75">Delivery charges are shown at checkout, before you pay.</span></p></div>
       {payWays.length > 0 && (
-        <div className={row}><Wallet size={18} className="mt-0.5 shrink-0 text-gold" aria-hidden="true" /><p><b className="font-medium">Payment</b><br /><span className="text-ink/75">{payWays.join(' or ')}{pay?.cod_enabled && pay.cod_max_order_minor ? ` (cash on delivery on orders up to ₹${Math.round(pay.cod_max_order_minor / 100).toLocaleString('en-IN')})` : ''}</span></p></div>
+        <div className={row}><span className="grid h-9 w-9 shrink-0 place-items-center rounded-full text-white shadow" style={{ background: 'linear-gradient(135deg, #2a45b5, #8a3fe0)' }}><Wallet size={17} aria-hidden="true" /></span><p><b className="font-medium">Payment</b><br /><span className="text-ink/75">{payWays.join(' or ')}{pay?.cod_enabled && pay.cod_max_order_minor ? ` (cash on delivery on orders up to ₹${Math.round(pay.cod_max_order_minor / 100).toLocaleString('en-IN')})` : ''}</span></p></div>
       )}
-      <div className={row}><RotateCcw size={18} className="mt-0.5 shrink-0 text-gold" aria-hidden="true" /><p><b className="font-medium">Returns</b><br /><span className="text-ink/75">Please ask us about returns or exchanges before you order.</span></p></div>
+      <div className={row}><span className="grid h-9 w-9 shrink-0 place-items-center rounded-full text-white shadow" style={{ background: 'linear-gradient(135deg, #ad1452, #f0603d)' }}><RotateCcw size={17} aria-hidden="true" /></span><p><b className="font-medium">Returns</b><br /><span className="text-ink/75">Please ask us about returns or exchanges before you order.</span></p></div>
       {number && (
         <div className="py-3">
           <a href={chatLink(number, `Hello ${site.name}, I would like to know more about ${name} (${sku}).`)} target="_blank" rel="noreferrer" data-testid="product-whatsapp"
@@ -259,7 +260,7 @@ function Gallery({ product, imgRef, extra }: { product: Product; imgRef: React.R
 
   return (
     <div data-testid="gallery">
-      <div ref={imgRef} className="relative overflow-hidden rounded-[22px] border border-ink/10 bg-white">
+      <div ref={imgRef} className="relative overflow-hidden rounded-[22px] border border-ink/10 bg-white shadow-[0_30px_60px_-36px_rgba(214,31,105,0.55)]">
         {isPhoto ? (
           <div className="relative aspect-square w-full touch-pan-y select-none" onPointerDown={onDown} onPointerUp={onUp}
             onPointerMove={(e) => { if (e.pointerType !== 'mouse') return; const r = e.currentTarget.getBoundingClientRect(); setOrigin(`${((e.clientX - r.left) / r.width) * 100}% ${((e.clientY - r.top) / r.height) * 100}%`); }}
@@ -272,8 +273,8 @@ function Gallery({ product, imgRef, extra }: { product: Product; imgRef: React.R
         ) : extra}
         {count > 1 && (
           <>
-            <button type="button" onClick={() => go(-1)} aria-label="Previous photo" className="absolute top-1/2 left-2 grid h-10 w-10 -translate-y-1/2 place-items-center rounded-full bg-day/90 shadow hover:bg-day"><ChevronLeft size={20} /></button>
-            <button type="button" onClick={() => go(1)} aria-label="Next photo" className="absolute top-1/2 right-2 grid h-10 w-10 -translate-y-1/2 place-items-center rounded-full bg-day/90 shadow hover:bg-day"><ChevronRight size={20} /></button>
+            <button type="button" onClick={() => go(-1)} aria-label="Previous photo" className="absolute top-1/2 left-2 grid h-10 w-10 -translate-y-1/2 place-items-center rounded-full bg-day/90 shadow transition hover:scale-110 hover:bg-[#d61f69] hover:text-white"><ChevronLeft size={20} /></button>
+            <button type="button" onClick={() => go(1)} aria-label="Next photo" className="absolute top-1/2 right-2 grid h-10 w-10 -translate-y-1/2 place-items-center rounded-full bg-day/90 shadow transition hover:scale-110 hover:bg-[#d61f69] hover:text-white"><ChevronRight size={20} /></button>
             <span className="pointer-events-none absolute bottom-2 left-1/2 -translate-x-1/2 rounded-full bg-ink/70 px-2.5 py-0.5 text-[12px] text-day">{at + 1} / {count}</span>
           </>
         )}
@@ -282,7 +283,7 @@ function Gallery({ product, imgRef, extra }: { product: Product; imgRef: React.R
         <div className="mt-3 flex gap-2 overflow-x-auto pb-1" role="group" aria-label="Photos">
           {photos.map((src, k) => (
             <button key={src + k} type="button" onClick={() => setI(k)} aria-label={`Photo ${k + 1}`} aria-current={k === at}
-              className={`h-16 w-16 shrink-0 overflow-hidden rounded-xl border-2 bg-white md:h-20 md:w-20 ${k === at ? 'border-gold' : 'border-ink/10'}`}>
+              className={`h-16 w-16 shrink-0 overflow-hidden rounded-xl border-2 bg-white transition-all duration-300 hover:-translate-y-0.5 md:h-20 md:w-20 ${k === at ? 'border-[#d61f69] shadow-[0_8px_18px_-8px_#d61f69]' : 'border-ink/10 hover:border-[#8a3fe0]/50'}`}>
               <img src={asset(src)} alt="" loading="lazy" className="h-full w-full object-contain p-1" />
             </button>
           ))}

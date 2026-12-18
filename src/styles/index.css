@@ -349,3 +349,189 @@ select option { color: initial; }
 }
 @keyframes mirrorGlint { from { background-position: 120% 0; opacity: 1; } to { background-position: -60% 0; opacity: 0.9; } }
 @media (prefers-reduced-motion: reduce) { .mirror-glint { animation: none; } }
+
+/* ================================================================== jewel colours
+   A fixed set of gem colours used everywhere for colour and movement (on top of the owner's theme,
+   which still sets the brand tones). White text sits only on the deeper gems, so it stays readable. */
+:root {
+  --j-ruby: #d61f69;
+  --j-rose: #f0569a;
+  --j-coral: #f0603d;
+  --j-saffron: #f2a10c;
+  --j-emerald: #0f9a68;
+  --j-teal: #0e9fb3;
+  --j-sapphire: #3557d6;
+  --j-amethyst: #8a3fe0;
+  --j-grad: linear-gradient(120deg, var(--j-ruby) 0%, var(--j-amethyst) 100%);
+  --j-grad-cool: linear-gradient(120deg, var(--j-sapphire) 0%, var(--j-amethyst) 100%);
+  --j-grad-fresh: linear-gradient(120deg, var(--j-emerald) 0%, var(--j-teal) 100%);
+  --j-rainbow: linear-gradient(90deg, var(--j-ruby), var(--j-saffron), var(--j-emerald), var(--j-teal), var(--j-sapphire), var(--j-amethyst), var(--j-ruby));
+}
+body {
+  background:
+    radial-gradient(55vw 45vh at 0% 0%, rgb(255 205 226 / 0.55), transparent 62%),
+    radial-gradient(50vw 42vh at 100% 8%, rgb(205 220 255 / 0.55), transparent 62%),
+    radial-gradient(60vw 50vh at 50% 100%, rgb(255 232 190 / 0.45), transparent 62%),
+    var(--t-page);
+  background-attachment: fixed;
+}
+
+/* gradient text that slowly shifts through the gems */
+.text-jewel {
+  background: var(--j-rainbow);
+  background-size: 300% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: jewelShift 14s linear infinite;
+}
+@keyframes jewelShift { from { background-position: 0% 50%; } to { background-position: 300% 50%; } }
+
+/* a thin rainbow rule */
+.rainbow-line { height: 3px; background: var(--j-rainbow); background-size: 200% 100%; animation: jewelShift 10s linear infinite; }
+
+/* soft colour blobs drifting behind a section */
+.jewel-blobs { position: absolute; inset: 0; overflow: hidden; pointer-events: none; z-index: 0; }
+.jewel-blobs span { position: absolute; border-radius: 999px; filter: blur(60px); opacity: 0.38; animation: blobDrift 22s ease-in-out infinite alternate; }
+.jewel-blobs span:nth-child(1) { width: 38vw; height: 38vw; left: -10vw; top: -8vw; background: var(--j-rose); }
+.jewel-blobs span:nth-child(2) { width: 32vw; height: 32vw; right: -8vw; top: 10vw; background: var(--j-sapphire); animation-delay: -7s; opacity: 0.22; }
+.jewel-blobs span:nth-child(3) { width: 30vw; height: 30vw; left: 30vw; bottom: -12vw; background: var(--j-saffron); animation-delay: -14s; opacity: 0.25; }
+@keyframes blobDrift { 0% { transform: translate(0, 0) scale(1); } 50% { transform: translate(4vw, 3vw) scale(1.12); } 100% { transform: translate(-3vw, 5vw) scale(0.95); } }
+
+@layer components {
+  /* main buttons: a gem gradient with a light that sweeps across on hover */
+  .btn-gold {
+    position: relative;
+    isolation: isolate;
+    overflow: hidden;
+    background: var(--j-grad);
+    background-size: 160% 100%;
+    background-position: 0% 50%;
+    color: #fff;
+    box-shadow: 0 10px 24px -12px color-mix(in srgb, var(--j-ruby) 80%, transparent);
+    transition: transform 250ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 250ms ease, background-position 500ms ease;
+  }
+  .btn-gold::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    background: linear-gradient(110deg, transparent 25%, rgb(255 255 255 / 0.42) 50%, transparent 75%);
+    transform: translateX(-130%);
+    transition: transform 750ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  .btn-gold:hover:not(:disabled) {
+    background: var(--j-grad);
+    background-size: 160% 100%;
+    background-position: 100% 50%;
+    transform: translateY(-2px);
+    box-shadow: 0 16px 30px -12px color-mix(in srgb, var(--j-amethyst) 75%, transparent);
+  }
+  .btn-gold:hover:not(:disabled)::after { transform: translateX(130%); }
+  .btn-gold:active:not(:disabled) { transform: translateY(0) scale(0.97); }
+  .btn-cool { background: var(--j-grad-cool) !important; background-size: 160% 100% !important; box-shadow: 0 10px 24px -12px color-mix(in srgb, var(--j-sapphire) 80%, transparent); }
+  .btn-cool:hover:not(:disabled) { background-position: 100% 50% !important; }
+
+  .nav-link::after { height: 2px; border-radius: 2px; background: var(--j-rainbow); }
+
+  /* shop cards: lift, a coloured glow and a gem border on hover */
+  .jewel-card { transition: transform 350ms cubic-bezier(0.22, 1, 0.36, 1); }
+  .jewel-card .jewel-frame {
+    position: relative;
+    border-radius: 18px;
+    background: #fff;
+    box-shadow: 0 1px 2px rgb(59 34 48 / 0.06);
+    transition: box-shadow 350ms ease;
+  }
+  .jewel-card .jewel-frame::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    padding: 2px;
+    background: var(--jc, var(--j-ruby));
+    -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+    -webkit-mask-composite: xor;
+    mask-composite: exclude;
+    opacity: 0.25;
+    transition: opacity 350ms ease;
+    pointer-events: none;
+    z-index: 2;
+  }
+  .jewel-card:hover { transform: translateY(-6px); }
+  .jewel-card:hover .jewel-frame { box-shadow: 0 22px 40px -20px var(--jc, var(--j-ruby)); }
+  .jewel-card:hover .jewel-frame::before { opacity: 1; }
+
+  .gem-chip { transition: transform 200ms ease, background-color 250ms ease, color 250ms ease, border-color 250ms ease; }
+  .gem-chip:hover { transform: translateY(-2px); }
+  .gem-chip:active { transform: scale(0.96); }
+
+  /* the bag count pops when it changes */
+  .pop-in { animation: popIn 450ms cubic-bezier(0.34, 1.56, 0.64, 1); }
+}
+@keyframes popIn { 0% { transform: scale(0.4); } 100% { transform: scale(1); } }
+@keyframes riseIn { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
+
+/* ------------------------------------------------------------------ admin, in colour */
+.admin-root:not([data-mode='dark']) {
+  --a-accent: #c21f62;
+  --a-accent-soft: #fde4ef;
+  background:
+    radial-gradient(50vw 40vh at 0% 0%, rgb(255 210 230 / 0.7), transparent 60%),
+    radial-gradient(45vw 40vh at 100% 0%, rgb(210 222 255 / 0.7), transparent 60%),
+    radial-gradient(55vw 45vh at 70% 100%, rgb(214 245 230 / 0.6), transparent 60%),
+    linear-gradient(165deg, #ffffff 0%, #fdf6fa 100%) fixed;
+}
+.admin-root[data-mode='dark'] {
+  background:
+    radial-gradient(50vw 40vh at 0% 0%, rgb(214 31 105 / 0.18), transparent 60%),
+    radial-gradient(45vw 40vh at 100% 0%, rgb(53 87 214 / 0.2), transparent 60%),
+    #17121a fixed;
+}
+@layer components {
+  .admin-root .a-card {
+    position: relative;
+    overflow: hidden;
+    animation: riseIn 450ms cubic-bezier(0.22, 1, 0.36, 1) both;
+    transition: transform 300ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 300ms ease;
+  }
+  .admin-root .a-card::before {
+    content: '';
+    position: absolute;
+    left: 0; right: 0; top: 0;
+    height: 3px;
+    background: var(--jc, var(--j-rainbow));
+    background-size: 200% 100%;
+    opacity: 0.9;
+  }
+  .admin-root .a-card:hover { box-shadow: 0 1px 2px rgb(47 31 40 / 0.05), 0 22px 44px -22px color-mix(in srgb, var(--jc-solid, var(--j-amethyst)) 55%, transparent); }
+  .admin-root a.a-card:hover { transform: translateY(-3px); }
+  .admin-root .a-input { transition: border-color 200ms ease, box-shadow 200ms ease; }
+  .admin-root .a-input:focus { border-color: var(--j-amethyst); box-shadow: 0 0 0 4px color-mix(in srgb, var(--j-amethyst) 18%, transparent); outline: none; }
+  .admin-root table tbody tr { transition: background-color 200ms ease; }
+  .admin-root table tbody tr:hover { background: color-mix(in srgb, var(--j-rose) 7%, transparent); }
+  .admin-root [role='tab'] { transition: transform 200ms ease, box-shadow 250ms ease; }
+  .admin-root [role='tab']:hover { transform: translateY(-1px); }
+  .admin-root [role='tab'][aria-selected='true'] { background: var(--j-grad) !important; color: #fff !important; border-color: transparent !important; box-shadow: 0 8px 18px -10px var(--j-ruby); }
+
+  /* admin buttons */
+  .a-btn-primary {
+    position: relative; isolation: isolate; overflow: hidden;
+    background: var(--j-grad); background-size: 160% 100%; color: #fff;
+    box-shadow: 0 10px 22px -12px var(--j-ruby);
+    transition: transform 250ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 250ms ease, background-position 500ms ease;
+  }
+  .a-btn-primary::after {
+    content: ''; position: absolute; inset: 0; z-index: -1;
+    background: linear-gradient(110deg, transparent 25%, rgb(255 255 255 / 0.4) 50%, transparent 75%);
+    transform: translateX(-130%); transition: transform 750ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  .a-btn-primary:hover:not(:disabled) { background-position: 100% 50%; transform: translateY(-2px); box-shadow: 0 16px 28px -12px var(--j-amethyst); }
+  .a-btn-primary:hover:not(:disabled)::after { transform: translateX(130%); }
+  .a-btn:active:not(:disabled) { transform: scale(0.97); }
+  .a-btn-secondary:hover:not(:disabled) { border-color: var(--j-ruby); background: color-mix(in srgb, var(--j-rose) 8%, var(--a-surface)); transform: translateY(-1px); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .jewel-card:hover, .gem-chip:hover, .btn-gold:hover:not(:disabled), .a-btn-primary:hover:not(:disabled), .admin-root a.a-card:hover { transform: none; }
+  .jewel-blobs span, .text-jewel, .rainbow-line { animation: none; }
+}

@@ -1,3 +1,4 @@
+import { gem } from '../../utils/gems';
 import { Plus } from 'lucide-react';
 import { href, go, useApi, useSession } from '../session';
 import { Badge, Button, Card, Empty, ErrorNote, PageHeader, Skeleton, STATUS_TONE, TXN_LABEL, useLoad, when } from '../ui';
@@ -51,12 +52,15 @@ export default function Dashboard() {
       <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-4">
         {loading && !m
           ? Array.from({ length: 8 }, (_, i) => <Skeleton key={i} className="h-[92px]" />)
-          : tiles.map((t) => (
-              <a key={t.label} href={href(t.to)} className="a-card block p-4 transition hover:-translate-y-0.5">
-                <p className="text-[12px] text-a-muted">{t.label}</p>
-                <p className={`mt-1 font-serif text-[34px] leading-none ${t.warn ? 'text-a-warn' : ''}`}>{t.value.toLocaleString('en-IN')}</p>
-              </a>
-            ))}
+          : tiles.map((t, i) => {
+              const g = gem(i);
+              return (
+                <a key={t.label} href={href(t.to)} className="a-card block p-4" style={{ ['--jc' as string]: `linear-gradient(90deg, ${g.deep}, ${g.c})`, ['--jc-solid' as string]: g.c, animationDelay: `${i * 50}ms`, background: `linear-gradient(160deg, ${g.c}14, var(--a-surface) 60%)` }}>
+                  <p className="text-[12px] font-medium" style={{ color: g.deep }}>{t.label}</p>
+                  <p className={`mt-1 font-serif text-[34px] leading-none ${t.warn ? 'text-a-warn' : ''}`}>{t.value.toLocaleString('en-IN')}</p>
+                </a>
+              );
+            })}
       </div>
 
       {m && (
@@ -66,11 +70,11 @@ export default function Dashboard() {
               <Empty title="No categories yet" />
             ) : (
               <ul className="space-y-2.5" aria-label="Products per category">
-                {m.byCategory.map((c) => (
+                {m.byCategory.map((c, ci) => (
                   <li key={c.name} className="grid grid-cols-[110px_1fr_32px] items-center gap-3 text-[13px]">
                     <span className="truncate">{c.name}</span>
                     <span className="h-2.5 overflow-hidden rounded-full bg-a-raised">
-                      <span className="block h-full rounded-full bg-a-accent" style={{ width: `${(c.count / maxCat) * 100}%` }} />
+                      <span className="block h-full rounded-full" style={{ width: `${(c.count / maxCat) * 100}%`, background: `linear-gradient(90deg, ${gem(ci).deep}, ${gem(ci).c})` }} />
                     </span>
                     <span className="text-right tabular-nums text-a-muted">{c.count}</span>
                   </li>

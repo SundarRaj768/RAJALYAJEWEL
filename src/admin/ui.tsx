@@ -8,10 +8,10 @@ import { asset } from '../utils/format';
 type Tone = 'primary' | 'secondary' | 'ghost' | 'danger';
 export function Button({ tone = 'secondary', busy = false, icon, children, className = '', ...rest }: ButtonHTMLAttributes<HTMLButtonElement> & { tone?: Tone; busy?: boolean; icon?: ReactNode }) {
   const tones: Record<Tone, string> = {
-    primary: 'bg-a-accent text-a-accent-ink hover:brightness-105 shadow-sm',
-    secondary: 'border border-a-border bg-a-surface text-a-text hover:border-a-accent',
-    ghost: 'text-a-muted hover:bg-a-accent-soft hover:text-a-text',
-    danger: 'border border-a-danger/40 text-a-danger hover:bg-a-danger/10',
+    primary: 'a-btn a-btn-primary',
+    secondary: 'a-btn a-btn-secondary border border-a-border bg-a-surface text-a-text',
+    ghost: 'a-btn text-a-muted hover:bg-a-accent-soft hover:text-a-text',
+    danger: 'a-btn border border-a-danger/40 text-a-danger hover:bg-a-danger/10',
   };
   return (
     <button
@@ -59,9 +59,10 @@ export function Toggle({ label, checked, onChange, disabled, hint }: { label: st
         aria-checked={checked}
         disabled={disabled}
         onClick={() => onChange(!checked)}
-        className={`relative mt-0.5 h-6 w-11 shrink-0 rounded-full transition-colors disabled:opacity-50 ${checked ? 'bg-a-accent' : 'bg-a-border'}`}
+        className={`relative mt-0.5 h-6 w-11 shrink-0 rounded-full transition-colors disabled:opacity-50 ${checked ? '' : 'bg-a-border'}`}
+        style={checked ? { background: 'var(--j-grad)', boxShadow: '0 6px 14px -8px var(--j-ruby)' } : undefined}
       >
-        <span className={`absolute top-0.5 left-0.5 h-5 w-5 rounded-full bg-white shadow transition-transform ${checked ? 'translate-x-5' : ''}`} />
+        <span className={`absolute top-0.5 left-0.5 h-5 w-5 rounded-full bg-white shadow transition-transform duration-300 ease-[cubic-bezier(0.34,1.56,0.64,1)] ${checked ? 'translate-x-5' : ''}`} />
       </button>
       <label htmlFor={id} className="text-[13.5px]">
         {label}
@@ -76,7 +77,7 @@ export function PageHeader({ title, sub, actions }: { title: string; sub?: strin
   return (
     <div className="mb-6 flex flex-wrap items-end justify-between gap-3">
       <div>
-        <h1 className="font-serif text-[34px] leading-tight md:text-[40px]">{title}</h1>
+        <h1 className="font-serif text-[34px] leading-tight md:text-[40px]"><span className="text-jewel">{title}</span></h1>
         {sub && <p className="mt-1 text-[13.5px] text-a-muted">{sub}</p>}
       </div>
       {actions && <div className="flex flex-wrap gap-2">{actions}</div>}
@@ -232,7 +233,7 @@ export function FeedbackProvider({ children }: { children: ReactNode }) {
         <div className="pointer-events-none fixed right-4 bottom-4 z-[60] flex w-[min(380px,calc(100vw-32px))] flex-col gap-2" aria-live="polite">
           <AnimatePresence>
             {toasts.map((t) => (
-              <motion.div key={t.id} initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} className={`pointer-events-auto flex items-start gap-2 rounded-2xl border px-4 py-3 text-[13.5px] shadow-lg ${t.tone === 'ok' ? 'border-a-ok/30 bg-a-surface text-a-text' : 'border-a-danger/40 bg-a-surface text-a-danger'}`} role={t.tone === 'error' ? 'alert' : 'status'} data-testid="toast">
+              <motion.div key={t.id} initial={{ opacity: 0, y: 16, scale: 0.94 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={{ opacity: 0, x: 40 }} transition={{ type: 'spring', stiffness: 380, damping: 26 }} style={{ borderLeft: `5px solid ${t.tone === 'ok' ? 'var(--j-emerald)' : 'var(--j-ruby)'}` }} className={`pointer-events-auto flex items-start gap-2 rounded-2xl border px-4 py-3 text-[13.5px] shadow-lg ${t.tone === 'ok' ? 'border-a-ok/30 bg-a-surface text-a-text' : 'border-a-danger/40 bg-a-surface text-a-danger'}`} role={t.tone === 'error' ? 'alert' : 'status'} data-testid="toast">
                 {t.tone === 'ok' ? <CheckCircle2 size={16} className="mt-0.5 shrink-0 text-a-ok" aria-hidden="true" /> : <AlertTriangle size={16} className="mt-0.5 shrink-0" aria-hidden="true" />}
                 {t.text}
               </motion.div>
