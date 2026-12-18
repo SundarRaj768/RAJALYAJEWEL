@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { tidy } from '../../worker/describe';
+import { titleCase } from './readPhoto';
 
 const CATS = ['necklaces', 'earrings', 'bangles', 'rings'];
 
@@ -33,5 +34,16 @@ describe('photo reading: what the AI suggests is cut down to safe, known values'
   it('survives a reply that is not an object', () => {
     expect(tidy('nonsense', CATS).category).toBe('');
     expect(tidy(null, CATS).name).toBe('');
+  });
+});
+
+
+describe('values read from a photo', () => {
+  it('start every word with a capital', () => {
+    expect(titleCase('lakshmi temple pearl drop necklace')).toBe('Lakshmi Temple Pearl Drop Necklace');
+    expect(titleCase('  antique  gold-tone ')).toBe('Antique Gold-Tone');
+    expect(titleCase('RED KEMP stones')).toBe('Red Kemp Stones');
+    expect(titleCase('white CZ and AD stones')).toBe('White CZ And AD Stones');
+    expect(titleCase('')).toBe('');
   });
 });

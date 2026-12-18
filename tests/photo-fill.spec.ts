@@ -5,7 +5,7 @@ import type { Page } from '@playwright/test';
 const SUGGESTION = {
   category: 'bridal', name: 'Gajalakshmi Temple Pearl Necklace',
   description: 'A temple necklace with a Gajalakshmi pendant. Pearl drops line the base.',
-  design_style: 'temple', occasion: 'wedding', colour: 'gold, red, green', stone_type: 'red stones, green stones, pearl drops',
+  design_style: 'temple', occasion: 'wedding', colour: 'gold, red, green', stone_type: 'Red Stones, Green Stones, Pearl Drops',
   finish: 'antique gold-tone', alt: 'A model wearing a temple necklace with pearl drops',
 };
 
@@ -37,7 +37,7 @@ test('a new product\'s first photo fills the details it shows; price and weight 
   await expect.poll(() => page.getByLabel('Category').evaluate((s: HTMLSelectElement) => s.selectedOptions[0].text)).toBe('Bridal Sets');
   await expect(page.getByLabel('Description')).toHaveValue(SUGGESTION.description);
   await expect(page.getByLabel('Stones')).toHaveValue(SUGGESTION.stone_type);
-  await expect(page.getByLabel('Plating / finish')).toHaveValue('antique gold-tone');
+  await expect(page.getByLabel('Plating / finish')).toHaveValue('Antique Gold-Tone');
   await expect(page.getByLabel('Selling price (₹)')).toHaveValue('');
   await expect(page.getByLabel('Weight (grams)')).toHaveValue('');
   // a small JPEG copy is what is sent, with the shop's own kinds

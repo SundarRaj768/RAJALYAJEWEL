@@ -36,6 +36,19 @@ async function smallCopy(url: string): Promise<string> {
   return c.toDataURL('image/jpeg', 0.85);
 }
 
+/**
+ * Short values read from the photo are shown in Title Case: the first letter of every word is a
+ * capital, and so is the letter after a hyphen ("antique gold-tone" becomes "Antique Gold-Tone").
+ * Short all-capital words such as CZ or AD stay as they are.
+ */
+export function titleCase(v: string): string {
+  return v.trim().replace(/\s+/g, ' ').split(' ').map((w) => w.split('-').map((part) => {
+    if (!part) return part;
+    if (part.length <= 2 && part === part.toUpperCase() && /[A-Z]/.test(part)) return part;
+    return part.charAt(0).toUpperCase() + part.slice(1).toLowerCase();
+  }).join('-')).join(' ');
+}
+
 export async function readPhoto(url: string, categories: string[], token: string | null, kind?: string): Promise<PhotoSuggestion> {
   const image = await smallCopy(url);
   const res = await fetch('/api/describe', {
@@ -47,5 +60,6 @@ export async function readPhoto(url: string, categories: string[], token: string
   if (!res?.ok || !body?.suggestion) {
     throw new Error(body?.error ?? (res?.status === 404 ? 'Photo reading is not available here' : 'The photo could not be read. Please fill the details by hand.'));
   }
-  return body.suggestion;
+  const t = body.suggestion;
+  return { ...t, name: titleCase(t.name ?? ''), colour: titleCase(t.colour ?? ''), stone_type: titleCase(t.stone_type ?? ''), finish: titleCase(t.finish ?? '') };
 }
