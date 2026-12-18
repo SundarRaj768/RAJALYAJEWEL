@@ -279,14 +279,14 @@ export default function ProductEditor({ id }: { id: string }) {
       {!editable && <p className="mb-4 rounded-2xl bg-a-accent-soft px-4 py-3 text-[13px]">Your role can view products but not change them.</p>}
 
       <fieldset disabled={!editable || saving} className="grid gap-4 lg:grid-cols-[1.6fr_1fr]">
-        <div className="space-y-4">
+        <div className="flex flex-col gap-4">
           <Card title="Details" actions={editable && (
             <Button icon={<Sparkles size={15} />} onClick={() => void fillFromPhoto()} disabled={reading || !mainUrl} data-testid="fill-from-photo"
               title={mainUrl ? 'Read the main photo and fill the details it shows' : 'Add a main photo first'}>
               {reading ? 'Reading the photo…' : 'Fill from photo'}
             </Button>
           )}>
-            {isNew && !mainUrl && <p className="mb-3 rounded-2xl bg-a-accent-soft px-4 py-2.5 text-[13px]">Tip: add the main photo first (under Photos). The name, category, description and look fill themselves from it; you add the price, weight and material.</p>}
+            {isNew && !mainUrl && <p className="mb-3 rounded-2xl bg-a-accent-soft px-4 py-2.5 text-[13px]">Tip: add the main photo first (above). The name, category, description and look fill themselves from it; you add the price, weight and material.</p>}
             {readNote && <p role="status" data-testid="photo-reading" className={`mb-3 rounded-2xl px-4 py-2.5 text-[13px] ${readNote.ok ? 'bg-a-accent-soft' : 'bg-a-danger/10 text-a-danger'}`}>{readNote.text}</p>}
             <div className="grid gap-4 md:grid-cols-2">
               <div className="md:col-span-2"><TextInput label="Product name" required value={f.name} error={errors.name} onChange={(e) => upd('name', e.target.value)} /></div>
@@ -323,7 +323,8 @@ export default function ProductEditor({ id }: { id: string }) {
             </div>
           </Card>
 
-          <Card title="Photos">
+          {/* a new product starts with its photo: the details fill themselves from it */}
+          <Card title="Photos" className={isNew ? 'order-first' : ''}>
             {errors.images && <p role="alert" className="mb-3 text-[13px] text-a-danger">{errors.images}</p>}
             {f.images.length === 0 ? (
               <p className="mb-3 text-[13px] text-a-muted">No photos yet. A main photo is needed before the product can go live.</p>
