@@ -130,6 +130,8 @@ test('a necklace bends: pulling one chain end moves that side only, and publishi
   await page.getByTestId('tryon-table').getByRole('row').filter({ hasText: 'Bend Test Necklace' }).getByRole('button', { name: 'Edit' }).click();
 
   const canvas = page.getByTestId('tryon-preview');
+  await expect(canvas).not.toHaveAttribute('data-dots', /.+/); // dots only while shaping
+  await page.getByRole('button', { name: 'Shape chain' }).click();
   await expect(canvas).toHaveAttribute('data-dots', /\[\[/);
   const before = JSON.parse((await canvas.getAttribute('data-dots'))!) as [number, number][];
   if (process.env.BEND_SHOT) await canvas.screenshot({ path: process.env.BEND_SHOT.replace('.png', '-before.png') });
@@ -151,6 +153,7 @@ test('a necklace bends: pulling one chain end moves that side only, and publishi
   await expect(page.getByTestId('toast').filter({ hasText: 'Published' }).first()).toBeVisible({ timeout: 20_000 });
   await page.getByTestId('tryon-table').getByRole('row').filter({ hasText: 'Bend Test Necklace' }).getByRole('button', { name: 'Edit' }).click();
   await expect(page.getByRole('button', { name: 'Straighten' })).toHaveCount(0); // saved into the image itself
+  await page.getByRole('button', { name: 'Shape chain' }).click();
   const saved = JSON.parse((await page.getByTestId('tryon-preview').getAttribute('data-dots'))!) as [number, number][];
   expect(saved[0][1]).toBeLessThan(before[0][1] - 0.01);
 });

@@ -282,6 +282,8 @@ function Preview({ a, productId, onPlace, bend, onBend }: { a: TryOnAssetInput; 
   const [img, setImg] = useState<HTMLImageElement | null>(null);
   const [close, setClose] = useState(true);
   const [finish, setFinish] = useState(false);
+  // necklaces: either the whole piece moves, or its dots reshape the chain (one at a time, so a tap never does the wrong thing)
+  const [mode, setMode] = useState<'move' | 'shape'>('move');
   const api = useApi();
   // the latest placement, updated at once so quick drags never lose a step between renders
   const live = useRef(a);
@@ -314,7 +316,7 @@ function Preview({ a, productId, onPlace, bend, onBend }: { a: TryOnAssetInput; 
   }, [img, bent, a]);
   /** where the dots are on the photo (each dot is exactly where it was pulled to) */
   const dots = useMemo((): Pt[] | null => {
-    if (!handles || !shown) return null;
+    if (!handles || !shown || mode !== 'shape') return null;
     const o = layout([{ asset: rowToAsset(shown.a, productId), adjust: NO_ADJUST }], frame)[0];
     if (!o) return null;
     const k = o.w / shown.w, cos = Math.cos(o.rotation), sin = Math.sin(o.rotation);
@@ -323,7 +325,7 @@ function Preview({ a, productId, onPlace, bend, onBend }: { a: TryOnAssetInput; 
       return { x: o.x + lx * cos - ly * sin, y: o.y + lx * sin + ly * cos };
     };
     return handles.map((h, i) => at(h, bend[i] ?? { x: 0, y: 0 }));
-  }, [handles, shown, bend, frame, productId]);
+  }, [handles, shown, bend, frame, productId, mode]);
 
   // the part of the photo shown: around her neck and face, or her hand, when close up
   const view = useMemo(() => {
@@ -441,7 +443,7 @@ function Preview({ a, productId, onPlace, bend, onBend }: { a: TryOnAssetInput; 
       // the nearest dot within reach, else the piece itself
       let best = -1, bd = css * 34;
       (dots ?? []).forEach((d, i) => { const dd = Math.hypot(p.x - d.x, p.y - d.y); if (dd <= bd) { bd = dd; best = i; } });
-      grab.current = best >= 0 ? best : onPiece(p, css * 24) ? 'move' : null;
+      grab.current = dots ? (best >= 0 ? best : null) : onPiece(p, css * 24) ? 'move' : null;
     }
     if (pts.current.size === 2) { grab.current = null; const t = two(); pinch.current = { ...t, scale: live.current.scale, rot: live.current.rot }; }
   }
@@ -490,11 +492,17 @@ function Preview({ a, productId, onPlace, bend, onBend }: { a: TryOnAssetInput; 
         <span className="mx-1 h-6 w-px bg-a-border" />
         <button type="button" className={btn} onClick={() => setClose((v) => !v)} aria-pressed={close}>{close ? 'Full photo' : 'Close up'}</button>
         {/* kept in place (only hidden) so the preview never jumps while a chain end is being pulled */}
+        {bendable && (
+          <span className="inline-flex rounded-full border border-a-border p-0.5" role="group" aria-label="What dragging does">
+            <button type="button" aria-pressed={mode === 'move'} className={`h-9 rounded-full px-3 text-[13px] ${mode === 'move' ? 'bg-a-accent text-a-accent-ink' : ''}`} onClick={() => setMode('move')}>Move</button>
+            <button type="button" aria-pressed={mode === 'shape'} className={`h-9 rounded-full px-3 text-[13px] ${mode === 'shape' ? 'bg-a-accent text-a-accent-ink' : ''}`} onClick={() => setMode('shape')}>Shape chain</button>
+          </span>
+        )}
         {bendable && <button type="button" className={`${btn} ${isBent(bend) ? '' : 'invisible'}`} onClick={() => onBend(NO_BEND)}>Straighten</button>}
         <button type="button" className={btn} disabled={!img || !base} onClick={() => setFinish(true)}>✨ AI finish</button>
       </div>
       {finish && <AiFinish kind={a.slot} inputs={finishInputs} token={() => api.staffToken()} onClose={() => setFinish(false)} />}
-      <p className="text-center text-[11.5px] text-a-muted">{!img ? 'Upload the piece to place it on her.' : bendable ? 'Drag any dot to shape the chain there (the other dots stay put). Drag the chain itself to move all of it; two fingers change its size and turn it.' : 'Drag the piece itself to move it. Two fingers (or the mouse wheel) change its size and turn it.'}</p>
+      <p className="text-center text-[11.5px] text-a-muted">{!img ? 'Upload the piece to place it on her.' : bendable && mode === 'shape' ? 'Drag any dot to shape the chain there; the other dots stay put. Tap Move to move the whole necklace.' : bendable ? 'Drag the necklace to move it; two fingers change its size and turn it. Tap Shape chain to bend it with dots.' : 'Drag the piece itself to move it. Two fingers (or the mouse wheel) change its size and turn it.'}</p>
     </div>
   );
 }
