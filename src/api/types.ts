@@ -291,6 +291,8 @@ export interface Backend {
   saveProduct(input: ProductInput, id?: string): Promise<AdminProduct>;
   /** The SKU an unsaved product of this category would get (NECK-001 …). */
   nextSku(categoryId: string): Promise<string>;
+  /** The signed-in staff member's access token, for the shop's own Worker (photo reading); null in the demo. */
+  staffToken(): Promise<string | null>;
   duplicateProduct(id: string): Promise<AdminProduct>;
   setStatus(ids: string[], status: ProductStatus): Promise<void>;
   setCategory(ids: string[], categoryId: string): Promise<void>;

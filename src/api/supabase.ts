@@ -285,6 +285,10 @@ export class SupabaseBackend implements Backend {
     const r = await this.db.rpc('save_product', { p_id: id ?? null, p: payload });
     return this.getProduct(check(r) as string);
   }
+  async staffToken() {
+    const { data } = await this.db.auth.getSession();
+    return data.session?.access_token ?? null;
+  }
   async nextSku(categoryId: string) {
     return check(await this.db.rpc('next_sku', { p_category: categoryId })) as string;
   }

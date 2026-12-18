@@ -426,6 +426,9 @@ export class DemoBackend implements Backend {
     return delay(this.adminProduct(db, p, can(u.role, 'cost.read')));
   }
 
+  async staffToken() {
+    return null;
+  }
   async nextSku(categoryId: string) {
     const db = load();
     this.require(db, 'catalogue.read');

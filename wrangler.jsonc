@@ -1,11 +1,17 @@
 // Cloudflare Workers deploy for the showroom: static assets (free, unlimited) plus one small Worker route,
-// /api/human, for bot protection (worker/index.ts). Its secrets are stored in Cloudflare, not here.
+// /api/human, for bot protection, and /api/describe, staff-only photo reading with Workers AI (worker/index.ts).
+// Its secrets are stored in Cloudflare, not here. The two values under "vars" are public (the website uses them too).
 {
   "name": "rajalyajewel",
   "main": "worker/index.ts",
   "compatibility_date": "2026-12-01",
   "workers_dev": true,
   "preview_urls": false,
+  "ai": { "binding": "AI" },
+  "vars": {
+    "SUPABASE_URL": "https://uuylnumtkjzknaqtmpcx.supabase.co",
+    "SUPABASE_PUBLISHABLE_KEY": "sb_publishable_GorcvQjvHw2KnrsqQZ6ltQ_gcL2-uuO"
+  },
   "assets": {
     "directory": "./dist",
     "binding": "ASSETS",

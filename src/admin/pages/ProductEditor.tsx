@@ -1,6 +1,6 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
-import { ArrowLeft, Copy, ExternalLink, ImagePlus, Trash2 } from 'lucide-react';
+import { ArrowLeft, Copy, ExternalLink, ImagePlus, Sparkles, Trash2 } from 'lucide-react';
 import { ApiError } from '../../api';
 import type { AdminProduct } from '../../api';
 import {
@@ -14,6 +14,7 @@ import {
 } from '../ui';
 import { stockStatus } from '../../domain/rules';
 import { MediaPicker } from './Media';
+import { readPhoto } from '../readPhoto';
 
 type Img = ProductInput['images'][number];
 /** Form state: money and numbers are kept as typed text until save. */
@@ -90,6 +91,63 @@ export default function ProductEditor({ id }: { id: string }) {
   const [dirty, setDirty] = useState(false);
   const [newImg, setNewImg] = useState('');
   const [picker, setPicker] = useState(false);
+  // fields typed or chosen by hand: a photo reading never overwrites them
+  const touched = useRef(new Set<string>());
+  const [reading, setReading] = useState(false);
+  const [readNote, setReadNote] = useState<{ ok: boolean; text: string } | null>(null);
+  const tried = useRef(new Set<string>());
+  const fRef = useRef(f);
+  useEffect(() => { fRef.current = f; });
+
+  /** Reads the main photo with the shop's free AI and fills the details it can see. */
+  async function fillFromPhoto() {
+    const main = f.images.find((i) => i.kind === 'main') ?? f.images[0];
+    if (!main || !cats.data?.length) return;
+    tried.current.add(main.url);
+    setReading(true);
+    setReadNote(null);
+    try {
+      const token = await api.staffToken();
+      const s = await readPhoto(main.url, cats.data.map((c) => c.slug), token);
+      const free = (k: string, now: string) => !touched.current.has(k) && !now.trim();
+      const filled: string[] = [];
+      const x = fRef.current; // the form as it is now (it may have been typed into while the photo was read)
+      {
+        const n = { ...x };
+        const put = <K extends 'name' | 'description' | 'colour' | 'stone_type' | 'plating'>(k: K, v: string, label: string) => {
+          if (v && free(k, x[k])) { n[k] = v; filled.push(label); }
+        };
+        put('name', s.name, 'name');
+        if (n.name !== x.name && !slugTouched) n.slug = slugify(n.name);
+        const cat = cats.data!.find((c) => c.slug === s.category);
+        if (cat && !touched.current.has('category_id') && (isNew || !x.category_id)) { n.category_id = cat.id; filled.push('category'); }
+        if (isNew && s.design_style && !touched.current.has('design_style')) { n.design_style = s.design_style; filled.push('style'); }
+        if (isNew && s.occasion && !touched.current.has('occasion')) { n.occasion = s.occasion; filled.push('occasion'); }
+        put('description', s.description, 'description');
+        put('colour', s.colour, 'colour');
+        put('stone_type', s.stone_type, 'stones');
+        put('plating', s.finish, 'finish');
+        if (s.alt) n.images = x.images.map((i) => (i.url === main.url && (!i.alt || i.alt === x.name) ? { ...i, alt: s.alt } : i));
+        fRef.current = n;
+        setF(n);
+      }
+      setDirty(true);
+      setReadNote({ ok: true, text: filled.length
+        ? `Filled from the photo: ${[...new Set(filled)].join(', ')}. Check them, then add the price, weight and material yourself.`
+        : 'The photo was read, but every field it could fill already has your text.' });
+    } catch (e) {
+      setReadNote({ ok: false, text: (e as Error).message });
+    } finally {
+      setReading(false);
+    }
+  }
+  // a new product's first main photo fills the details by itself
+  const mainUrl = (f.images.find((i) => i.kind === 'main') ?? f.images[0])?.url;
+  useEffect(() => {
+    if (isNew && editable && mainUrl && !f.name.trim() && cats.data?.length && !tried.current.has(mainUrl)) void fillFromPhoto();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isNew, editable, mainUrl, cats.data]);
+
   // the SKU a new product will get from its category, shown before saving
   const [autoSku, setAutoSku] = useState('');
   useEffect(() => {
@@ -125,6 +183,7 @@ export default function ProductEditor({ id }: { id: string }) {
 
   const upd = <K extends keyof Form>(k: K, v: Form[K]) => {
     setDirty(true);
+    touched.current.add(k);
     setF((x) => {
       const n = { ...x, [k]: v };
       if (k === 'name' && !slugTouched) n.slug = slugify(String(v));
@@ -221,7 +280,14 @@ export default function ProductEditor({ id }: { id: string }) {
 
       <fieldset disabled={!editable || saving} className="grid gap-4 lg:grid-cols-[1.6fr_1fr]">
         <div className="space-y-4">
-          <Card title="Details">
+          <Card title="Details" actions={editable && (
+            <Button icon={<Sparkles size={15} />} onClick={() => void fillFromPhoto()} disabled={reading || !mainUrl} data-testid="fill-from-photo"
+              title={mainUrl ? 'Read the main photo and fill the details it shows' : 'Add a main photo first'}>
+              {reading ? 'Reading the photo…' : 'Fill from photo'}
+            </Button>
+          )}>
+            {isNew && !mainUrl && <p className="mb-3 rounded-2xl bg-a-accent-soft px-4 py-2.5 text-[13px]">Tip: add the main photo first (under Photos). The name, category, description and look fill themselves from it; you add the price, weight and material.</p>}
+            {readNote && <p role="status" data-testid="photo-reading" className={`mb-3 rounded-2xl px-4 py-2.5 text-[13px] ${readNote.ok ? 'bg-a-accent-soft' : 'bg-a-danger/10 text-a-danger'}`}>{readNote.text}</p>}
             <div className="grid gap-4 md:grid-cols-2">
               <div className="md:col-span-2"><TextInput label="Product name" required value={f.name} error={errors.name} onChange={(e) => upd('name', e.target.value)} /></div>
               <TextInput label="SKU" value={f.sku} error={errors.sku} data-testid="sku-input"

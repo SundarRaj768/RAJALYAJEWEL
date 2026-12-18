@@ -2,14 +2,21 @@
 // that runs is /api/human: it checks a Cloudflare Turnstile token (bot protection, free) and returns a short-lived
 // signed pass that the database accepts once for a new order, return request or review.
 // Secrets live in the Worker (TURNSTILE_SECRET, HUMAN_SECRET), never in the website or in Git.
+// /api/describe (staff only) reads a product photo with Cloudflare Workers AI (free daily allowance) and
+// suggests the catalogue fields; see describe.ts.
 
-interface Env {
+import { describe } from './describe';
+import { json } from './http';
+
+export interface Env {
   ASSETS: { fetch: (req: Request) => Promise<Response> };
   TURNSTILE_SECRET?: string;
   HUMAN_SECRET?: string;
+  AI?: { run: (model: string, input: unknown) => Promise<unknown> };
+  SUPABASE_URL?: string;
+  SUPABASE_PUBLISHABLE_KEY?: string;
 }
 const PURPOSES = ['order', 'return', 'review'];
-const json = (status: number, body: unknown) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' } });
 const hex = (b: ArrayBuffer) => [...new Uint8Array(b)].map((x) => x.toString(16).padStart(2, '0')).join('');
 
 async function human(req: Request, env: Env) {
@@ -42,6 +49,7 @@ export default {
   async fetch(req: Request, env: Env): Promise<Response> {
     const url = new URL(req.url);
     if (url.pathname === '/api/human') return human(req, env);
+    if (url.pathname === '/api/describe') return describe(req, env);
     if (url.pathname.startsWith('/api/')) return json(404, { error: 'Not found' });
     return env.ASSETS.fetch(req);
   },
