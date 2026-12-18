@@ -323,8 +323,8 @@ export default function ProductEditor({ id }: { id: string }) {
             </div>
           </Card>
 
-          {/* a new product starts with its photo: the details fill themselves from it */}
-          <Card title="Photos" className={isNew ? 'order-first' : ''}>
+          {/* every product starts with its photo: the details fill themselves from it */}
+          <Card title="Photos" className="order-first">
             {errors.images && <p role="alert" className="mb-3 text-[13px] text-a-danger">{errors.images}</p>}
             {f.images.length === 0 ? (
               <p className="mb-3 text-[13px] text-a-muted">No photos yet. A main photo is needed before the product can go live.</p>
