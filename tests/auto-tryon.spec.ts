@@ -52,6 +52,7 @@ test('in Try-On Assets the piece is moved by dragging it and sized with the butt
   await expect(page.getByRole('heading', { name: 'Dashboard' })).toBeVisible();
   await page.goto('/#/admin/products/new');
   await page.getByTestId('upload-product').setInputFiles({ name: 'drag-necklace.jpg', mimeType: 'image/jpeg', buffer: await photo() });
+  await expect(page.getByRole('button', { name: 'Remove photo' })).toHaveCount(1, { timeout: 15_000 });
   await page.getByLabel('Product name').fill('Drag Test Necklace');
   await page.getByLabel('Category').selectOption({ label: 'Necklaces' });
   await page.getByLabel('Selling price (₹)').fill('900');
@@ -74,5 +75,53 @@ test('in Try-On Assets the piece is moved by dragging it and sized with the butt
   await expect.poll(async () => Number(await size.inputValue())).toBeGreaterThan(s0);
   await page.getByRole('button', { name: 'Full photo' }).click();
   await expect(page.getByRole('button', { name: 'Close up' })).toBeVisible();
+});
+
+test('a necklace bends: pulling one chain end moves that side only, and publishing saves the bent chain', async ({ page, viewport }) => {
+  test.skip((viewport?.width ?? 1440) < 900, 'admin editor on desktop');
+  test.setTimeout(60_000);
+  await page.addInitScript(() => localStorage.setItem('ai-standing', '1'));
+  await page.route('**/api/describe', (r) => r.fulfill({ status: 404, body: '' }));
+  await page.goto('/#/admin');
+  await page.getByLabel('Email').fill('owner@demo.aurum');
+  await page.getByLabel('Password').fill('Owner#2026');
+  await page.getByRole('button', { name: 'Sign in' }).click();
+  await expect(page.getByRole('heading', { name: 'Dashboard' })).toBeVisible();
+  await page.goto('/#/admin/products/new');
+  await page.getByTestId('upload-product').setInputFiles({ name: 'bend-necklace.jpg', mimeType: 'image/jpeg', buffer: process.env.BEND_PHOTO ? (await import('node:fs')).readFileSync(process.env.BEND_PHOTO) : await photo() });
+  await expect(page.getByRole('button', { name: 'Remove photo' })).toHaveCount(1, { timeout: 15_000 });
+  await page.getByLabel('Product name').fill('Bend Test Necklace');
+  await page.getByLabel('Category').selectOption({ label: 'Necklaces' });
+  await page.getByLabel('Selling price (₹)').fill('900');
+  await page.getByRole('button', { name: 'Create product' }).click();
+  await expect(page.getByTestId('toast').filter({ hasText: 'Try-on ready' }).first()).toBeVisible({ timeout: 20_000 });
+  await page.getByRole('link', { name: 'Try-On Assets' }).click();
+  await page.getByTestId('tryon-readiness').getByRole('button', { name: /Necklaces/ }).click();
+  await page.getByTestId('tryon-table').getByRole('row').filter({ hasText: 'Bend Test Necklace' }).getByRole('button', { name: 'Edit' }).click();
+
+  const canvas = page.getByTestId('tryon-preview');
+  await expect(canvas).toHaveAttribute('data-dots', /\[\[/);
+  const before = JSON.parse((await canvas.getAttribute('data-dots'))!) as [number, number][];
+  if (process.env.BEND_SHOT) await canvas.screenshot({ path: process.env.BEND_SHOT.replace('.png', '-before.png') });
+  const box = (await canvas.boundingBox())!;
+  const [lx, ly] = [box.x + before[0][0] * box.width, box.y + before[0][1] * box.height];
+  await page.mouse.move(lx, ly);
+  await page.mouse.down();
+  for (let i = 1; i <= 6; i++) await page.mouse.move(lx + i, ly - i * 5);
+  await page.mouse.up();
+  await expect(page.getByRole('button', { name: 'Straighten' })).toBeVisible();
+  const after = JSON.parse((await canvas.getAttribute('data-dots'))!) as [number, number][];
+  expect(after[0][1]).toBeLessThan(before[0][1] - 0.02);            // the left end went up
+  expect(Math.abs(after[1][1] - before[1][1])).toBeLessThan(0.005); // the right end stayed
+  if (process.env.BEND_SHOT) await canvas.screenshot({ path: process.env.BEND_SHOT });
+  const across = Number(await page.getByLabel('Left / right').inputValue());
+  expect(across).toBeCloseTo(0, 2); // the whole piece did not move
+
+  await page.getByRole('button', { name: 'Publish' }).click();
+  await expect(page.getByTestId('toast').filter({ hasText: 'Published' }).first()).toBeVisible({ timeout: 20_000 });
+  await page.getByTestId('tryon-table').getByRole('row').filter({ hasText: 'Bend Test Necklace' }).getByRole('button', { name: 'Edit' }).click();
+  await expect(page.getByRole('button', { name: 'Straighten' })).toHaveCount(0); // saved into the image itself
+  const saved = JSON.parse((await page.getByTestId('tryon-preview').getAttribute('data-dots'))!) as [number, number][];
+  expect(saved[0][1]).toBeLessThan(before[0][1] - 0.01);
 });
 

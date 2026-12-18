@@ -93,7 +93,7 @@ export function layout(items: { asset: TryOnAsset; adjust: Adjust }[], frame: Fr
       const cos = Math.cos(n.angle), sin = Math.sin(n.angle);
       const ox = (a.dx + j.dx) * unit, oy = (a.dy + j.dy) * unit;
       ops.push({ productId: a.productId, slot: a.slot, src: a.src, x: n.x + ox * cos - oy * sin, y: n.y + ox * sin + oy * cos,
-        w, h: w * a.aspect, rotation: n.angle + j.rotate, opacity, flipX: false, z: Z.necklace });
+        w, h: w * a.aspect, rotation: n.angle + (a.rot ?? 0) + j.rotate, opacity, flipX: false, z: Z.necklace });
     } else if ((a.slot === 'ring' || a.slot === 'bracelet' || a.slot === 'bangles') && frame.hands.length) {
       const hands = a.slot === 'bangles' ? frame.hands : frame.hands.slice(0, 1);
       for (const h of hands) {
