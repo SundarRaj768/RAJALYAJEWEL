@@ -713,8 +713,9 @@ export class DemoBackend implements Backend {
     const u = this.require(db, 'catalogue.delete');
     const m = db.media.find((x) => x.id === id && !x.deleted_at);
     if (!m) throw new ApiError('Photo not found', 'not_found');
-    const inUse = this.live(db).some((p) => p.images.some((i) => i.url === m.url)) || db.placements.some((pl) => pl.src === m.url) || db.poses.some((p) => p.image_url === m.url);
-    if (inUse) throw new ApiError('This photo is in use by a product, pose or placement. Remove it there first.', 'conflict');
+    const inUse = this.live(db).some((p) => p.images.some((i) => i.url === m.url)) || db.placements.some((pl) => pl.src === m.url) || db.poses.some((p) => p.image_url === m.url)
+      || (db.tryonAssets ?? []).some((t) => t.image_url === m.url || t.image_left_url === m.url);
+    if (inUse) throw new ApiError('This photo is in use by a product, try-on, pose or placement. Remove it there first.', 'conflict');
     m.deleted_at = now();
     this.audit(db, u, 'media_assets.delete', 'media_assets', id, { name: m.name }, null);
     save(db);

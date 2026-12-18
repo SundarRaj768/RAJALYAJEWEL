@@ -1,7 +1,8 @@
 /** #/try-on?p=<product>&m=<model|photo|camera>: opens Virtual Try-On over the current page. */
 import type { TryOnMode } from './TryOn';
 import { LIVE_SLOTS, assetsVersion, setManagedAssets, tryOnAssets } from './engine/assets';
-import type { TryOnEvent } from './engine/assets';
+import type { TryOnAssetRow, TryOnEvent } from './engine/assets';
+import { subscribeCatalogue } from '../data/catalog';
 import { getBackend } from '../api';
 import { idsReady, siteIdOf, uuidOf } from '../data/live';
 
@@ -33,13 +34,18 @@ export function canTryOn(productId: string) {
 }
 
 let loaded = false;
+let rows: TryOnAssetRow[] = [];
+/** Matches the published try-on images to the shop's products. The catalogue can arrive after them
+ * (or change), so this runs again every time the catalogue changes. */
+const remap = () => setManagedAssets(rows.map((row) => ({ siteId: siteIdOf(row.product_id) ?? row.product_id, row })));
 /** Fetches the try-on images published in the admin (one small query); the bundled ones work meanwhile. */
 export function preloadTryOnAssets() {
   if (loaded) return;
   loaded = true;
   void Promise.all([getBackend(), idsReady]).then(async ([b]) => {
-    const rows = await b.listTryOnAssets();
-    setManagedAssets(rows.map((row) => ({ siteId: siteIdOf(row.product_id) ?? row.product_id, row })));
+    rows = await b.listTryOnAssets();
+    remap();
+    subscribeCatalogue(remap);
   }).catch(() => { loaded = false; });
 }
 

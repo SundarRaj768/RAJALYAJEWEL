@@ -59,3 +59,28 @@ test('what the owner typed is never overwritten, and a used-up day says so plain
   await expect(page.getByLabel('Product name')).toHaveValue('My Own Name');
   await expect(page.getByLabel('Description')).toHaveValue(SUGGESTION.description);
 });
+
+test('a photo can be deleted straight from the picker, with a small button on its corner', async ({ page, viewport }) => {
+  test.skip((viewport?.width ?? 1440) < 900, 'admin editor on desktop');
+  await page.goto('/#/admin');
+  await page.getByLabel('Email').fill('owner@demo.aurum');
+  await page.getByLabel('Password').fill('Owner#2026');
+  await page.getByRole('button', { name: 'Sign in' }).click();
+  await expect(page.getByRole('heading', { name: 'Dashboard' })).toBeVisible();
+  await page.goto('/#/admin/products/new');
+  await page.getByRole('button', { name: 'Choose from media library' }).click();
+  // upload two photos so there is something unused to delete
+  const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64');
+  const dialog = page.getByRole('dialog');
+  await dialog.locator('input[type=file]').setInputFiles({ name: 'spare-photo.png', mimeType: 'image/png', buffer: png });
+  await expect(dialog).toHaveCount(0); // picking closes it
+  await page.getByRole('button', { name: 'Choose from media library' }).click();
+  const tiles = page.getByRole('dialog').getByTestId('media-delete');
+  await expect(page.getByRole('dialog').getByRole('button', { name: 'Delete spare-photo' })).toBeVisible();
+  const before = await tiles.count();
+  // the new photo is only on this unsaved form; nothing saved uses it, so it can go
+  await page.getByRole('dialog').getByRole('button', { name: 'Delete spare-photo' }).click();
+  await page.getByRole('button', { name: 'Delete', exact: true }).last().click();
+  await expect(page.getByTestId('toast').filter({ hasText: 'Photo deleted' }).first()).toBeVisible();
+  await expect(tiles).toHaveCount(before - 1);
+});

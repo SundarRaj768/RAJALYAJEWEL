@@ -410,12 +410,14 @@ export class SupabaseBackend implements Backend {
   }
   async deleteMedia(id: string) {
     const row = check(await this.db.from('media_assets').select('url, path').eq('id', id).single()) as { url: string; path: string | null };
-    const [imgs, pls, poses] = await Promise.all([
+    const [imgs, pls, poses, tryon, tryonLeft] = await Promise.all([
       this.db.from('product_images').select('id', { count: 'exact', head: true }).eq('url', row.url),
       this.db.from('jewellery_placements').select('id', { count: 'exact', head: true }).eq('src', row.url),
       this.db.from('model_poses').select('id', { count: 'exact', head: true }).eq('image_url', row.url),
+      this.db.from('tryon_assets').select('id', { count: 'exact', head: true }).eq('image_url', row.url),
+      this.db.from('tryon_assets').select('id', { count: 'exact', head: true }).eq('image_left_url', row.url),
     ]);
-    if ((imgs.count ?? 0) + (pls.count ?? 0) + (poses.count ?? 0) > 0) throw new ApiError('This photo is in use by a product, pose or placement. Remove it there first.', 'conflict');
+    if ((imgs.count ?? 0) + (pls.count ?? 0) + (poses.count ?? 0) + (tryon.count ?? 0) + (tryonLeft.count ?? 0) > 0) throw new ApiError('This photo is in use by a product, try-on, pose or placement. Remove it there first.', 'conflict');
     const r = await this.db.from('media_assets').delete().eq('id', id).select('id');
     if (!check(r)?.length) throw new ApiError('Your role does not allow this', 'forbidden');
     if (row.path) await this.db.storage.from('media').remove([row.path]);

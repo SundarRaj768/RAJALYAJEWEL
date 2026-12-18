@@ -149,3 +149,20 @@ test('she opens dressed: one piece of each kind on a first visit; "Clear" stays 
   await expect(page.getByTestId('dress-frame')).toBeVisible();
   await expect(page.locator('[data-testid="dress-layer"]')).toHaveCount(0);
 });
+
+test('a try-on image published for a piece works even when the saved catalogue was older (or empty)', async ({ page }) => {
+  await page.goto('/?skipintro#/');
+  await page.waitForFunction(() => !!localStorage.getItem('ai-demo-db-v1') && !!localStorage.getItem('ai-catalogue-v2'));
+  await page.evaluate(() => {
+    const db = JSON.parse(localStorage.getItem('ai-demo-db-v1')!);
+    const p = db.products.find((x: { legacy_id: string }) => x.legacy_id === 'bg-kanaka-stack');
+    db.tryonAssets = [{ id: 'late', product_id: p.id, slot: 'bangles', image_url: 'images/preview/p9_bc.webp', image_left_url: null, aspect: 0.53, scale: 1.2, dx: 0, dy: -0.25, rot: 0, status: 'published', notes: '', updated_at: new Date().toISOString() }];
+    localStorage.setItem('ai-demo-db-v1', JSON.stringify(db));
+    // the saved copy of the catalogue is from before the shop had pieces
+    const c = JSON.parse(localStorage.getItem('ai-catalogue-v2')!);
+    c.products = [];
+    localStorage.setItem('ai-catalogue-v2', JSON.stringify(c));
+  });
+  await page.reload();
+  await expect(page.getByTestId('tray-bg-kanaka-stack')).toHaveAttribute('data-wear', 'on-model');
+});

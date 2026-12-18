@@ -49,17 +49,36 @@ export function UploadButton({ kind, onDone, label = 'Upload photos' }: { kind: 
 export function MediaPicker({ open, kind, onClose, onPick }: { open: boolean; kind: MediaKind; onClose: () => void; onPick: (m: MediaAsset) => void }) {
   const api = useApi();
   const { can } = useSession();
+  const toast = useToast();
+  const confirm = useConfirm();
   const list = useLoad(() => (open ? api.listMedia(kind) : Promise.resolve([])), [open, kind]);
+  const canDelete = can('catalogue.delete');
+  async function remove(m: MediaAsset) {
+    if (!(await confirm({ title: 'Delete this photo?', body: 'It is removed from the library and from storage for good. A photo a product or try-on still uses cannot be deleted.', confirm: 'Delete', danger: true }))) return;
+    try {
+      await api.deleteMedia(m.id);
+      toast('ok', 'Photo deleted');
+      list.reload();
+    } catch (e) {
+      toast('error', (e as Error).message);
+    }
+  }
   return (
     <Modal wide open={open} title={`Choose from ${KIND_LABEL[kind].toLowerCase()}`} onClose={onClose} footer={can('catalogue.write') && <UploadButton kind={kind} onDone={(m) => { onPick(m[0]); onClose(); }} label="Upload new" />}>
       {list.loading ? <Skeleton className="h-48" /> : !list.data?.length ? <Empty title="No photos yet">Upload one to start.</Empty> : (
         <ul className="grid grid-cols-3 gap-2 sm:grid-cols-4">
           {list.data.map((m) => (
-            <li key={m.id}>
+            <li key={m.id} className="relative">
               <button type="button" onClick={() => { onPick(m); onClose(); }} className="group block w-full overflow-hidden rounded-xl border border-a-border hover:border-a-accent" title={m.name}>
                 <img src={asset(m.url)} alt={m.alt || m.name} loading="lazy" className={`aspect-square w-full object-contain ${kind === 'jewellery' ? 'bg-[repeating-conic-gradient(#f3e7ec_0_25%,#fff_0_50%)] bg-[length:16px_16px]' : 'bg-a-raised'}`} />
                 <span className="block truncate px-2 py-1 text-left text-[11.5px] text-a-muted group-hover:text-a-text">{m.name}</span>
               </button>
+              {canDelete && (
+                <button type="button" onClick={() => void remove(m)} aria-label={`Delete ${m.name}`} title="Delete this photo" data-testid="media-delete"
+                  className="absolute right-1.5 top-1.5 grid h-8 w-8 place-items-center rounded-full bg-white/90 text-a-danger shadow ring-1 ring-a-border hover:bg-a-danger hover:text-white">
+                  <Trash2 size={14} aria-hidden="true" />
+                </button>
+              )}
             </li>
           ))}
         </ul>
