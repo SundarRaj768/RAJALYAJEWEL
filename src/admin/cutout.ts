@@ -107,7 +107,7 @@ export function oneEarring(img: ImageData): ImageData {
 
 /**
  * Where the piece sits on the model. Sizes are in her face heights (the engine's unit).
- * Necklaces: the two chain ends at the top of the photo go around her neck, about 0.62 face
+ * Necklaces: the two chain ends at the top of the photo go around her neck, about 0.85 face
  * heights apart, starting just above the hollow of the neck; the rest hangs as photographed.
  */
 export function autoFit(slot: TryOnSlot, img: ImageData): Pick<TryOnAssetInput, 'aspect' | 'scale' | 'dx' | 'dy' | 'rot'> {
@@ -119,8 +119,8 @@ export function autoFit(slot: TryOnSlot, img: ImageData): Pick<TryOnAssetInput, 
     let x0 = w, x1 = -1;
     for (let y = 0; y < band; y++) for (let x = 0; x < w; x++) if (d[(y * w + x) * 4 + 3] > 60) { if (x < x0) x0 = x; if (x > x1) x1 = x; }
     const top = x1 > x0 ? (x1 - x0) / w : 1;
-    const scale = Math.min(1.6, Math.max(0.45, 0.62 / Math.max(0.3, top)));
-    return { aspect, scale: Math.round(scale * 1000) / 1000, dx: 0, dy: -0.15, rot: 0 };
+    const scale = Math.min(2, Math.max(0.6, 0.85 / Math.max(0.3, top)));
+    return { aspect, scale: Math.round(scale * 1000) / 1000, dx: 0, dy: -0.1, rot: 0 };
   }
   if (slot === 'earrings') {
     // about 0.22 face heights wide, but never longer than 0.45 face heights

@@ -46,9 +46,9 @@ describe('try-on cut-out from a product photo', async () => {
   it('fits a necklace by its chain ends and keeps an earring short', async () => {
     const { data } = removePlainBackground(await necklaceOnCream()) as { data: ImageData };
     const fit = autoFit('necklace', data);
-    expect(fit.scale).toBeGreaterThan(0.55);
-    expect(fit.scale).toBeLessThan(0.8);
-    expect(fit.dy).toBeCloseTo(-0.15);
+    expect(fit.scale).toBeGreaterThan(0.75);
+    expect(fit.scale).toBeLessThan(1.1);
+    expect(fit.dy).toBeCloseTo(-0.1);
     const long = new ImageData(new Uint8ClampedArray(10 * 40 * 4).fill(255), 10, 40);
     expect(autoFit('earrings', long).scale * 4).toBeLessThanOrEqual(0.46);
   });
