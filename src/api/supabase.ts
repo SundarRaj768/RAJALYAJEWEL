@@ -570,8 +570,8 @@ export class SupabaseBackend implements Backend {
   }
   // ---------------------------------------------------------------- Phase 4.4: cash on delivery and manual UPI
   async getPaymentOptions() {
-    const r = check(await this.db.from('public_checkout_settings').select('cod_enabled, cod_max_order_minor, upi_enabled').single()) as PaymentOptions;
-    return { ...r, cod_max_order_minor: r.cod_max_order_minor == null ? null : Number(r.cod_max_order_minor) };
+    const r = check(await this.db.from('public_checkout_settings').select('cod_enabled, cod_max_order_minor, upi_enabled, min_order_minor').single()) as PaymentOptions;
+    return { ...r, cod_max_order_minor: r.cod_max_order_minor == null ? null : Number(r.cod_max_order_minor), min_order_minor: Number(r.min_order_minor ?? 0) };
   }
   async submitPaymentProof(token: string, reference: string, screenshot: Blob | null) {
     let path: string | null = null;

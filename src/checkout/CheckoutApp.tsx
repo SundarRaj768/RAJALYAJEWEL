@@ -24,6 +24,8 @@ import { OrderPage } from './OrderPage';
 import { InvoicePage } from './InvoicePage';
 
 const rupees = (minor: number) => formatPrice(minor / 100);
+/** The store's minimum order, and how much more the bag needs. */
+const minimumText = (min: number, bag: number) => `The minimum order is ${rupees(min)}. Add ${rupees(Math.max(0, min - bag))} more to place your order.`;
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 const tokenOf = () => /^#\/?order\/([0-9a-f]{48})/.exec(window.location.hash)?.[1] ?? null;
@@ -315,7 +317,7 @@ function Checkout() {
             </div>
             {quoteError && <p role="alert" className="mt-3 text-[13px] text-a-danger">{quoteError}</p>}
             {!quote ? <p role="status" className="mt-4 text-a-muted">Checking prices and stock…</p> : (
-              <Summary quote={quote} onAccept={acceptPrices}
+              <Summary quote={quote} minOrder={payOptions?.min_order_minor ?? 0} onAccept={acceptPrices}
                 onRemove={(siteId) => changeBag(setPieceQuantity(bag, siteId, 0))}
                 onUseAvailable={(siteId, n) => changeBag(setPieceQuantity(bag, siteId, n))}
                 canSetQty={(siteId) => !!standaloneQty(siteId)} />
@@ -350,7 +352,8 @@ function Checkout() {
   );
 }
 
-function Summary({ quote, onAccept, onRemove, onUseAvailable, canSetQty }: {
+function Summary({ quote, minOrder, onAccept, onRemove, onUseAvailable, canSetQty }: {
+  minOrder: number;
   quote: Quote;
   onAccept: () => void;
   onRemove: (siteId: string) => void;
@@ -382,7 +385,7 @@ function Summary({ quote, onAccept, onRemove, onUseAvailable, canSetQty }: {
         </div>
       </dl>
       {quote.problems.filter((p) => p !== 'line_problems').map((p) => (
-        <p key={p} className="mt-2 text-[13px] text-a-muted" data-testid={`problem-${p}`}>{QUOTE_PROBLEM_TEXT[p]}</p>
+        <p key={p} className={`mt-2 text-[13px] ${p === 'below_minimum' ? 'font-medium text-a-warn' : 'text-a-muted'}`} data-testid={`problem-${p}`}>{p === 'below_minimum' && minOrder ? minimumText(minOrder, quote.subtotal_minor - quote.discount_minor) : QUOTE_PROBLEM_TEXT[p]}</p>
       ))}
     </div>
   );
@@ -451,7 +454,7 @@ function PlaceOrder({ quote, placing, onPlace, method }: { quote: Quote | null; 
     <div className="mt-5">
       <Button tone="primary" className="w-full" busy={placing} disabled={!quote.can_checkout} onClick={onPlace} data-testid="place-order">Place order · {rupees(quote.total_minor)}</Button>
       {!quote.can_checkout
-        ? <p className="mt-2 text-[12px] text-a-muted">Fix the items marked above to continue.</p>
+        ? <p className="mt-2 text-[12px] text-a-muted">{quote.problems.length === 1 && quote.problems[0] === 'below_minimum' ? 'Add more to your bag to reach the minimum order.' : 'Fix the items marked above to continue.'}</p>
         : <p className="mt-2 text-[12px] text-a-muted">{method === 'cod'
             ? 'You pay in cash on delivery. Nothing is charged on this page.'
             : 'Next you’ll see how to pay by UPI. Nothing is charged on this page; your pieces are held while you pay.'}</p>}

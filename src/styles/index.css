@@ -364,6 +364,9 @@ select option { color: initial; }
   --j-amethyst: #8a3fe0;
   --j-grad: linear-gradient(120deg, var(--j-ruby) 0%, var(--j-amethyst) 100%);
   --j-grad-cool: linear-gradient(120deg, var(--j-sapphire) 0%, var(--j-amethyst) 100%);
+  /* buttons: deeper, fully saturated gems, so a button always looks ready to press */
+  --j-btn: linear-gradient(120deg, #c4114f 0%, #a1168f 50%, #6427d1 100%);
+  --j-btn-cool: linear-gradient(120deg, #1f44c4 0%, #5b2bd6 100%);
   --j-grad-fresh: linear-gradient(120deg, var(--j-emerald) 0%, var(--j-teal) 100%);
   --j-rainbow: linear-gradient(90deg, var(--j-ruby), var(--j-saffron), var(--j-emerald), var(--j-teal), var(--j-sapphire), var(--j-amethyst), var(--j-ruby));
 }
@@ -404,11 +407,14 @@ body {
     position: relative;
     isolation: isolate;
     overflow: hidden;
-    background: var(--j-grad);
+    background: var(--j-btn);
     background-size: 160% 100%;
     background-position: 0% 50%;
     color: #fff;
-    box-shadow: 0 10px 24px -12px color-mix(in srgb, var(--j-ruby) 80%, transparent);
+    font-weight: 700;
+    letter-spacing: 0.03em;
+    text-shadow: 0 1px 1px rgb(0 0 0 / 0.18);
+    box-shadow: 0 12px 26px -10px rgb(196 17 79 / 0.65), inset 0 1px 0 rgb(255 255 255 / 0.25);
     transition: transform 250ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 250ms ease, background-position 500ms ease;
   }
   .btn-gold::after {
@@ -421,7 +427,7 @@ body {
     transition: transform 750ms cubic-bezier(0.22, 1, 0.36, 1);
   }
   .btn-gold:hover:not(:disabled) {
-    background: var(--j-grad);
+    background: var(--j-btn);
     background-size: 160% 100%;
     background-position: 100% 50%;
     transform: translateY(-2px);
@@ -429,7 +435,7 @@ body {
   }
   .btn-gold:hover:not(:disabled)::after { transform: translateX(130%); }
   .btn-gold:active:not(:disabled) { transform: translateY(0) scale(0.97); }
-  .btn-cool { background: var(--j-grad-cool) !important; background-size: 160% 100% !important; box-shadow: 0 10px 24px -12px color-mix(in srgb, var(--j-sapphire) 80%, transparent); }
+  .btn-cool { background: var(--j-btn-cool) !important; background-size: 160% 100% !important; box-shadow: 0 10px 24px -12px color-mix(in srgb, var(--j-sapphire) 80%, transparent); }
   .btn-cool:hover:not(:disabled) { background-position: 100% 50% !important; }
 
   .nav-link::after { height: 2px; border-radius: 2px; background: var(--j-rainbow); }
@@ -517,8 +523,9 @@ body {
   /* admin buttons */
   .a-btn-primary {
     position: relative; isolation: isolate; overflow: hidden;
-    background: var(--j-grad); background-size: 160% 100%; color: #fff;
-    box-shadow: 0 10px 22px -12px var(--j-ruby);
+    background: var(--j-btn); background-size: 160% 100%; color: #fff; font-weight: 700; letter-spacing: 0.02em;
+    text-shadow: 0 1px 1px rgb(0 0 0 / 0.18);
+    box-shadow: 0 12px 24px -10px rgb(196 17 79 / 0.6), inset 0 1px 0 rgb(255 255 255 / 0.25);
     transition: transform 250ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 250ms ease, background-position 500ms ease;
   }
   .a-btn-primary::after {
@@ -535,3 +542,6 @@ body {
   .jewel-card:hover, .gem-chip:hover, .btn-gold:hover:not(:disabled), .a-btn-primary:hover:not(:disabled), .admin-root a.a-card:hover { transform: none; }
   .jewel-blobs span, .text-jewel, .rainbow-line { animation: none; }
 }
+
+/* a disabled main button: grey, so the vivid colour always means "ready to press" */
+.btn-gold:disabled, .a-btn-primary:disabled { background: #d9d2d8 !important; color: #6f5f69 !important; text-shadow: none; box-shadow: none; opacity: 1 !important; }

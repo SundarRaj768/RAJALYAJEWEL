@@ -1107,7 +1107,7 @@ export class DemoBackend implements Backend {
   // ---------------------------------------------------------------- Phase 4.4: cash on delivery and manual UPI (same rules as the SQL functions)
   async getPaymentOptions(): Promise<PaymentOptions> {
     const s = { ...DEFAULT_CHECKOUT, ...load().checkout };
-    return delay({ cod_enabled: s.cod_enabled, cod_max_order_minor: s.cod_max_order_minor, upi_enabled: s.upi_enabled && !!s.upi_id });
+    return delay({ cod_enabled: s.cod_enabled, cod_max_order_minor: s.cod_max_order_minor, upi_enabled: s.upi_enabled && !!s.upi_id, min_order_minor: s.min_order_minor });
   }
   async submitPaymentProof(token: string, reference: string, screenshot: Blob | null) {
     const db = load();

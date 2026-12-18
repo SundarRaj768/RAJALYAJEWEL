@@ -78,7 +78,7 @@ export interface PlaceOrderInput {
   coupon_code?: string | null;
 }
 export type PlaceOrderRefusal = 'quote' | 'total_changed' | 'stock_changed' | 'invalid' | 'too_many_pending' | 'payment' | 'coupon';
-export interface PaymentOptions { cod_enabled: boolean; cod_max_order_minor: number | null; upi_enabled: boolean }
+export interface PaymentOptions { cod_enabled: boolean; cod_max_order_minor: number | null; upi_enabled: boolean; /** the store's smallest order (paise); 0 = none */ min_order_minor?: number }
 export type PlaceOrderResult =
   | { ok: true; order_number: string; token: string }
   | { ok: false; reason: PlaceOrderRefusal; message: string; quote?: Quote; fields?: Record<string, string> };
