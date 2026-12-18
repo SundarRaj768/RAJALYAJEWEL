@@ -191,7 +191,7 @@ function Editor({ product, slot: startSlot, row, onClose, onSaved }: { product: 
         <Button tone="primary" busy={busy === 'Publishing…'} disabled={!a.image_url} onClick={() => save('published')}>Publish</Button>
       </>}>
       <div className="grid gap-4 md:grid-cols-[1fr_280px]" data-testid="tryon-editor">
-        <Preview a={a} productId={product.id} />
+        <Preview a={a} productId={product.id} onPlace={set} />
         <div className="grid content-start gap-3">
           <Select label="Kind" value={a.slot} onChange={(e) => set({ slot: e.target.value as TryOnSlot, ...defaultPlacement(e.target.value as TryOnSlot, a.aspect) })}>
             {KINDS.map((k) => <option key={k.slot} value={k.slot}>{k.label}</option>)}
@@ -203,7 +203,7 @@ function Editor({ product, slot: startSlot, row, onClose, onSaved }: { product: 
             {errors.image_url && <p className="text-[12.5px] text-a-danger">{errors.image_url}</p>}
             {warn && <p className="mt-1 text-[12.5px] text-a-warn" role="alert">{warn}</p>}
           </div>
-          {slider('Size', 'scale', a.slot === 'ring' || a.slot === 'bracelet' || a.slot === 'bangles' ? 0.3 : 0.05, a.slot === 'ring' || a.slot === 'bracelet' || a.slot === 'bangles' ? 4 : 2, 0.005)}
+          {slider('Size', 'scale', ...sizeRange(a.slot), 0.005)}
           {slider('Left / right', 'dx', -1.5, 1.5, 0.005)}
           {slider('Up / down', 'dy', -1.5, 1.5, 0.005)}
           {slider('Rotate', 'rot', -3.14, 3.14, 0.01)}
@@ -215,11 +215,25 @@ function Editor({ product, slot: startSlot, row, onClose, onSaved }: { product: 
   );
 }
 
-/** The brand model wearing the piece as it is being placed. */
-function Preview({ a, productId }: { a: TryOnAssetInput; productId: string }) {
+type Place = Pick<TryOnAssetInput, 'scale' | 'dx' | 'dy' | 'rot'>;
+const sizeRange = (slot: TryOnSlot): [number, number] => (slot === 'ring' || slot === 'bracelet' || slot === 'bangles' ? [0.3, 4] : [0.05, 2]);
+const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
+const r3 = (v: number) => Math.round(v * 1000) / 1000;
+
+/**
+ * The model wearing the piece as it is being placed. The piece is moved by dragging it with a
+ * finger or the mouse, sized and turned with two fingers (or the mouse wheel and the buttons
+ * below), and nudged with the arrow keys. "Close up" shows just the face and neck (or the hand).
+ */
+function Preview({ a, productId, onPlace }: { a: TryOnAssetInput; productId: string; onPlace: (p: Partial<Place>) => void }) {
   const ref = useRef<HTMLCanvasElement>(null);
   const [base, setBase] = useState<HTMLImageElement | null>(null);
   const [img, setImg] = useState<HTMLImageElement | null>(null);
+  const [close, setClose] = useState(true);
+  // the latest placement, updated at once so quick drags never lose a step between renders
+  const live = useRef(a);
+  useEffect(() => { live.current = a; }, [a]);
+  const place = (p: Partial<Place>) => { live.current = { ...live.current, ...p }; onPlace(p); };
   useEffect(() => { const i = new Image(); i.onload = () => setBase(i); i.src = assetUrl(preview.image); }, []);
   useEffect(() => {
     if (!a.image_url) { setImg(null); return; }
@@ -228,17 +242,104 @@ function Preview({ a, productId }: { a: TryOnAssetInput; productId: string }) {
     i.onload = () => setImg(i);
     i.src = assetUrl(a.image_url);
   }, [a.image_url]);
+
+  const bw = base?.naturalWidth ?? BRAND_CALIBRATION.width, bh = base?.naturalHeight ?? BRAND_CALIBRATION.height;
+  const frame = useMemo(() => brandFrameForEditing(bw / BRAND_CALIBRATION.width, bh / BRAND_CALIBRATION.height), [bw, bh]);
+  const opsFor = (p: TryOnAssetInput) => layout([{ asset: rowToAsset(p, productId), adjust: NO_ADJUST }], frame);
+
+  // the part of the photo shown: around her neck and face, or her hand, when close up
+  const view = useMemo(() => {
+    if (!close) return { x: 0, y: 0, w: bw, h: bh };
+    const fh = frame.face?.faceHeight ?? bh / 4;
+    const hand = a.slot === 'ring' || a.slot === 'bracelet' || a.slot === 'bangles';
+    const c = hand && frame.hands[0] ? frame.hands[0].wrist : frame.neck ?? { x: bw / 2, y: bh / 2 };
+    const w = Math.min(bw, fh * (hand ? 1.8 : 2.6)), h = Math.min(bh, w * 1.15);
+    const cy = hand ? c.y - h * 0.25 : c.y - h * 0.22;
+    return { x: clamp(c.x - w / 2, 0, bw - w), y: clamp(cy - h / 2 + h * 0.1, 0, bh - h), w, h };
+  }, [close, bw, bh, frame, a.slot]);
+
   useEffect(() => {
     const c = ref.current;
     if (!c || !base) return;
-    const w = base.naturalWidth, h = base.naturalHeight;
-    c.width = w; c.height = h;
+    c.width = Math.round(view.w); c.height = Math.round(view.h);
     const x = c.getContext('2d')!;
+    x.setTransform(1, 0, 0, 1, -view.x, -view.y);
     x.drawImage(base, 0, 0);
     if (!img) return;
-    const frame = brandFrameForEditing(w / BRAND_CALIBRATION.width, h / BRAND_CALIBRATION.height);
     const asset = rowToAsset(a, productId);
     draw(x, layout([{ asset, adjust: NO_ADJUST }], frame), new Map([[asset.src, img]]));
-  }, [base, img, a, productId]);
-  return <canvas ref={ref} className="w-full rounded-2xl bg-a-surface" aria-label="Preview on the brand model" data-testid="tryon-preview" />;
+  }, [base, img, a, productId, frame, view]);
+
+  // how the piece's top-centre moves on the photo for a small change of dx or dy (works for every kind)
+  function move(px: number, py: number) {
+    const p = live.current;
+    const o = opsFor(p)[0], ox = opsFor({ ...p, dx: p.dx + 0.05 })[0], oy = opsFor({ ...p, dy: p.dy + 0.05 })[0];
+    if (!o || !ox || !oy) return;
+    const a11 = (ox.x - o.x) / 0.05, a21 = (ox.y - o.y) / 0.05, a12 = (oy.x - o.x) / 0.05, a22 = (oy.y - o.y) / 0.05;
+    const det = a11 * a22 - a12 * a21;
+    if (Math.abs(det) < 1e-6) return;
+    const ddx = (a22 * px - a12 * py) / det, ddy = (-a21 * px + a11 * py) / det;
+    place({ dx: r3(clamp(p.dx + ddx, -1.5, 1.5)), dy: r3(clamp(p.dy + ddy, -1.5, 1.5)) });
+  }
+  const resize = (k: number) => { const p = live.current; const [lo, hi] = sizeRange(p.slot); place({ scale: r3(clamp(p.scale * k, lo, hi)) }); };
+  const turn = (d: number) => { const p = live.current; place({ rot: r3(clamp(p.rot + d, -3.14, 3.14)) }); };
+
+  // pointers: one moves the piece, two size and turn it
+  const pts = useRef(new Map<number, { x: number; y: number }>());
+  const pinch = useRef<{ d: number; ang: number; scale: number; rot: number } | null>(null);
+  const toPhoto = (e: React.PointerEvent | React.WheelEvent) => {
+    const r = ref.current!.getBoundingClientRect();
+    return { x: ((e.clientX - r.left) / r.width) * view.w, y: ((e.clientY - r.top) / r.height) * view.h };
+  };
+  const two = () => { const [p, q] = [...pts.current.values()]; return { d: Math.hypot(q.x - p.x, q.y - p.y), ang: Math.atan2(q.y - p.y, q.x - p.x) }; };
+  function down(e: React.PointerEvent) {
+    if (!img) return;
+    ref.current!.setPointerCapture(e.pointerId);
+    pts.current.set(e.pointerId, toPhoto(e));
+    if (pts.current.size === 2) { const t = two(); pinch.current = { ...t, scale: live.current.scale, rot: live.current.rot }; }
+  }
+  function moved(e: React.PointerEvent) {
+    const prev = pts.current.get(e.pointerId);
+    if (!prev) return;
+    const now = toPhoto(e);
+    pts.current.set(e.pointerId, now);
+    if (pts.current.size === 1) move(now.x - prev.x, now.y - prev.y);
+    else if (pts.current.size === 2 && pinch.current) {
+      const t = two(), s0 = pinch.current;
+      const [lo, hi] = sizeRange(live.current.slot);
+      place({ scale: r3(clamp(s0.scale * (t.d / Math.max(1, s0.d)), lo, hi)), rot: r3(clamp(s0.rot + (t.ang - s0.ang), -3.14, 3.14)) });
+    }
+  }
+  function up(e: React.PointerEvent) {
+    pts.current.delete(e.pointerId);
+    if (pts.current.size < 2) pinch.current = null;
+  }
+  function key(e: React.KeyboardEvent) {
+    const step = (e.shiftKey ? 10 : 2) * (view.w / 300);
+    const k: Record<string, () => void> = {
+      ArrowLeft: () => move(-step, 0), ArrowRight: () => move(step, 0), ArrowUp: () => move(0, -step), ArrowDown: () => move(0, step),
+      '+': () => resize(1.03), '=': () => resize(1.03), '-': () => resize(1 / 1.03),
+    };
+    if (k[e.key]) { e.preventDefault(); k[e.key](); }
+  }
+  const btn = 'grid h-10 min-w-10 place-items-center rounded-full border border-a-border px-3 text-[13px] hover:border-a-accent disabled:opacity-40';
+  return (
+    <div className="grid content-start gap-2">
+      <canvas ref={ref} tabIndex={0} onPointerDown={down} onPointerMove={moved} onPointerUp={up} onPointerCancel={up} onKeyDown={key}
+        onWheel={(e) => { if (img) resize(e.deltaY < 0 ? 1.04 : 1 / 1.04); }}
+        className={`w-full touch-none rounded-2xl bg-a-surface outline-none focus-visible:ring-2 focus-visible:ring-a-accent ${img ? 'cursor-grab active:cursor-grabbing' : ''}`}
+        aria-label="Preview on the model. Drag the piece to move it; two fingers or the mouse wheel make it bigger or smaller; arrow keys nudge it." data-testid="tryon-preview" />
+      <div className="flex flex-wrap items-center justify-center gap-1.5" data-testid="tryon-handles">
+        <button type="button" className={btn} disabled={!img} onClick={() => resize(1 / 1.05)} aria-label="Smaller">−</button>
+        <span className="text-[12px] text-a-muted">Size</span>
+        <button type="button" className={btn} disabled={!img} onClick={() => resize(1.05)} aria-label="Bigger">+</button>
+        <span className="mx-1 h-6 w-px bg-a-border" />
+        <button type="button" className={btn} disabled={!img} onClick={() => turn(-0.05)} aria-label="Turn left">⟲</button>
+        <button type="button" className={btn} disabled={!img} onClick={() => turn(0.05)} aria-label="Turn right">⟳</button>
+        <span className="mx-1 h-6 w-px bg-a-border" />
+        <button type="button" className={btn} onClick={() => setClose((v) => !v)} aria-pressed={close}>{close ? 'Full photo' : 'Close up'}</button>
+      </div>
+      <p className="text-center text-[11.5px] text-a-muted">{img ? 'Drag the piece to move it. Two fingers (or the mouse wheel) change its size and turn it.' : 'Upload the piece to place it on her.'}</p>
+    </div>
+  );
 }

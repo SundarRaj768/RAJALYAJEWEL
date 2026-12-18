@@ -40,3 +40,39 @@ test('saving a new product with its photo makes the try-on image by itself, and 
   await expect(page.getByTestId('dress-layer').first()).toBeVisible();
   if (process.env.SHOT) { await page.waitForTimeout(1500); await page.getByTestId('dress-frame').screenshot({ path: process.env.SHOT }); }
 });
+
+test('in Try-On Assets the piece is moved by dragging it and sized with the buttons', async ({ page, viewport }) => {
+  test.skip((viewport?.width ?? 1440) < 900, 'admin editor on desktop');
+  test.setTimeout(60_000);
+  await page.route('**/api/describe', (r) => r.fulfill({ status: 404, body: '' }));
+  await page.goto('/#/admin');
+  await page.getByLabel('Email').fill('owner@demo.aurum');
+  await page.getByLabel('Password').fill('Owner#2026');
+  await page.getByRole('button', { name: 'Sign in' }).click();
+  await expect(page.getByRole('heading', { name: 'Dashboard' })).toBeVisible();
+  await page.goto('/#/admin/products/new');
+  await page.getByTestId('upload-product').setInputFiles({ name: 'drag-necklace.jpg', mimeType: 'image/jpeg', buffer: await photo() });
+  await page.getByLabel('Product name').fill('Drag Test Necklace');
+  await page.getByLabel('Category').selectOption({ label: 'Necklaces' });
+  await page.getByLabel('Selling price (₹)').fill('900');
+  await page.getByRole('button', { name: 'Create product' }).click();
+  await expect(page.getByTestId('toast').filter({ hasText: 'Try-on ready' }).first()).toBeVisible({ timeout: 20_000 });
+  await page.getByRole('link', { name: 'Try-On Assets' }).click();
+  await page.getByTestId('tryon-readiness').getByRole('button', { name: /Necklaces/ }).click();
+  await page.getByTestId('tryon-table').getByRole('row').filter({ hasText: 'Drag Test Necklace' }).getByRole('button', { name: 'Edit' }).click();
+
+  const across = page.getByLabel('Left / right'), upDown = page.getByLabel('Up / down'), size = page.getByLabel('Size', { exact: true });
+  const [x0, y0, s0] = [Number(await across.inputValue()), Number(await upDown.inputValue()), Number(await size.inputValue())];
+  const box = (await page.getByTestId('tryon-preview').boundingBox())!;
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await page.mouse.down();
+  for (let i = 1; i <= 5; i++) await page.mouse.move(box.x + box.width / 2 + i * 8, box.y + box.height / 2 + i * 6);
+  await page.mouse.up();
+  await expect.poll(async () => Number(await across.inputValue())).toBeGreaterThan(x0 + 0.05);
+  await expect.poll(async () => Number(await upDown.inputValue())).toBeGreaterThan(y0 + 0.03);
+  await page.getByRole('button', { name: 'Bigger' }).click();
+  await expect.poll(async () => Number(await size.inputValue())).toBeGreaterThan(s0);
+  await page.getByRole('button', { name: 'Full photo' }).click();
+  await expect(page.getByRole('button', { name: 'Close up' })).toBeVisible();
+});
+
