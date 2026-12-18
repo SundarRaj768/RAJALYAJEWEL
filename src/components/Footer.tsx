@@ -1,3 +1,4 @@
+import { TRYON } from '../config/features';
 import { Mail, MapPin, MessageCircle, Phone } from 'lucide-react';
 import { chatLink, storeWhatsApp } from '../domain/whatsapp';
 import { InstallApp } from '../pwa/InstallApp';
@@ -68,7 +69,7 @@ export function Footer() {
           <h2 className="text-[12px] tracking-[0.22em] text-champagne uppercase">Explore</h2>
           <ul className="mt-4 space-y-1">
             {[
-              ['#showroom', 'Showroom'],
+              ['#showroom', TRYON ? 'Showroom' : 'Shop'],
               ['#signature', 'Signature'],
               ['#bridal', 'Bridal'],
               ['#new-arrivals', 'New Arrivals'],

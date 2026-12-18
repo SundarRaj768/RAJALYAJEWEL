@@ -40,6 +40,10 @@ export interface Product {
   stockQty: number;
   dimensions: string;
   care: string;
+  /** plating / finish, weight and size, when the shop has filled them in */
+  plating?: string;
+  weightGrams?: number | null;
+  size?: string;
   /** IDs of pieces designed to be worn with this one */
   matching: string[];
   /** model slots this piece occupies when previewed */

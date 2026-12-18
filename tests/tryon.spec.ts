@@ -1,5 +1,8 @@
 import { existsSync } from 'node:fs';
 import { expect, test } from '@playwright/test';
+import { TRYON_ON, TRYON_OFF_REASON } from './helpers/features.ts';
+
+test.skip(!TRYON_ON, TRYON_OFF_REASON);
 
 /**
  * Phase 5.1: Virtual Try-On for earrings on the brand model, an uploaded photo (real face model running in the

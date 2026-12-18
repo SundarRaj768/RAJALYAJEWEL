@@ -1,4 +1,5 @@
 import { expect, test, devices } from '@playwright/test';
+import { TRYON_ON, TRYON_OFF_REASON } from './helpers/features.ts';
 
 /** Installable app: manifest and icons, the worker (fast reopen + offline), and the install button. */
 test.beforeEach(async ({ page }) => {
@@ -105,6 +106,7 @@ test('the installed app plays the door opening on every launch, but not on a rel
 });
 
 test('phones: nothing covers the model in the arch; the tools sit under the room', async ({ page, viewport }) => {
+  test.skip(!TRYON_ON, TRYON_OFF_REASON);
   test.skip((viewport?.width ?? 1440) >= 900, 'phone layout');
   await page.addInitScript(() => sessionStorage.setItem('ai-showroom-view', 'room'));
   await page.goto('/?skipintro#/');

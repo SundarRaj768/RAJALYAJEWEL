@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
+import { TRYON_ON, TRYON_OFF_REASON } from './helpers/features.ts';
 
 /** Phase 3 Part B admin flows against the in-browser demo backend. */
 test.skip(({ viewport }) => (viewport?.width ?? 1440) < 1000, 'admin flows run on desktop');
@@ -77,6 +78,7 @@ test('media library: upload, describe, protected delete', async ({ page }) => {
 });
 
 test('models: a pose goes live only after permission is recorded, and the site follows the studio', async ({ page }) => {
+  test.skip(!TRYON_ON, TRYON_OFF_REASON);
   const errors = watchErrors(page);
   await signIn(page, 'owner');
   await page.getByRole('link', { name: 'Brand models' }).click();
@@ -98,6 +100,7 @@ test('models: a pose goes live only after permission is recorded, and the site f
 });
 
 test('Placement Studio: edit a piece as a draft, then publish it to the website', async ({ page }) => {
+  test.skip(!TRYON_ON, TRYON_OFF_REASON);
   const errors = watchErrors(page);
   await signIn(page, 'owner');
   // make the studio model live first
@@ -192,6 +195,7 @@ test('CSV: a bad row blocks the whole import; a clean file imports', async ({ pa
 });
 
 test('viewer cannot upload, place or publish', async ({ page }) => {
+  test.skip(!TRYON_ON, TRYON_OFF_REASON);
   await signIn(page, 'viewer');
   await page.getByRole('link', { name: 'Media library' }).click();
   await expect(page.getByRole('button', { name: /Upload/ })).toHaveCount(0);
@@ -211,6 +215,7 @@ test('staff can change their own password', async ({ page }) => {
 });
 
 test('models: the face in a pose photo is found in the browser so the website can frame it', async ({ page, viewport }) => {
+  test.skip(!TRYON_ON, TRYON_OFF_REASON);
   test.skip((viewport?.width ?? 1440) < 1000, 'model loading once is enough');
   test.setTimeout(120_000);
   await signIn(page, 'owner');

@@ -1,4 +1,5 @@
 import { useRef } from 'react';
+import { TRYON } from '../../config/features';
 import { newArrivals } from '../../data/catalog';
 import { useShowroom } from '../../state/ShowroomContext';
 import { useScrollEffects } from '../../animations/useScrollEffects';
@@ -27,7 +28,7 @@ export function NewArrivals() {
             onClick={() => visitCategory('new-arrivals')}
             className="min-h-11 rounded-full border border-ink/25 px-6 text-[13px] font-medium text-ink hover:border-gold"
           >
-            View in the showroom
+            {TRYON ? 'View in the showroom' : 'View all'}
           </button>
         </div>
         <ul className="mt-12 grid gap-x-6 gap-y-12 sm:grid-cols-2 lg:grid-cols-3">

@@ -1,4 +1,5 @@
 import { ArrowRight } from 'lucide-react';
+import { TRYON } from '../../config/features';
 import { useRef } from 'react';
 import { productsFor } from '../../data/catalog';
 import { useShowroom } from '../../state/ShowroomContext';
@@ -27,7 +28,7 @@ export function Bridal() {
             saree, your neckline and your family’s traditions.
           </p>
           <button type="button" data-reveal="0.2" onClick={() => visitCategory('bridal')} className="btn-gold mt-8 min-h-12 px-7">
-            See bridal sets in the showroom <ArrowRight size={16} aria-hidden="true" />
+            {TRYON ? 'See bridal sets in the showroom' : 'Shop bridal sets'} <ArrowRight size={16} aria-hidden="true" />
           </button>
         </div>
 

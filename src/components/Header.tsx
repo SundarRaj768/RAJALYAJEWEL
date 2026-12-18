@@ -7,10 +7,10 @@ import { brand } from '../config/brand';
 import { useStore } from '../state/StoreContext';
 import { asset } from '../utils/format';
 import { useSiteSettings } from '../state/siteSettings';
+import { TRYON } from '../config/features';
 
 const LINKS = [
-  { href: '#showroom', label: 'Showroom' },
-  { href: '#studio', label: 'Build Your Look' },
+  ...(TRYON ? [{ href: '#showroom', label: 'Showroom' }, { href: '#studio', label: 'Build Your Look' }] : [{ href: '#showroom', label: 'Shop' }]),
   { href: '#collections', label: 'Collections' },
   { href: '#signature', label: 'Signature' },
   { href: '#bridal', label: 'Bridal' },

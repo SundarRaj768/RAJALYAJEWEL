@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
+import { TRYON_ON, TRYON_OFF_REASON } from './helpers/features.ts';
 
 const SHOTS = 'screenshots';
 
@@ -32,8 +33,8 @@ test.describe('Entry animation', () => {
     await page.waitForTimeout(1200);
     await page.screenshot({ path: `${SHOTS}/${info.project.name}-02-intro-doors.png` });
     await expect(intro).toBeHidden({ timeout: 6000 });
-    // the first screen: the model and the jewellery tray
-    await expect(page.getByTestId('dress-stage')).toBeVisible();
+    // the first screen: the model and the jewellery tray (or the shop grid when try-on is off)
+    await expect(page.getByTestId(TRYON_ON ? 'dress-stage' : 'shop-grid')).toBeVisible();
     await page.waitForTimeout(1500);
     await page.screenshot({ path: `${SHOTS}/${info.project.name}-03-showroom.png` });
 
@@ -56,6 +57,7 @@ test.describe('Showroom', () => {
   });
 
   test('every category focuses its display and updates the products', async ({ page }, info) => {
+    test.skip(!TRYON_ON, TRYON_OFF_REASON); // covered by shop.spec.ts
     const errors = watchErrors(page);
     await page.goto('/');
     const names = ['Necklaces', 'Earrings', 'Bangles', 'Rings', 'Bracelets', 'Bridal', 'New Arrivals'];
@@ -95,6 +97,7 @@ test.describe('Showroom', () => {
   });
 
   test('shopping bag: add, update quantity, remove and persist', async ({ page }, info) => {
+    test.skip(!TRYON_ON, TRYON_OFF_REASON); // covered by shop.spec.ts
     const errors = watchErrors(page);
     await page.goto('/');
     await chooseCategory(page, 'Rings');
@@ -135,7 +138,7 @@ test.describe('Showroom', () => {
     await page.mouse.wheel(0, 60);
     await page.locator('#new-arrivals').scrollIntoViewIfNeeded();
     await page.waitForTimeout(1200);
-    const card = page.getByTestId('product-card').first();
+    const card = page.locator('#new-arrivals').getByTestId('product-card').first();
     await card.hover();
     await card.getByRole('button', { name: 'View Details' }).click();
     const detail = page.getByTestId('product-detail');
@@ -148,6 +151,7 @@ test.describe('Showroom', () => {
   });
 
   test('favourites are saved', async ({ page }) => {
+    test.skip(!TRYON_ON, TRYON_OFF_REASON); // covered by shop.spec.ts
     await page.goto('/');
     await chooseCategory(page, 'Earrings');
     await page.waitForTimeout(isPhoneLayout(page) ? 300 : 1500);
@@ -161,7 +165,7 @@ test.describe('Showroom', () => {
     const errors = watchErrors(page);
     await page.goto('/');
     await page.mouse.wheel(0, 60);
-    const ids = ['studio', 'collections', 'signature', 'bridal', 'new-arrivals', 'story'];
+    const ids = [...(TRYON_ON ? ['studio'] : []), 'collections', 'signature', 'bridal', 'new-arrivals', 'story'];
     for (const id of ids) {
       await page.locator(`#${id}`).scrollIntoViewIfNeeded();
       await page.mouse.wheel(0, 200);

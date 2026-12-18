@@ -1,4 +1,7 @@
 import { expect, test } from '@playwright/test';
+import { TRYON_ON, TRYON_OFF_REASON } from './helpers/features.ts';
+
+test.skip(!TRYON_ON, TRYON_OFF_REASON);
 
 test('the showroom dresses a standing model, and the next visit shows the other one', async ({ page }) => {
   await page.addInitScript(() => localStorage.setItem('ai-standing', '1'));

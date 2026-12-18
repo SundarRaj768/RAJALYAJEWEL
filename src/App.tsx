@@ -12,6 +12,7 @@ import { useCatalogueVersion } from './data/useCatalogue';
 import { backendMode } from './api';
 import { useSiteSettings } from './state/siteSettings';
 import { closeTryOn, isTryOn, preloadTryOnAssets, tryOnParams } from './tryon/route';
+import { TRYON } from './config/features';
 
 const INTRO_KEY = 'ai-intro-seen';
 // Virtual Try-On: its own bundle; the AI models load only when the shopper starts it
@@ -51,10 +52,10 @@ export default function App() {
     if (u.searchParams.get('source') === 'app') { u.searchParams.delete('source'); window.history.replaceState(window.history.state, '', u.pathname + u.search + u.hash); }
   }, []);
   const [revealed, setRevealed] = useState(() => !showIntro);
-  const [tryOn, setTryOn] = useState(isTryOn);
-  useEffect(preloadTryOnAssets, []);
+  const [tryOn, setTryOn] = useState(() => TRYON && isTryOn());
+  useEffect(() => { if (TRYON) preloadTryOnAssets(); }, []);
   useEffect(() => {
-    const on = () => setTryOn(isTryOn());
+    const on = () => setTryOn(TRYON && isTryOn());
     window.addEventListener('hashchange', on);
     return () => window.removeEventListener('hashchange', on);
   }, []);

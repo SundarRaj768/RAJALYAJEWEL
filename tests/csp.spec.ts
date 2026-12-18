@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { expect, test } from '@playwright/test';
+import { TRYON_ON } from './helpers/features.ts';
 
 /**
  * Phase 4.8: the Content-Security-Policy in public/_headers (served by Cloudflare) allows exactly the inline startup
@@ -24,13 +25,13 @@ test('main pages work under the policy', async ({ page, viewport }) => {
     await route.fulfill({ response: res, headers: { ...res.headers(), 'content-security-policy': csp.replace('upgrade-insecure-requests', '') } });
   });
   await page.addInitScript(() => sessionStorage.setItem('ai-intro-seen', '1'));
-  for (const url of ['/?intro#/', '/?skipintro#/', '/?skipintro#/product/er-tara-drops', '/?skipintro#/studio', '/#/checkout', '/#/account', '/#/admin']) {
+  for (const url of ['/?intro#/', '/?skipintro#/', '/?skipintro#/product/er-tara-drops', ...(TRYON_ON ? ['/?skipintro#/studio'] : []), '/#/checkout', '/#/account', '/#/admin']) {
     await page.goto(url);
     await page.waitForTimeout(1500);
   }
   // the try-on models (WebAssembly, model files, camera-free photo mode) run under the policy
-  await page.goto('/?skipintro#/try-on?p=er-kamala-jhumka');
-  await page.getByTestId('try-on-file').setInputFiles('public/images/looks/sapphire-silk.webp');
-  await expect(page.getByTestId('try-on-canvas')).toHaveAttribute('data-tracked', 'face', { timeout: 90_000 });
+  if (TRYON_ON) await page.goto('/?skipintro#/try-on?p=er-kamala-jhumka');
+  if (TRYON_ON) await page.getByTestId('try-on-file').setInputFiles('public/images/looks/sapphire-silk.webp');
+  if (TRYON_ON) await expect(page.getByTestId('try-on-canvas')).toHaveAttribute('data-tracked', 'face', { timeout: 90_000 });
   expect(blocked).toEqual([]);
 });

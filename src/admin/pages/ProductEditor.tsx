@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { TRYON } from '../../config/features';
 import type { FormEvent } from 'react';
 import { ArrowLeft, Copy, ExternalLink, ImagePlus, Sparkles, Trash2 } from 'lucide-react';
 import { ApiError } from '../../api';
@@ -241,7 +242,7 @@ export default function ProductEditor({ id }: { id: string }) {
     const slug = cats.data?.find((c) => c.id === input.category_id)?.slug ?? '';
     const slot = slotFor(slug);
     const main = input.images.find((i) => i.kind === 'main');
-    if (!slot || !main || !can('catalogue.write')) return;
+    if (!TRYON || !slot || !main || !can('catalogue.write')) return;
     try {
       const have = await api.listTryOnAssets(true);
       // one the owner placed by hand is never touched; an older automatic one is made again
@@ -466,7 +467,7 @@ export default function ProductEditor({ id }: { id: string }) {
             ) : <p className="text-[13px] text-a-muted">No collections yet.</p>}
           </Card>
 
-          {p && (
+          {p && TRYON && (
             <Card title="Model preview">
               <p className="text-[13px] text-a-muted">{p.has_model_preview ? 'This piece has a placement on the brand model.' : 'No model photo yet. Add one in Placement Studio, or publish a try-on image in Try-On Assets so the showroom model can wear it.'}</p>
             </Card>

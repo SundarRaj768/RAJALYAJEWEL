@@ -4,13 +4,51 @@ import { useRef } from 'react';
 import type { PointerEvent } from 'react';
 import { categoryName, stockLabel } from '../data/catalog';
 import { useShowroom } from '../state/ShowroomContext';
-import { asset, formatPrice } from '../utils/format';
+import { asset } from '../utils/format';
 import { FavouriteButton } from './ProductActions';
 import { useStore } from '../state/StoreContext';
 import type { Product } from '../types';
+import { PriceLine } from './PriceLine';
+
+/** A plain shop card (the first screen's grid): the photo opens the piece, the button adds it to the bag. */
+function CompactCard({ product, priority }: { product: Product; priority: boolean }) {
+  const { openDetail } = useShowroom();
+  const { add } = useStore();
+  const imgRef = useRef<HTMLImageElement>(null);
+  const out = product.stock === 'out_of_stock';
+  return (
+    <article className="group flex h-full flex-col" data-testid="product-card">
+      <div className="relative overflow-hidden rounded-2xl border border-ink/10 bg-white">
+        <button type="button" onClick={() => openDetail(product.id)} className="block w-full" aria-label={`View ${product.name}`}>
+          <img ref={imgRef} src={asset(product.images[0])} alt={product.name} loading={priority ? 'eager' : 'lazy'} decoding="async"
+            className="aspect-square w-full object-contain p-2 transition-transform duration-500 group-hover:scale-[1.04]" />
+        </button>
+        {product.newArrival && <span className="pointer-events-none absolute top-2 left-2 rounded-full bg-ink/85 px-2.5 py-0.5 text-[10.5px] tracking-[0.14em] text-day uppercase">New</span>}
+        <FavouriteButton product={product} tone="light" className="absolute top-1.5 right-1.5 bg-day/85 backdrop-blur" />
+      </div>
+      <button type="button" onClick={() => openDetail(product.id)} className="mt-2.5 text-left">
+        <h3 className="line-clamp-2 text-[14.5px] leading-snug text-ink hover:text-gold">{product.name}</h3>
+      </button>
+      <div className="mt-1"><PriceLine product={product} /></div>
+      <p className={`mt-0.5 text-[12px] ${out ? 'text-[#b3261e]' : product.stock === 'low_stock' ? 'text-[#9a5b00]' : 'text-ink/65'}`}>
+        {product.stock === 'low_stock' && product.stockQty > 0 ? `Only ${product.stockQty} left` : stockLabel[product.stock]}
+      </p>
+      <div className="flex-1" />
+      <button type="button" onClick={() => add(product.id, imgRef.current)} disabled={out}
+        className="btn-gold mt-3 min-h-10 w-full text-[13px] disabled:opacity-50">
+        {out ? 'Out of stock' : 'Add to Bag'}
+      </button>
+    </article>
+  );
+}
 
 /** Product card with a subtle hover depth (tilt) and image zoom. */
-export function ProductCard({ product, priority = false }: { product: Product; priority?: boolean }) {
+export function ProductCard({ product, priority = false, compact = false }: { product: Product; priority?: boolean; compact?: boolean }) {
+  if (compact) return <CompactCard product={product} priority={priority} />;
+  return <TiltCard product={product} priority={priority} />;
+}
+
+function TiltCard({ product, priority }: { product: Product; priority: boolean }) {
   const { openDetail } = useShowroom();
   const { add } = useStore();
   const imgRef = useRef<HTMLImageElement>(null);
@@ -76,7 +114,7 @@ export function ProductCard({ product, priority = false }: { product: Product; p
           <h3 className="mt-1 font-serif text-[22px] leading-tight text-ink">{product.name}</h3>
           <p className="mt-0.5 text-[12.5px] text-ink/75">{stockLabel[product.stock]}</p>
         </div>
-        <p className="shrink-0 pt-5 text-[15px] font-medium text-ink">{formatPrice(product.price)}</p>
+        <div className="shrink-0 pt-5"><PriceLine product={product} /></div>
       </div>
     </motion.article>
   );

@@ -1,4 +1,7 @@
 import { expect, test } from '@playwright/test';
+import { TRYON_ON, TRYON_OFF_REASON } from './helpers/features.ts';
+
+test.skip(!TRYON_ON, TRYON_OFF_REASON);
 
 /** Phase 5.3: the owner adds a try-on image for a piece that had none, places it, publishes it; shoppers can try it on. */
 test.beforeEach(async ({ page }) => {

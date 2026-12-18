@@ -1,6 +1,8 @@
 import { Suspense, lazy, useEffect, useState } from 'react';
 import { TryOnInvite } from '../tryon/TryOnInvite';
 import { Showroom } from '../showroom/Showroom';
+import { ShopGrid } from '../shop/ShopGrid';
+import { TRYON } from '../config/features';
 
 // Below-the-fold sections are split out so the showroom paints first.
 const Studio = lazy(() => import('../studio/Studio').then((m) => ({ default: m.Studio })));
@@ -48,11 +50,10 @@ export function HomePage({ revealed }: { revealed: boolean }) {
   return (
     <>
       <div id="top" />
-      <Showroom revealed={revealed} />
+      {TRYON ? <Showroom revealed={revealed} /> : <ShopGrid />}
       {!ready && <div className="min-h-[100svh] bg-night" aria-hidden="true" />}
       {ready && <Suspense fallback={<div className="min-h-[100svh] bg-night" aria-hidden="true" />}>
-        <Studio />
-        <TryOnInvite />
+        {TRYON && <><Studio /><TryOnInvite /></>}
         <Collections />
         <Signature />
         <Bridal />

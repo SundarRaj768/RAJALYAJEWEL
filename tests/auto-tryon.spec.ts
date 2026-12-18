@@ -1,5 +1,8 @@
 import { expect, test } from '@playwright/test';
 import sharp from 'sharp';
+import { TRYON_ON, TRYON_OFF_REASON } from './helpers/features.ts';
+
+test.skip(!TRYON_ON, TRYON_OFF_REASON);
 
 /** A product photo as shops take them: the piece on a plain cream background. */
 const photo = () => sharp(Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="600" height="600"><rect width="600" height="600" fill="#f7efe9"/>

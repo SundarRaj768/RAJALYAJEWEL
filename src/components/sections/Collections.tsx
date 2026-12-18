@@ -1,4 +1,5 @@
 import { ArrowUpRight } from 'lucide-react';
+import { TRYON } from '../../config/features';
 import { useRef } from 'react';
 import { categories, productsFor } from '../../data/catalog';
 import { useShowroom } from '../../state/ShowroomContext';
@@ -47,7 +48,7 @@ export function Collections() {
             Seven rooms of the atelier
           </h2>
           <p data-reveal="0.1" className="max-w-[38ch] text-[15px] leading-relaxed text-ink/70">
-            {mobile ? 'Swipe through each collection.' : 'Scroll to move through each collection.'} Choose one to step back into the showroom with it in focus.
+            {mobile ? 'Swipe through each collection.' : 'Scroll to move through each collection.'} {TRYON ? 'Choose one to step back into the showroom with it in focus.' : 'Choose one to see its pieces.'}
           </p>
         </div>
       </div>
@@ -58,7 +59,7 @@ export function Collections() {
       >
         {categories.map((c, i) => (
           <li key={c.id} className="w-[78vw] max-w-[380px] shrink-0 snap-center md:w-[min(26vw,46svh)] md:max-w-[380px]">
-            <button type="button" onClick={() => visitCategory(c.id)} className="group block w-full text-left" aria-label={`View ${c.name} in the showroom`}>
+            <button type="button" onClick={() => visitCategory(c.id)} className="group block w-full text-left" aria-label={TRYON ? `View ${c.name} in the showroom` : `Shop ${c.name}`}>
               <div className="relative overflow-hidden rounded-[26px]">
                 <img
                   src={asset(`images/editorial/collection-${c.id}.webp`)}

@@ -1,6 +1,9 @@
 import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
 import data from '../src/data/products.json' with { type: 'json' };
+import { TRYON_ON, TRYON_OFF_REASON } from './helpers/features.ts';
+
+test.skip(!TRYON_ON, TRYON_OFF_REASON);
 
 const SHOTS = 'screenshots';
 const products = data.products as { id: string; name: string; price: number; category: string; look: string }[];

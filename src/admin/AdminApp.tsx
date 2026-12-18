@@ -1,4 +1,5 @@
 import { Suspense, lazy, useEffect, useState } from 'react';
+import { TRYON } from '../config/features';
 import type { ComponentType } from 'react';
 import {
   Boxes, ExternalLink, FileSpreadsheet, FolderTree, Gem, History, Images, KeyRound, Layers, LayoutDashboard, LogOut, Menu, Moon, Palette, Receipt, ShoppingBag, Mail, Ticket, MessageSquareQuote, Undo2, BarChart3, ScanFace,
@@ -133,7 +134,8 @@ function Shell({ mode, onMode }: { mode: 'light' | 'dark'; onMode: (m: 'light' |
   const [mobileOpen, setMobileOpen] = useState(false);
   const [pwOpen, setPwOpen] = useState(false);
   useEffect(() => setMobileOpen(false), [route.section, route.id]);
-  const items = NAV.filter((n) => can(n.cap));
+  // with model try-on off, its three pages leave the menu
+  const items = NAV.filter((n) => can(n.cap) && (TRYON || !['models', 'studio', 'tryon'].includes(n.key)));
   const allowed = items.some((n) => n.key === route.section);
 
   const nav = (

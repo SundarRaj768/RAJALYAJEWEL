@@ -2,40 +2,64 @@ import { AnimatePresence, motion } from 'framer-motion';
 import { Reviews } from './Reviews';
 import { TryOnButton } from '../tryon/TryOnButton';
 import { uuidOf } from '../data/live';
-import { ArrowRight, MessageCircle, X } from 'lucide-react';
+import { ArrowLeft, ChevronLeft, ChevronRight, MessageCircle, ShoppingBag, Truck, Wallet, RotateCcw, X, Zap } from 'lucide-react';
 import { chatLink, storeWhatsApp } from '../domain/whatsapp';
 import { useSiteSettings } from '../state/siteSettings';
 import { useEffect, useRef, useState } from 'react';
+import type { PointerEvent as ReactPointerEvent } from 'react';
 import { useShowroom } from '../state/ShowroomContext';
+import { useStore } from '../state/StoreContext';
 import { categoryName, getProduct, products, stockLabel } from '../data/catalog';
-import { bridalMatchingSets, perfectPairings, similarDesigns } from '../utils/recommend';
-import { useLook } from '../state/lookStore';
+import { matchScore } from '../utils/recommend';
 import { ModelStage } from '../studio/ModelStage';
 import { usePrefersReducedMotion } from '../hooks/useMediaQuery';
-import { SafeImage } from './SafeImage';
-import { Sparkles } from 'lucide-react';
 import type { Product } from '../types';
-import { ProductActions } from './ProductActions';
-import { ZoomImage } from './ZoomImage';
-import { asset, formatPrice } from '../utils/format';
+import { FavouriteButton } from './ProductActions';
+import { ProductCard } from './ProductCard';
+import { PriceLine } from './PriceLine';
+import { asset } from '../utils/format';
 import { silk } from '../animations/motion';
-import { lookImage } from '../placement';
+import { TRYON } from '../config/features';
+import { getBackend } from '../api';
+import type { PaymentOptions } from '../domain/orders';
 
+const LIVE = !!import.meta.env.VITE_SUPABASE_URL;
 
-/** Full-screen product view, routed by #/product/:id so Back works. */
+/** Cash on delivery and UPI as the shop has set them (read once). */
+let payCache: Promise<PaymentOptions | null> | null = null;
+function usePaymentOptions() {
+  const [v, setV] = useState<PaymentOptions | null>(null);
+  useEffect(() => {
+    payCache ??= getBackend().then((b) => b.getPaymentOptions()).catch(() => null);
+    let on = true;
+    void payCache.then((x) => on && setV(x));
+    return () => { on = false; };
+  }, []);
+  return v;
+}
+
+/** Up to eight other pieces: the best matches first, the same kind of piece preferred. */
+function similarTo(p: Product, pool: Product[]) {
+  return pool
+    .filter((x) => x.id !== p.id)
+    .map((x) => ({ x, s: matchScore(p, x) + (x.category === p.category ? 5 : 0) }))
+    .sort((a, b) => b.s - a.s || a.x.id.localeCompare(b.x.id))
+    .slice(0, 8)
+    .map((a) => a.x);
+}
+
+/** Full-screen product page, routed by #/product/:id so Back works. */
 export function ProductDetail() {
-  const { detailId, closeDetail, openDetail } = useShowroom();
+  const { detailId, closeDetail } = useShowroom();
   const product = detailId ? getProduct(detailId) : undefined;
-  const imgRef = useRef<HTMLDivElement>(null);
   const closeRef = useRef<HTMLButtonElement>(null);
-  const [view, setView] = useState({ id: '', i: 0 });
-  const imageIndex = view.id === detailId ? view.i : 0;
-  const setImageIndex = (i: number) => setView({ id: detailId ?? '', i });
+  const scroller = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     if (!product) return;
     const prev = document.activeElement as HTMLElement | null;
     closeRef.current?.focus();
+    scroller.current?.scrollTo({ top: 0 });
     const onKey = (e: KeyboardEvent) => e.key === 'Escape' && closeDetail();
     window.addEventListener('keydown', onKey);
     document.body.style.overflow = 'hidden';
@@ -46,173 +70,306 @@ export function ProductDetail() {
     };
   }, [product, closeDetail]);
 
-  const reduced = usePrefersReducedMotion();
-  const { select, setCategory, setProductId } = useLook();
-  const views = product ? ['studio', ...(product.images[1] ? ['velvet'] : []), ...(product.overlay ? ['model'] : [])] : [];
-  const groups: { title: string; items: Product[] }[] = product
-    ? [
-        { title: 'Perfect pairings', items: perfectPairings(product, products) },
-        { title: 'Similar designs', items: similarDesigns(product, products) },
-        ...(product.category === 'bridal' || product.occasion === 'wedding' ? [{ title: 'Bridal matching sets', items: bridalMatchingSets(product, products) }] : []),
-      ].filter((g) => g.items.length)
-    : [];
-  const previewOnModel = () => {
-    if (!product) return;
-    select(product);
-    setCategory(product.category);
-    setProductId(product.id);
-    closeDetail();
-    window.setTimeout(() => document.getElementById('studio')?.scrollIntoView({ behavior: reduced ? 'auto' : 'smooth' }), 400);
-  };
-
   return (
     <AnimatePresence>
       {product && (
         <motion.div
           key="detail"
+          ref={scroller}
           role="dialog"
           aria-modal="true"
           aria-label={product.name}
-          initial={{ clipPath: 'inset(100% 0 0 0)' }}
-          animate={{ clipPath: 'inset(0% 0 0 0)', transition: { duration: 0.8, ease: [0.76, 0, 0.24, 1] } }}
-          exit={{ clipPath: 'inset(0 0 100% 0)', transition: { duration: 0.6, ease: [0.76, 0, 0.24, 1] } }}
+          initial={{ opacity: 0, y: 24 }}
+          animate={{ opacity: 1, y: 0, transition: { duration: 0.35, ease: [0.22, 1, 0.36, 1] } }}
+          exit={{ opacity: 0, y: 24, transition: { duration: 0.25 } }}
           className="fixed inset-0 z-[65] overflow-y-auto bg-day text-ink"
           data-testid="product-detail"
         >
-          <div className="mx-auto max-w-[1300px] px-5 pt-6 pb-16 md:px-10">
-            <div className="flex items-center justify-between">
-              <p className="text-[12px] tracking-[0.24em] text-ink/75 uppercase">{categoryName(product.category)}</p>
-              <button ref={closeRef} type="button" onClick={closeDetail} aria-label="Close product details" className="grid h-11 w-11 place-items-center rounded-full border border-ink/15 hover:border-gold">
-                <X size={18} />
-              </button>
-            </div>
-            <motion.div
-              key={product.id}
-              initial={{ opacity: 0, y: 20 }}
-              animate={{ opacity: 1, y: 0, transition: { ...silk, delay: 0.35 } }}
-              className="mt-6 grid gap-10 md:grid-cols-[1.1fr_1fr] md:gap-16"
-            >
-              <div>
-                {views[imageIndex] === 'model' ? (
-                  <OnModelView product={product} reduced={reduced} />
-                ) : (
-                  <ZoomImage
-                    ref={imgRef}
-                    src={asset(views[imageIndex] === 'velvet' ? product.images[1] : product.images[0])}
-                    alt={product.name}
-                    eager
-                    zoom={2}
-                    className="aspect-square w-full rounded-[28px] bg-night object-cover"
-                  />
-                )}
-                <div className="mt-3 flex gap-3" role="group" aria-label="Views">
-                  {views.map((v, i) => (
-                    <button
-                      key={v}
-                      type="button"
-                      onClick={() => setImageIndex(i)}
-                      aria-label={v === 'studio' ? 'Close-up' : v === 'velvet' ? 'Detail' : 'On the model'}
-                      aria-current={i === imageIndex}
-                      className={`h-20 w-20 overflow-hidden rounded-2xl border ${i === imageIndex ? 'border-gold' : 'border-ink/10'} ${v === 'model' ? 'bg-night' : ''}`}
-                    >
-                      {v === 'model' ? (
-                        <span className="relative block h-full w-full">
-                          <img src={asset(lookImage(product.look, 'thumb') || product.modelImage || product.overlay || '')} alt="" className="h-full w-full object-cover object-top" />
-                          <span className="absolute inset-x-0 bottom-0 bg-night/75 py-0.5 text-center text-[10px] text-on-night">On model</span>
-                        </span>
-                      ) : (
-                        <SafeImage src={v === 'velvet' ? product.images[1] : product.images[0]} alt="" className="h-full w-full object-cover" />
-                      )}
-                    </button>
-                  ))}
-                </div>
-                <p className="mt-3 text-[12px] text-ink/75">Real photographs of this piece as worn. Hover or tap and hold to look closer. Names, prices and specifications are demo values.</p>
-              </div>
-              <div className="md:pt-6">
-                <h1 className="font-serif text-[clamp(38px,4.4vw,60px)] leading-[1.02]">{product.name}</h1>
-                <p className="mt-4 flex items-baseline gap-3 text-[24px] font-medium">
-                  {formatPrice(product.price)}
-                  {product.originalPrice && <span className="text-[16px] font-normal text-ink/55 line-through">{formatPrice(product.originalPrice)}</span>}
-                </p>
-                <p className="mt-1 text-[13px] text-ink/75">{stockLabel[product.stock]}</p>
-                <p className="mt-6 max-w-[52ch] text-[16px] leading-relaxed text-ink/80">{product.description}</p>
-                <dl className="mt-6 grid max-w-[460px] grid-cols-[120px_1fr] gap-y-2.5 border-y border-ink/10 py-5 text-[14px]" data-testid="product-specs">
-                  <dt className="text-ink/75">Product code</dt><dd>{product.sku}</dd>
-                  <dt className="text-ink/75">Collection</dt><dd>{product.collection}</dd>
-                  {product.material && <><dt className="text-ink/75">Material</dt><dd>{product.material}</dd></>}
-                  {product.colour && <><dt className="text-ink/75">Colour</dt><dd>{product.colour}</dd></>}
-                  {product.dimensions && <><dt className="text-ink/75">Dimensions</dt><dd>{product.dimensions}</dd></>}
-                  <dt className="text-ink/75">Style</dt><dd className="capitalize">{product.style}</dd>
-                  <dt className="text-ink/75">Occasion</dt><dd className="capitalize">{product.occasion}</dd>
-                  <dt className="text-ink/75">Availability</dt><dd>{stockLabel[product.stock]}{product.stockQty > 0 && product.stock !== 'made_to_order' ? ` · ${product.stockQty} in stock` : ''}</dd>
-                </dl>
-                {product.care && (
-                  <details className="mt-4 max-w-[460px] text-[14px]">
-                    <summary className="cursor-pointer py-2 font-medium">Care instructions</summary>
-                    <p className="text-ink/80">{product.care}</p>
-                  </details>
-                )}
-                <div className="mt-6 max-w-[460px] space-y-2">
-                  <ProductActions product={product} imageRef={imgRef} tone="light" showDetails={false} />
-                  <TryOnButton productId={product.id} onOpen={closeDetail} className="w-full border border-ink/25 hover:border-gold" label="Virtual Try-On" />
-                  <AskOnWhatsApp name={product.name} sku={product.sku} />
-                  {product.overlay && (
-                    <button type="button" onClick={previewOnModel} className="flex min-h-11 w-full items-center justify-center gap-2 rounded-full border border-ink/25 text-[13px] font-medium hover:border-gold">
-                      <Sparkles size={15} aria-hidden="true" /> Preview on model
-                    </button>
-                  )}
-                </div>
-              </div>
-            </motion.div>
-
-            {uuidOf(product.id) && <Reviews productId={uuidOf(product.id)!} />}
-
-            {groups.map((g) => (
-              <div key={g.title} className="mt-14">
-                <h2 className="font-serif text-[30px]">{g.title}</h2>
-                <ul className="mt-5 grid gap-5 sm:grid-cols-3">
-                  {g.items.map((r) => (
-                    <li key={r.id}>
-                      <button type="button" onClick={() => openDetail(r.id)} className="group w-full text-left">
-                        <div className="overflow-hidden rounded-[20px] bg-soft">
-                          <SafeImage src={r.images[0]} alt="" loading="lazy" className="aspect-square w-full object-cover transition-transform duration-700 group-hover:scale-105" />
-                        </div>
-                        <p className="mt-3 flex items-center justify-between font-serif text-[20px]">
-                          {r.name} <ArrowRight size={16} className="opacity-0 transition-opacity group-hover:opacity-100" />
-                        </p>
-                        <p className="text-[14px] text-ink/75">{categoryName(r.category)} · {formatPrice(r.price)}</p>
-                      </button>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            ))}
-          </div>
+          <ProductPage product={product} closeRef={closeRef} />
         </motion.div>
       )}
     </AnimatePresence>
   );
 }
 
-/** This piece alone on the model, framed on the right pose. */
-function OnModelView({ product, reduced }: { product: Product; reduced: boolean }) {
+function ProductPage({ product, closeRef }: { product: Product; closeRef: React.RefObject<HTMLButtonElement | null> }) {
+  const { closeDetail } = useShowroom();
+  const { add } = useStore();
+  const reduced = usePrefersReducedMotion();
+  const imgRef = useRef<HTMLDivElement>(null);
+  const pay = usePaymentOptions();
+  const out = product.stock === 'out_of_stock';
+  const similar = similarTo(product, products);
+  const buyNow = () => {
+    add(product.id, null);
+    closeDetail();
+    window.setTimeout(() => { window.location.hash = '#/checkout'; }, 50);
+  };
+
+  const specs: [string, string | null | undefined][] = [
+    ['Product code', product.sku],
+    ['Category', categoryName(product.category)],
+    ['Material', product.material],
+    ['Plating / finish', product.plating],
+    ['Colour', product.colour],
+    ['Stones', product.stone],
+    ['Weight', product.weightGrams ? `${product.weightGrams} g` : null],
+    ['Size', product.size],
+    ['Dimensions', product.dimensions],
+    ['Style', product.style ? product.style[0].toUpperCase() + product.style.slice(1) : null],
+    ['Occasion', product.occasion ? product.occasion[0].toUpperCase() + product.occasion.slice(1) : null],
+  ];
+
   return (
-    <div className="mx-auto max-w-[520px] overflow-hidden rounded-[28px] bg-night">
-      <ModelStage photo={product.look} focus={product.id} reducedMotion={reduced} still fit="cover" className="aspect-[4/5] w-full" testId="detail-on-model" />
+    <div className="mx-auto max-w-[1300px] px-4 pt-4 pb-16 md:px-10 md:pt-6">
+      <div className="flex items-center justify-between gap-3">
+        <button type="button" onClick={closeDetail} className="inline-flex min-h-11 items-center gap-2 text-[14px] text-ink/80 hover:text-gold">
+          <ArrowLeft size={17} aria-hidden="true" /> Back to shop
+        </button>
+        <button ref={closeRef} type="button" onClick={closeDetail} aria-label="Close product details" className="grid h-11 w-11 place-items-center rounded-full border border-ink/15 hover:border-gold">
+          <X size={18} />
+        </button>
+      </div>
+
+      <motion.div key={product.id} initial={{ opacity: 0 }} animate={{ opacity: 1, transition: { ...silk, delay: 0.1 } }}
+        className="mt-3 grid gap-8 md:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)] md:gap-14">
+        <div>
+          {TRYON && product.overlay ? <Gallery product={product} imgRef={imgRef} extra={<OnModelView product={product} reduced={reduced} />} /> : <Gallery product={product} imgRef={imgRef} />}
+        </div>
+
+        <div>
+          <p className="text-[12px] tracking-[0.2em] text-ink/65 uppercase">{categoryName(product.category)}</p>
+          <h1 className="mt-1 font-serif text-[clamp(30px,3.6vw,48px)] leading-[1.06]">{product.name}</h1>
+          <div className="mt-4 border-t border-ink/10 pt-4">
+            <PriceLine product={product} size="lg" />
+            <p className={`mt-1.5 text-[14px] font-medium ${out ? 'text-[#b3261e]' : product.stock === 'low_stock' ? 'text-[#9a5b00]' : 'text-[#1e6b3a]'}`} data-testid="detail-stock">
+              {product.stock === 'low_stock' && product.stockQty > 0 ? `Only ${product.stockQty} left in stock` : stockLabel[product.stock]}
+            </p>
+          </div>
+
+          <div className="mt-5 grid max-w-[460px] gap-2.5">
+            <button type="button" disabled={out} onClick={() => add(product.id, imgRef.current)} className="btn-gold min-h-12 w-full disabled:opacity-50">
+              <ShoppingBag size={17} aria-hidden="true" /> {out ? 'Out of stock' : 'Add to Bag'}
+            </button>
+            <button type="button" disabled={out} onClick={buyNow} data-testid="buy-now"
+              className="flex min-h-12 w-full items-center justify-center gap-2 rounded-full bg-ink text-[14px] font-medium text-day hover:bg-ink/90 disabled:opacity-50">
+              <Zap size={16} aria-hidden="true" /> Buy now
+            </button>
+            <div className="flex items-center gap-2">
+              <FavouriteButton product={product} tone="light" />
+              <span className="text-[13px] text-ink/70">Save for later</span>
+            </div>
+            <TryOnButton productId={product.id} onOpen={closeDetail} className="w-full border border-ink/25 hover:border-gold" label="Virtual Try-On" />
+          </div>
+
+          <ShopInfo pay={pay} name={product.name} sku={product.sku} />
+
+          {product.description && (
+            <div className="mt-6">
+              <h2 className="text-[15px] font-semibold">About this piece</h2>
+              <p className="mt-2 max-w-[60ch] text-[15px] leading-relaxed text-ink/80">{product.description}</p>
+            </div>
+          )}
+        </div>
+      </motion.div>
+
+      <section className="mt-10 grid gap-8 md:grid-cols-2 md:gap-14" aria-label="Product details">
+        <div>
+          <h2 className="font-serif text-[26px]">Product details</h2>
+          <dl className="mt-3 grid grid-cols-[minmax(110px,40%)_1fr] gap-y-2.5 border-y border-ink/10 py-4 text-[14px]" data-testid="product-specs">
+            {specs.filter(([, v]) => v && String(v).trim()).map(([k, v]) => (
+              <div key={k} className="contents"><dt className="text-ink/65">{k}</dt><dd>{v}</dd></div>
+            ))}
+          </dl>
+          {!LIVE && <p className="mt-2 text-[12px] text-ink/60">Demo: names, prices and specifications are sample values.</p>}
+        </div>
+        {product.care && (
+          <div>
+            <h2 className="font-serif text-[26px]">Care</h2>
+            <p className="mt-3 text-[14.5px] leading-relaxed text-ink/80">{product.care}</p>
+          </div>
+        )}
+      </section>
+
+      {uuidOf(product.id) && <Reviews productId={uuidOf(product.id)!} />}
+
+      {similar.length > 0 && (
+        <section className="mt-14" aria-labelledby="similar-title" data-testid="similar-products">
+          <h2 id="similar-title" className="font-serif text-[28px]">Similar products</h2>
+          <ul className="mt-5 grid grid-cols-2 gap-x-3 gap-y-8 sm:gap-x-5 md:grid-cols-4">
+            {similar.map((p) => <li key={p.id}><ProductCard product={p} compact /></li>)}
+          </ul>
+        </section>
+      )}
     </div>
   );
 }
 
-/** Free click-to-chat about this piece: name and product code only. */
-function AskOnWhatsApp({ name, sku }: { name: string; sku: string }) {
+/**
+ * Delivery, payment and returns, from what the shop has actually set: delivery charges come from
+ * checkout, payment from the checkout settings, and returns are asked about (no return period is
+ * promised that the owner has not published).
+ */
+function ShopInfo({ pay, name, sku }: { pay: PaymentOptions | null; name: string; sku: string }) {
   const site = useSiteSettings();
   const number = storeWhatsApp(site.content);
-  if (!number) return null;
+  const payWays = [pay?.cod_enabled && 'Cash on delivery', pay?.upi_enabled && 'UPI'].filter(Boolean) as string[];
+  const row = 'flex gap-3 py-3 text-[14px]';
   return (
-    <a href={chatLink(number, `Hello ${site.name}, I would like to know more about ${name} (${sku}).`)} target="_blank" rel="noreferrer"
-      data-testid="product-whatsapp"
-      className="flex min-h-11 w-full items-center justify-center gap-2 rounded-full border border-ink/25 text-[13px] font-medium hover:border-gold">
-      <MessageCircle size={15} aria-hidden="true" /> Ask about this piece on WhatsApp
-    </a>
+    <div className="mt-6 max-w-[460px] divide-y divide-ink/10 rounded-2xl border border-ink/10 px-4" data-testid="shop-info">
+      <div className={row}><Truck size={18} className="mt-0.5 shrink-0 text-gold" aria-hidden="true" /><p><b className="font-medium">Delivery</b><br /><span className="text-ink/75">Delivery charges are shown at checkout, before you pay.</span></p></div>
+      {payWays.length > 0 && (
+        <div className={row}><Wallet size={18} className="mt-0.5 shrink-0 text-gold" aria-hidden="true" /><p><b className="font-medium">Payment</b><br /><span className="text-ink/75">{payWays.join(' or ')}{pay?.cod_enabled && pay.cod_max_order_minor ? ` (cash on delivery on orders up to ₹${Math.round(pay.cod_max_order_minor / 100).toLocaleString('en-IN')})` : ''}</span></p></div>
+      )}
+      <div className={row}><RotateCcw size={18} className="mt-0.5 shrink-0 text-gold" aria-hidden="true" /><p><b className="font-medium">Returns</b><br /><span className="text-ink/75">Please ask us about returns or exchanges before you order.</span></p></div>
+      {number && (
+        <div className="py-3">
+          <a href={chatLink(number, `Hello ${site.name}, I would like to know more about ${name} (${sku}).`)} target="_blank" rel="noreferrer" data-testid="product-whatsapp"
+            className="flex min-h-11 w-full items-center justify-center gap-2 rounded-full border border-ink/25 text-[13px] font-medium hover:border-gold">
+            <MessageCircle size={15} aria-hidden="true" /> Ask about this piece on WhatsApp
+          </a>
+        </div>
+      )}
+    </div>
+  );
+}
+
+/**
+ * Every photo of the piece: a large one (hover to magnify, tap for full screen) with arrows,
+ * swipe and thumbnails.
+ */
+function Gallery({ product, imgRef, extra }: { product: Product; imgRef: React.RefObject<HTMLDivElement | null>; extra?: React.ReactNode }) {
+  const photos = product.images.filter(Boolean);
+  const count = photos.length + (extra ? 1 : 0);
+  const [i, setI] = useState(0);
+  const [full, setFull] = useState(false);
+  const [origin, setOrigin] = useState<string | null>(null);
+  const at = Math.min(i, count - 1);
+  const go = (d: number) => setI((x) => (x + d + count) % count);
+  const swipe = useRef<number | null>(null);
+  const onDown = (e: ReactPointerEvent) => { if (e.pointerType !== 'mouse') swipe.current = e.clientX; };
+  const onUp = (e: ReactPointerEvent) => {
+    if (swipe.current === null) return;
+    const dx = e.clientX - swipe.current;
+    swipe.current = null;
+    if (Math.abs(dx) > 40 && count > 1) go(dx < 0 ? 1 : -1);
+    else setFull(true);
+  };
+  const isPhoto = at < photos.length;
+
+  return (
+    <div data-testid="gallery">
+      <div ref={imgRef} className="relative overflow-hidden rounded-[22px] border border-ink/10 bg-white">
+        {isPhoto ? (
+          <div className="relative aspect-square w-full touch-pan-y select-none" onPointerDown={onDown} onPointerUp={onUp}
+            onPointerMove={(e) => { if (e.pointerType !== 'mouse') return; const r = e.currentTarget.getBoundingClientRect(); setOrigin(`${((e.clientX - r.left) / r.width) * 100}% ${((e.clientY - r.top) / r.height) * 100}%`); }}
+            onPointerLeave={() => setOrigin(null)}>
+            <img src={asset(photos[at])} alt={`${product.name}, photo ${at + 1} of ${photos.length}`} draggable={false} data-testid="gallery-main"
+              className="h-full w-full cursor-zoom-in object-contain p-3 transition-transform duration-300 ease-out"
+              style={{ transformOrigin: origin ?? '50% 50%', transform: origin ? 'scale(2.2)' : 'scale(1)' }}
+              onClick={(e) => { if (e.detail && swipe.current === null && (e.nativeEvent as PointerEvent).pointerType !== 'touch') setFull(true); }} />
+          </div>
+        ) : extra}
+        {count > 1 && (
+          <>
+            <button type="button" onClick={() => go(-1)} aria-label="Previous photo" className="absolute top-1/2 left-2 grid h-10 w-10 -translate-y-1/2 place-items-center rounded-full bg-day/90 shadow hover:bg-day"><ChevronLeft size={20} /></button>
+            <button type="button" onClick={() => go(1)} aria-label="Next photo" className="absolute top-1/2 right-2 grid h-10 w-10 -translate-y-1/2 place-items-center rounded-full bg-day/90 shadow hover:bg-day"><ChevronRight size={20} /></button>
+            <span className="pointer-events-none absolute bottom-2 left-1/2 -translate-x-1/2 rounded-full bg-ink/70 px-2.5 py-0.5 text-[12px] text-day">{at + 1} / {count}</span>
+          </>
+        )}
+      </div>
+      {count > 1 && (
+        <div className="mt-3 flex gap-2 overflow-x-auto pb-1" role="group" aria-label="Photos">
+          {photos.map((src, k) => (
+            <button key={src + k} type="button" onClick={() => setI(k)} aria-label={`Photo ${k + 1}`} aria-current={k === at}
+              className={`h-16 w-16 shrink-0 overflow-hidden rounded-xl border-2 bg-white md:h-20 md:w-20 ${k === at ? 'border-gold' : 'border-ink/10'}`}>
+              <img src={asset(src)} alt="" loading="lazy" className="h-full w-full object-contain p-1" />
+            </button>
+          ))}
+          {extra && (
+            <button type="button" onClick={() => setI(photos.length)} aria-label="On the model" aria-current={at === photos.length}
+              className={`h-16 w-16 shrink-0 rounded-xl border-2 bg-night text-[10px] text-on-night md:h-20 md:w-20 ${at === photos.length ? 'border-gold' : 'border-ink/10'}`}>On model</button>
+          )}
+        </div>
+      )}
+      <p className="mt-2 text-[12px] text-ink/60">Hover to magnify, or tap the photo to see it full screen and pinch to zoom.</p>
+      {full && isPhoto && <Lightbox photos={photos} start={at} name={product.name} onClose={(k) => { setI(k); setFull(false); }} />}
+    </div>
+  );
+}
+
+/** Full-screen photos: pinch or double-tap to zoom, drag to look around, swipe or arrows for the next photo. */
+function Lightbox({ photos, start, name, onClose }: { photos: string[]; start: number; name: string; onClose: (at: number) => void }) {
+  const [k, setK] = useState(start);
+  const [z, setZ] = useState({ s: 1, x: 0, y: 0 });
+  const pts = useRef(new Map<number, { x: number; y: number }>());
+  const [touching, setTouching] = useState(false);
+  const pinch = useRef<{ d: number; s: number } | null>(null);
+  const lastTap = useRef(0);
+  const swipeFrom = useRef<number | null>(null);
+  const go = (d: number) => { setK((x) => (x + d + photos.length) % photos.length); setZ({ s: 1, x: 0, y: 0 }); };
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') { e.stopPropagation(); onClose(k); }
+      if (e.key === 'ArrowRight') go(1);
+      if (e.key === 'ArrowLeft') go(-1);
+    };
+    window.addEventListener('keydown', onKey, true);
+    return () => window.removeEventListener('keydown', onKey, true);
+  });
+  const dist = () => { const [a, b] = [...pts.current.values()]; return Math.hypot(a.x - b.x, a.y - b.y); };
+  const down = (e: ReactPointerEvent) => {
+    (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+    pts.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    setTouching(true);
+    if (pts.current.size === 2) pinch.current = { d: dist(), s: z.s };
+    if (pts.current.size === 1) {
+      swipeFrom.current = e.clientX;
+      const now = Date.now();
+      if (now - lastTap.current < 300) setZ((v) => (v.s > 1 ? { s: 1, x: 0, y: 0 } : { s: 2.5, x: 0, y: 0 }));
+      lastTap.current = now;
+    }
+  };
+  const move = (e: ReactPointerEvent) => {
+    const prev = pts.current.get(e.pointerId);
+    if (!prev) return;
+    pts.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (pts.current.size === 2 && pinch.current) setZ((v) => ({ ...v, s: Math.min(5, Math.max(1, pinch.current!.s * (dist() / pinch.current!.d))) }));
+    else if (pts.current.size === 1 && z.s > 1) setZ((v) => ({ ...v, x: v.x + e.clientX - prev.x, y: v.y + e.clientY - prev.y }));
+  };
+  const up = (e: ReactPointerEvent) => {
+    pts.current.delete(e.pointerId);
+    if (pts.current.size < 2) pinch.current = null;
+    if (swipeFrom.current !== null && z.s === 1 && pts.current.size === 0) {
+      const dx = e.clientX - swipeFrom.current;
+      if (Math.abs(dx) > 50 && photos.length > 1) go(dx < 0 ? 1 : -1);
+    }
+    if (!pts.current.size) { swipeFrom.current = null; setTouching(false); }
+  };
+  return (
+    <div className="fixed inset-0 z-[80] bg-white" role="dialog" aria-modal="true" aria-label={`${name} photos`} data-testid="lightbox">
+      <div className="absolute inset-0 touch-none overflow-hidden" onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up}
+        onWheel={(e) => setZ((v) => ({ ...v, s: Math.min(5, Math.max(1, v.s * (e.deltaY < 0 ? 1.12 : 1 / 1.12))) }))}>
+        <img src={asset(photos[k])} alt={`${name}, photo ${k + 1} of ${photos.length}`} draggable={false}
+          className="h-full w-full select-none object-contain" style={{ transform: `translate(${z.x}px, ${z.y}px) scale(${z.s})`, transition: touching ? 'none' : 'transform 0.2s' }} />
+      </div>
+      <button type="button" onClick={() => onClose(k)} aria-label="Close photos" className="absolute top-3 right-3 grid h-11 w-11 place-items-center rounded-full bg-ink/80 text-day"><X size={20} /></button>
+      {photos.length > 1 && (
+        <>
+          <button type="button" onClick={() => go(-1)} aria-label="Previous photo" className="absolute top-1/2 left-3 grid h-11 w-11 -translate-y-1/2 place-items-center rounded-full bg-ink/70 text-day"><ChevronLeft size={22} /></button>
+          <button type="button" onClick={() => go(1)} aria-label="Next photo" className="absolute top-1/2 right-3 grid h-11 w-11 -translate-y-1/2 place-items-center rounded-full bg-ink/70 text-day"><ChevronRight size={22} /></button>
+          <span className="absolute bottom-4 left-1/2 -translate-x-1/2 rounded-full bg-ink/70 px-3 py-1 text-[13px] text-day">{k + 1} / {photos.length}</span>
+        </>
+      )}
+    </div>
+  );
+}
+
+/** This piece alone on the model, framed on the right pose (only while model try-on is on). */
+function OnModelView({ product, reduced }: { product: Product; reduced: boolean }) {
+  return (
+    <div className="mx-auto overflow-hidden bg-night">
+      <ModelStage photo={product.look} focus={product.id} reducedMotion={reduced} still fit="cover" className="aspect-square w-full" testId="detail-on-model" />
+    </div>
   );
 }
