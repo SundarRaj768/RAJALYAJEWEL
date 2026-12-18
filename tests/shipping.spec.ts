@@ -64,7 +64,7 @@ test('ship with a courier: the customer sees the tracking number, the courier li
   await page.getByRole('button', { name: 'Save courier' }).click();
   await expectToast(page, 'Courier saved');
 
-  await page.getByRole('link', { name: 'Orders', exact: true }).click();
+  await page.getByRole('navigation', { name: 'Admin' }).getByRole('link', { name: 'Orders', exact: true }).click();
   await page.getByTestId('orders-table').getByRole('button').first().click();
   await page.getByRole('button', { name: 'Mark packed' }).click();
   const form = page.getByTestId('ship-form');

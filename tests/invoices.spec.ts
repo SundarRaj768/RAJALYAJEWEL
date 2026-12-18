@@ -51,7 +51,7 @@ test('owner creates an invoice for a paid order and the customer can open it', a
   await page.getByLabel('Email').fill('owner@demo.aurum');
   await page.getByLabel('Password').fill('Owner#2026');
   await page.getByRole('button', { name: 'Sign in' }).click();
-  await page.getByRole('link', { name: 'Orders' }).click();
+  await page.getByRole('navigation', { name: 'Admin' }).getByRole('link', { name: 'Orders', exact: true }).click();
   await page.getByRole('row').filter({ hasText: 'Meena R' }).first().click();
   const panel = page.getByTestId('invoice-panel');
   await panel.getByRole('button', { name: 'Create invoice' }).click();
@@ -70,7 +70,7 @@ test('owner creates an invoice for a paid order and the customer can open it', a
   await page.getByRole('button', { name: 'Save invoice details' }).click();
   await expect(page.getByTestId('toast').filter({ hasText: 'Invoice details saved' }).first()).toBeVisible();
 
-  await page.getByRole('link', { name: 'Orders' }).click();
+  await page.getByRole('navigation', { name: 'Admin' }).getByRole('link', { name: 'Orders', exact: true }).click();
   await page.getByRole('row').filter({ hasText: 'Meena R' }).first().click();
   await panel.getByRole('button', { name: 'Create invoice' }).click();
   await expect(page.getByTestId('admin-invoice-number')).toHaveText(/^INV\/\d{4}-\d{2}\/0001$/);

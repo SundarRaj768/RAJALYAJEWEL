@@ -68,9 +68,13 @@ test('owner dashboard shows real catalogue numbers and no sales figures', async 
   const errors = watchErrors(page);
   await signIn(page, 'owner');
   await expect(page.getByText('Total products')).toBeVisible();
-  await expect(page.locator('main').getByText(/revenue|orders|sales today/i)).toHaveCount(1); // only the "not tracked" note
+  await expect(page.locator('main').getByText(/revenue|sales today/i)).toHaveCount(1); // only the "not tracked" note
+  // the front page: what needs doing, small-icon shortcuts, and the latest orders (no money totals)
+  await expect(page.getByTestId('dash-todo')).toBeVisible();
+  await expect(page.getByTestId('dash-quick').getByRole('link', { name: 'Add product' })).toBeVisible();
+  await expect(page.locator('main').getByText(/₹/)).toHaveCount(0);
   await expect(page.getByText('Sales and revenue are not tracked yet')).toBeVisible();
-  for (const s of ['Products', 'Inventory', 'Users & roles', 'Audit log', 'Branding & theme']) await expect(page.getByRole('link', { name: s, exact: true })).toBeVisible();
+  for (const s of ['Products', 'Inventory', 'Users & roles', 'Audit log', 'Branding & theme']) await expect(page.getByRole('navigation', { name: 'Admin' }).getByRole('link', { name: s, exact: true })).toBeVisible();
   await page.screenshot({ path: 'screenshots/admin-dashboard.png' });
   expect(errors).toEqual([]);
 });
@@ -234,7 +238,7 @@ test('dark admin theme and collapsed sidebar are remembered', async ({ page }) =
   await page.reload();
   await expect(page.locator('.admin-root')).toHaveAttribute('data-mode', 'dark');
   await expect(page.getByRole('button', { name: 'Expand sidebar' })).toBeVisible();
-  await page.getByRole('link', { name: 'Products', exact: true }).click();
+  await page.getByRole('navigation', { name: 'Admin' }).getByRole('link', { name: 'Products', exact: true }).click();
   await expect(page.getByTestId('product-row').first()).toBeVisible();
   await page.screenshot({ path: 'screenshots/admin-dark.png' });
 });

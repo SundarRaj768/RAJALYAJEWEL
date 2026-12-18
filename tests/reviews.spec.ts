@@ -75,7 +75,7 @@ test('verified buyer writes a review, the owner publishes it, shoppers see it', 
   await page.getByLabel('Email').fill('owner@demo.aurum');
   await page.getByLabel('Password').fill('Owner#2026');
   await page.getByRole('button', { name: 'Sign in' }).click();
-  await page.getByRole('link', { name: 'Reviews' }).click();
+  await page.getByRole('navigation', { name: 'Admin' }).getByRole('link', { name: 'Reviews', exact: true }).click();
   const item = page.getByTestId('admin-reviews').getByRole('listitem').first();
   await expect(item).toContainText('Priya S.');
   await item.getByRole('button', { name: 'Publish', exact: true }).click();

@@ -29,7 +29,7 @@ test('the owner creates a code; the shopper saves at checkout and the order keep
   await page.getByLabel('Email').fill('owner@demo.aurum');
   await page.getByLabel('Password').fill('Owner#2026');
   await page.getByRole('button', { name: 'Sign in' }).click();
-  await page.getByRole('link', { name: 'Coupons' }).click();
+  await page.getByRole('navigation', { name: 'Admin' }).getByRole('link', { name: 'Coupons', exact: true }).click();
   await page.getByRole('button', { name: 'New coupon' }).click();
   const form = page.getByTestId('coupon-form');
   await form.getByLabel('Code', { exact: true }).fill('festive10');

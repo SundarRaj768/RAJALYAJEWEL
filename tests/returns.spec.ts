@@ -77,7 +77,7 @@ test('return: off by default, owner turns it on, customer asks, shop approves, r
   await expect(page.getByTestId('return-status')).toContainText('Requested');
 
   await page.goto('/#/admin');
-  await page.getByRole('link', { name: 'Returns' }).click();
+  await page.getByRole('navigation', { name: 'Admin' }).getByRole('link', { name: 'Returns', exact: true }).click();
   const row = page.getByTestId('admin-returns').getByRole('listitem').first();
   await expect(row).toContainText('One drop has a bent hook');
   await row.getByRole('button', { name: 'Approve' }).click();

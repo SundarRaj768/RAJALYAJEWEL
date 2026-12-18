@@ -134,16 +134,16 @@ test('staff move orders along; cancelling needs a reason and gives the pieces ba
 
   // product managers do not see orders (they hold customers' addresses)
   await staff(page, 'products');
-  await expect(page.getByRole('link', { name: 'Orders', exact: true })).toHaveCount(0);
+  await expect(page.getByRole('navigation', { name: 'Admin' }).getByRole('link', { name: 'Orders', exact: true })).toHaveCount(0);
   // viewers can read but not act
   await staff(page, 'viewer');
-  await page.getByRole('link', { name: 'Orders', exact: true }).click();
+  await page.getByRole('navigation', { name: 'Admin' }).getByRole('link', { name: 'Orders', exact: true }).click();
   await page.getByTestId('orders-table').getByRole('button', { name: `EL-${year}-000001` }).click();
   await expect(page.getByTestId('order-detail')).toContainText('meena@example.com');
   await expect(page.getByRole('button', { name: 'Cancel order' })).toHaveCount(0);
 
   await staff(page, 'stock');
-  await page.getByRole('link', { name: 'Orders', exact: true }).click();
+  await page.getByRole('navigation', { name: 'Admin' }).getByRole('link', { name: 'Orders', exact: true }).click();
   await page.getByTestId('orders-table').getByRole('button', { name: `EL-${year}-000001` }).click();
   await page.getByRole('button', { name: 'Cancel order' }).click();
   await expect(page.getByText('Write the reason for cancelling')).toBeVisible();
@@ -166,7 +166,7 @@ test('shipping takes the held pieces out of stock', async ({ page, viewport }) =
   await page.getByTestId('place-order').click();
   await expect(page.getByTestId('order-page')).toBeVisible();
   await staff(page, 'owner');
-  await page.getByRole('link', { name: 'Orders', exact: true }).click();
+  await page.getByRole('navigation', { name: 'Admin' }).getByRole('link', { name: 'Orders', exact: true }).click();
   await page.getByTestId('orders-table').getByRole('button', { name: `EL-${year}-000001` }).click();
   for (const step of ['Confirm order', 'Mark packed']) {
     await page.getByRole('button', { name: step }).click();

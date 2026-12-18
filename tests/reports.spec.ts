@@ -35,7 +35,7 @@ test('report shows collected and waiting money separately and downloads a CSV', 
   await page.getByLabel('Email').fill('owner@demo.aurum');
   await page.getByLabel('Password').fill('Owner#2026');
   await page.getByRole('button', { name: 'Sign in' }).click();
-  await page.getByRole('link', { name: 'Reports' }).click();
+  await page.getByRole('navigation', { name: 'Admin' }).getByRole('link', { name: 'Reports', exact: true }).click();
   await page.getByRole('button', { name: 'Today', exact: true }).click();
   await expect(page.getByTestId('tile-collected')).toContainText('2,500');
   await expect(page.getByTestId('tile-waiting')).toContainText('1,000');
@@ -51,6 +51,6 @@ test('report shows collected and waiting money separately and downloads a CSV', 
   await page.getByLabel('Email').fill('products@demo.aurum');
   await page.getByLabel('Password').fill('Products#2026');
   await page.getByRole('button', { name: 'Sign in' }).click();
-  await expect(page.getByRole('link', { name: 'Products' }).first()).toBeVisible();
-  await expect(page.getByRole('link', { name: 'Reports' })).toHaveCount(0);
+  await expect(page.getByRole('navigation', { name: 'Admin' }).getByRole('link', { name: 'Products', exact: true }).first()).toBeVisible();
+  await expect(page.getByRole('navigation', { name: 'Admin' }).getByRole('link', { name: 'Reports', exact: true })).toHaveCount(0);
 });

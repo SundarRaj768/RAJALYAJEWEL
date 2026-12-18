@@ -49,7 +49,7 @@ async function owner(page: Page, who: 'owner' | 'stock' = 'owner') {
   await page.getByLabel('Email').fill(who === 'owner' ? 'owner@demo.aurum' : 'stock@demo.aurum');
   await page.getByLabel('Password').fill(who === 'owner' ? 'Owner#2026' : 'Stock#2026');
   await page.getByRole('button', { name: 'Sign in' }).click();
-  await page.getByRole('link', { name: 'Orders', exact: true }).click();
+  await page.getByRole('navigation', { name: 'Admin' }).getByRole('link', { name: 'Orders', exact: true }).click();
   await page.getByTestId('orders-table').getByRole('button').first().click();
   await expect(page.getByTestId('order-detail')).toBeVisible();
 }

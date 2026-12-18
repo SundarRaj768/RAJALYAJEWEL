@@ -74,7 +74,7 @@ const write = (k: string, v: string) => { try { localStorage.setItem(k, v); } ca
 export default function AdminApp() {
   const [mode, setMode] = useState<'light' | 'dark'>(() => (read(MODE_KEY) === 'dark' ? 'dark' : 'light'));
   useEffect(() => {
-    document.title = 'Admin · Rajalya Jewel';
+    document.title = 'Rajalya Jewel Admin';
     const meta = document.querySelector('meta[name="robots"]') ?? Object.assign(document.head.appendChild(document.createElement('meta')), { name: 'robots' });
     meta.setAttribute('content', 'noindex, nofollow');
   }, []);
