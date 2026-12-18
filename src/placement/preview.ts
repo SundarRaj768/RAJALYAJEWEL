@@ -1,4 +1,5 @@
 import raw from './preview.json';
+import { USE_STANDING, standing } from './standing';
 import type { Box, Look, LookPhoto } from '../types';
 
 export interface PreviewLayer extends Box {
@@ -29,7 +30,13 @@ export interface PreviewConfig {
  * model; then the Placement Studio's published placements replace it.
  * A preview, not a photograph of her wearing it.
  */
-const bundled = raw as PreviewConfig;
+const classic = raw as PreviewConfig;
+/** The standing model of this visit, with no hand-placed layers (pieces go on by her measurements). */
+const standingConfig: PreviewConfig = {
+  version: 3, image: standing.image, medium: standing.medium, thumb: standing.thumb, blur: standing.blur,
+  width: standing.width, height: standing.height, layers: {}, boxes: {},
+};
+const bundled = USE_STANDING ? standingConfig : classic;
 export let preview: PreviewConfig = bundled;
 export const PREVIEW_ID = 'preview';
 
@@ -53,7 +60,7 @@ function photoOf(p: PreviewConfig, face = FACE): LookPhoto {
 }
 
 /** The preview base described like a look photo, so the stage and camera treat it the same way. */
-export let previewPhoto: LookPhoto = photoOf(bundled);
+export let previewPhoto: LookPhoto = USE_STANDING ? photoOf(bundled, standing.face) : photoOf(bundled);
 
 /** Union of a product's layers: where the camera looks when the piece is selected. */
 export function boxOf(layers: PreviewLayer[]): Box {
@@ -71,6 +78,8 @@ export interface StudioPose { image_url: string; medium_url: string | null; thum
  * `layers` is keyed by the site's product id. Pass null to go back to the bundled preview.
  */
 export function setStudio(pose: StudioPose | null, layers: Record<string, PreviewLayer[]> | null) {
+  // the standing models replace the studio pose: its hand-placed layers were drawn on another photo
+  if (USE_STANDING) return;
   if (!pose || !layers) {
     preview = bundled;
     previewPhoto = photoOf(bundled);

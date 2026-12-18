@@ -4,6 +4,7 @@
  * appears at a believable size on any face. Only products with a real cut-out are offered (no stand-ins).
  */
 import { preview } from '../../placement/preview';
+import { USE_STANDING, standing } from '../../placement/standing';
 import type { PreviewLayer } from '../../placement/preview';
 import type { FaceAnchors, NeckAnchor } from './anchors';
 import type { Frame, TryOnAsset, TryOnSlot } from './scene';
@@ -13,13 +14,17 @@ import type { Frame, TryOnAsset, TryOnSlot } from './scene';
  * estimated right earlobe and neck hollow. Used to turn her placements into face-relative sizes, and to show
  * her in "Brand model" mode without running any model.
  */
-export const BRAND_CALIBRATION = {
+const CLASSIC = {
   width: 1122, height: 1402,
   faceHeight: 387.5, faceWidth: 329.6,
   rightLobe: { x: 345, y: 375 }, leftLobe: { x: 676, y: 426 },
   chin: { x: 536, y: 590 }, neck: { x: 484, y: 672 },
   roll: 0.154, yaw: 0.59,
 };
+
+/** The model the showroom dresses: this visit's standing model on the live site (see placement/standing). */
+export const BRAND_CALIBRATION = USE_STANDING ? standing.cal : { ...CLASSIC, leftVisible: 0, neckAngle: 0, shoulderWidth: 546, hand: null };
+
 
 const SLOT: Partial<Record<PreviewLayer['slot'], TryOnSlot>> = { earrings: 'earrings', necklace: 'necklace', ring: 'ring', bracelet: 'bracelet', bangleLeft: 'bangles', bangleRight: 'bangles' };
 
@@ -122,11 +127,11 @@ export function brandFrame(scaleX = 1, scaleY = 1): Frame {
   const face: FaceAnchors = {
     right: { x: c.rightLobe.x * scaleX, y: c.rightLobe.y * scaleY, visibility: 1 },
     // she is turned: her left ear is hidden behind her face
-    left: { x: c.leftLobe.x * scaleX, y: c.leftLobe.y * scaleY, visibility: 0 },
+    left: { x: c.leftLobe.x * scaleX, y: c.leftLobe.y * scaleY, visibility: c.leftVisible },
     faceWidth: c.faceWidth * scaleX, faceHeight: fh, roll: c.roll, yaw: c.yaw,
     chin: { x: c.chin.x * scaleX, y: c.chin.y * scaleY }, confidence: 1,
   };
-  const neck: NeckAnchor = { x: c.neck.x * scaleX, y: c.neck.y * scaleY, angle: 0, shoulderWidth: 546 * scaleX, confidence: 1 };
+  const neck: NeckAnchor = { x: c.neck.x * scaleX, y: c.neck.y * scaleY, angle: c.neckAngle, shoulderWidth: c.shoulderWidth * scaleX, confidence: 1 };
   // her necklaces, rings and bracelets sit exactly where the Placement Studio put them
   const pinned = new Map<string, { x: number; y: number; w: number }>();
   for (const [id, layers] of Object.entries(preview.layers)) {
@@ -142,6 +147,14 @@ export function brandFrame(scaleX = 1, scaleY = 1): Frame {
 /** The brand model with her measured hand too, for previewing new ring and bracelet assets in the admin. */
 export function brandFrameForEditing(scaleX = 1, scaleY = 1): Frame {
   const f = brandFrame(scaleX, scaleY);
+  const h = BRAND_CALIBRATION.hand;
+  if (h) {
+    const at = (r: { x: number; y: number; angle: number; width: number }) => ({ x: r.x * scaleX, y: r.y * scaleY, angle: r.angle, width: r.width * scaleX });
+    return {
+      face: f.face, neck: f.neck, pinned: undefined,
+      hands: [{ handedness: 'Left', wrist: at(h.wrist), rings: { index: at(h.rings.index), middle: at(h.rings.middle), ring: at(h.rings.ring), little: at(h.rings.little) } }],
+    };
+  }
   const ring = (x: number, y: number) => ({ x: x * scaleX, y: y * scaleY, angle: 1.298, width: 20.9 * scaleX });
   return {
     face: f.face, neck: f.neck, pinned: undefined,
