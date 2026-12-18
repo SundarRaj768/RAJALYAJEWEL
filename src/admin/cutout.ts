@@ -106,9 +106,36 @@ export function oneEarring(img: ImageData): ImageData {
 }
 
 /**
+ * A necklace photographed flat lies in a wide V, but worn, its two chain ends go up around the
+ * neck. This draws the top of the photo in toward the middle (the top row to `top` of its width,
+ * easing back to full width by 60% of the height), so the chain meets the neck while the pendant
+ * keeps its true shape. The image keeps its size.
+ */
+export const NECK_TAPER = 0.62;
+export function taperNecklace(img: ImageData, top = NECK_TAPER): ImageData {
+  const { width: w, height: h, data: d } = img;
+  const out = new Uint8ClampedArray(d.length);
+  const cx = (w - 1) / 2;
+  const reach = h * 0.6;
+  for (let y = 0; y < h; y++) {
+    const t = Math.min(1, y / reach);
+    const k = top + (1 - top) * (t * t * (3 - 2 * t));
+    for (let x = 0; x < w; x++) {
+      const sx = cx + (x - cx) / k;
+      const x0 = Math.floor(sx), f = sx - x0;
+      if (x0 < 0 || x0 + 1 >= w) continue;
+      const i = (y * w + x) * 4, i0 = (y * w + x0) * 4, i1 = i0 + 4;
+      for (let c = 0; c < 4; c++) out[i + c] = d[i0 + c] * (1 - f) + d[i1 + c] * f;
+    }
+  }
+  return new ImageData(out, w, h);
+}
+
+/**
  * Where the piece sits on the model. Sizes are in her face heights (the engine's unit).
- * Necklaces: the two chain ends at the top of the photo go around her neck, about 0.85 face
- * heights apart, starting just above the hollow of the neck; the rest hangs as photographed.
+ * Necklaces (measured before the taper above): the pendant keeps the size that makes the flat
+ * chain ends 0.85 face heights apart; after the taper they sit about 0.53 apart, on the sides of
+ * the neck, starting a little above its hollow.
  */
 export function autoFit(slot: TryOnSlot, img: ImageData): Pick<TryOnAssetInput, 'aspect' | 'scale' | 'dx' | 'dy' | 'rot'> {
   const { width: w, height: h, data: d } = img;
@@ -120,7 +147,7 @@ export function autoFit(slot: TryOnSlot, img: ImageData): Pick<TryOnAssetInput, 
     for (let y = 0; y < band; y++) for (let x = 0; x < w; x++) if (d[(y * w + x) * 4 + 3] > 60) { if (x < x0) x0 = x; if (x > x1) x1 = x; }
     const top = x1 > x0 ? (x1 - x0) / w : 1;
     const scale = Math.min(2, Math.max(0.6, 0.85 / Math.max(0.3, top)));
-    return { aspect, scale: Math.round(scale * 1000) / 1000, dx: 0, dy: -0.1, rot: 0 };
+    return { aspect, scale: Math.round(scale * 1000) / 1000, dx: 0, dy: -0.22, rot: 0 };
   }
   if (slot === 'earrings') {
     // about 0.22 face heights wide, but never longer than 0.45 face heights
@@ -157,9 +184,15 @@ export async function toPng(img: ImageData): Promise<Blob> {
 }
 
 /** A ready try-on image for a product photo: the see-through file and where it sits on her. */
+/** Notes on a try-on image made by makeTryOn; an older automatic one is made again on save. */
+export const AUTO_NOTE = 'Made automatically from the product photo (v2). Adjust it here if needed.';
+export const isOldAuto = (notes: string | null | undefined) => !!notes?.startsWith('Made automatically') && notes !== AUTO_NOTE;
+
 export async function makeTryOn(url: string, slot: TryOnSlot): Promise<{ png: Blob; fit: ReturnType<typeof autoFit>; width: number; height: number }> {
   const cut = removePlainBackground(await loadPixels(url));
   if ('error' in cut) throw new Error(cut.error);
   const img = slot === 'earrings' ? oneEarring(cut.data) : cut.data;
-  return { png: await toPng(img), fit: autoFit(slot, img), width: img.width, height: img.height };
+  const fit = autoFit(slot, img);
+  const worn = slot === 'necklace' ? taperNecklace(img) : img;
+  return { png: await toPng(worn), fit, width: worn.width, height: worn.height };
 }

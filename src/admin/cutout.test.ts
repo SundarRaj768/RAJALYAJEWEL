@@ -23,7 +23,7 @@ async function necklaceOnCream() {
 }
 
 describe('try-on cut-out from a product photo', async () => {
-  const { removePlainBackground, autoFit, oneEarring, slotFor } = await import('./cutout');
+  const { removePlainBackground, autoFit, oneEarring, slotFor, taperNecklace, isOldAuto, AUTO_NOTE } = await import('./cutout');
 
   it('removes a plain background and keeps the piece, pearl included', async () => {
     const out = removePlainBackground(await necklaceOnCream());
@@ -48,7 +48,7 @@ describe('try-on cut-out from a product photo', async () => {
     const fit = autoFit('necklace', data);
     expect(fit.scale).toBeGreaterThan(0.75);
     expect(fit.scale).toBeLessThan(1.1);
-    expect(fit.dy).toBeCloseTo(-0.1);
+    expect(fit.dy).toBeCloseTo(-0.22);
     const long = new ImageData(new Uint8ClampedArray(10 * 40 * 4).fill(255), 10, 40);
     expect(autoFit('earrings', long).scale * 4).toBeLessThanOrEqual(0.46);
   });
@@ -71,5 +71,20 @@ describe('try-on cut-out from a product photo', async () => {
     const { data } = out as { data: ImageData };
     await sharp(Buffer.from(data.data), { raw: { width: data.width, height: data.height, channels: 4 } }).png().toFile('/tmp/cut/neck-cut.png');
     console.log('fit', JSON.stringify(autoFit('necklace', data)), data.width, data.height);
+  });
+  it('draws a flat necklace\'s chain ends in toward the neck and leaves the pendant as it is', () => {
+    const w = 100, h = 100, d = new Uint8ClampedArray(w * h * 4);
+    const dot = (x: number, y: number) => { const i = (y * w + x) * 4; d[i] = d[i + 1] = d[i + 2] = 200; d[i + 3] = 255; };
+    for (let y = 0; y < 4; y++) { dot(2, y); dot(97, y); }   // chain ends at the top corners
+    for (let x = 40; x < 60; x++) dot(x, 95);                 // pendant at the bottom
+    const out = taperNecklace(new ImageData(d, w, h), 0.6);
+    const solid = (y: number) => [...Array(w).keys()].filter((x) => out.data[(y * w + x) * 4 + 3] > 100);
+    const top = solid(0);
+    expect(Math.min(...top)).toBeGreaterThan(15);
+    expect(Math.max(...top)).toBeLessThan(85);
+    expect(solid(95)).toEqual([...Array(20).keys()].map((k) => k + 40));
+    expect(isOldAuto('Made automatically from the product photo. Adjust it here if needed.')).toBe(true);
+    expect(isOldAuto(AUTO_NOTE)).toBe(false);
+    expect(isOldAuto('placed by hand')).toBe(false);
   });
 });

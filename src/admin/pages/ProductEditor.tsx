@@ -15,7 +15,7 @@ import {
 import { stockStatus } from '../../domain/rules';
 import { UploadButton } from './Media';
 import { readPhoto } from '../readPhoto';
-import { makeTryOn, slotFor } from '../cutout';
+import { AUTO_NOTE, isOldAuto, makeTryOn, slotFor } from '../cutout';
 import { prepareImage } from '../image';
 
 type Img = ProductInput['images'][number];
@@ -244,12 +244,14 @@ export default function ProductEditor({ id }: { id: string }) {
     if (!slot || !main || !can('catalogue.write')) return;
     try {
       const have = await api.listTryOnAssets(true);
-      if (have.some((a) => a.product_id === productId)) return;
+      // one the owner placed by hand is never touched; an older automatic one is made again
+      const old = have.find((a) => a.product_id === productId);
+      if (old && !isOldAuto(old.notes)) return;
       toast('ok', 'Making the try-on image from the photo…');
       const t = await makeTryOn(asset(main.url), slot);
       const file = await prepareImage(new File([t.png], 'try-on.png', { type: 'image/png' }), 'jewellery');
       const m = await api.uploadMedia(file.blob, { name: `${input.name} try-on`, kind: 'jewellery', alt: `${input.name} try-on cut-out`, width: file.width, height: file.height, type: file.type });
-      await api.saveTryOnAsset({ product_id: productId, slot, image_url: m.url, image_left_url: null, ...t.fit, status: 'published', notes: 'Made automatically from the product photo. Adjust it here if needed.' });
+      await api.saveTryOnAsset({ product_id: productId, slot: old?.slot ?? slot, image_url: m.url, image_left_url: null, ...t.fit, status: 'published', notes: AUTO_NOTE }, old?.id);
       toast('ok', 'Try-on ready: the showroom model can wear it now');
     } catch (e) {
       toast('error', `Try-on not made: ${(e as Error).message}`);

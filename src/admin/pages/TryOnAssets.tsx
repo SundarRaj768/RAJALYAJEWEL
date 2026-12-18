@@ -1,5 +1,5 @@
 import { prepareImage } from '../image';
-import { autoFit, oneEarring, removePlainBackground, toPng } from '../cutout';
+import { autoFit, oneEarring, removePlainBackground, taperNecklace, toPng } from '../cutout';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { ApiError } from '../../api';
 import type { AdminProduct } from '../../api';
@@ -144,7 +144,7 @@ function Editor({ product, slot: startSlot, row, onClose, onSaved }: { product: 
       } else if (!cut.wasTransparent) {
         setBusy('Removing the background…');
         pixels = a.slot === 'earrings' ? oneEarring(cut.data) : cut.data;
-        img = await prepareImage(new File([await toPng(pixels)], 'try-on.png', { type: 'image/png' }), 'jewellery');
+        img = await prepareImage(new File([await toPng(a.slot === 'necklace' ? taperNecklace(pixels) : pixels)], 'try-on.png', { type: 'image/png' }), 'jewellery');
         setWarn('The background was removed automatically. Check the preview, then publish.');
       }
       const m = await api.uploadMedia(img.blob, { name: `${product.name} try-on`, kind: 'jewellery', alt: `${product.name} try-on cut-out`, width: img.width, height: img.height, type: img.type });
