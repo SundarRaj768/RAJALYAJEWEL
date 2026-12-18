@@ -11,7 +11,7 @@ import { processQueue } from './core.ts';
 import type { QueueRow } from './core.ts';
 import type { EmailEvent, EmailOrder, EmailShipment } from './templates.ts';
 
-const SITE = (Deno.env.get('SITE_URL') ?? 'https://rajalyajewel.sundarraj768.workers.dev').replace(/\/+$/, '');
+const SITE = (Deno.env.get('SITE_URL') ?? 'https://rajalyajewel.rajalya.workers.dev').replace(/\/+$/, '');
 
 Deno.serve(async () => {
   const user = Deno.env.get('SMTP_USER'), pass = Deno.env.get('SMTP_PASS');

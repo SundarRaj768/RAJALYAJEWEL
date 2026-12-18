@@ -1,6 +1,6 @@
 # Phase 4: e-commerce plan
 
-Website: https://rajalyajewel.sundarraj768.workers.dev (Cloudflare Workers static assets, deployed automatically from GitHub SundarRaj768/RAJALYAJEWEL, branch main, build `npm run build:live`).
+Website: https://rajalyajewel.rajalya.workers.dev (was rajalyajewel.sundarraj768.workers.dev until 19 Dec 2026) (Cloudflare Workers static assets, deployed automatically from GitHub SundarRaj768/RAJALYAJEWEL, branch main, build `npm run build:live`).
 
 Built on top of the existing showroom, studio and admin. Nothing is rebuilt. Each step is finished and tested before the next one starts.
 
