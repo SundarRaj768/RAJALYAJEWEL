@@ -25,8 +25,19 @@ test('saving a new product with its photo makes the try-on image by itself, and 
   await page.getByRole('button', { name: 'Create product' }).click();
   await expect(page.getByTestId('toast').filter({ hasText: 'Try-on ready' }).first()).toBeVisible({ timeout: 20_000 });
 
+  await page.getByRole('button', { name: 'Publish', exact: true }).click();
+  await expect(page.getByTestId('toast').filter({ hasText: 'published' }).first()).toBeVisible();
+
   // the try-on image is published, see-through, with its own placement
   await page.getByRole('link', { name: 'Try-On Assets' }).click();
   await page.getByTestId('tryon-readiness').getByRole('button', { name: /Necklaces/ }).click();
   await expect(page.getByTestId('tryon-table').getByRole('row').filter({ hasText: 'Cream Test Temple Necklace' })).toContainText('Ready');
+
+  // and in the showroom she wears it on a tap
+  await page.goto('/?skipintro#/');
+  const tile = page.getByTestId('vitrine-necklaces').getByRole('button', { name: /Cream Test Temple Necklace/ });
+  await expect(tile).toHaveAttribute('data-wear', 'on-model');
+  await tile.click();
+  await expect(page.getByTestId('dress-layer').first()).toBeVisible();
+  if (process.env.SHOT) { await page.waitForTimeout(1500); await page.getByTestId('dress-frame').screenshot({ path: process.env.SHOT }); }
 });
