@@ -23,6 +23,39 @@ test('manifest, icons and head tags make the site installable', async ({ page, r
   }
 });
 
+test('the admin is its own app: /admin with its own manifest, name and icon; the shop shows no staff link', async ({ page, request }) => {
+  // the shop: customer manifest, and no way into the admin from the page
+  await page.goto('/?skipintro#/');
+  await expect(page.getByTestId('site-footer')).toBeAttached();
+  await expect(page.getByRole('link', { name: /staff/i })).toHaveCount(0);
+  await expect(page.locator('a[href*="admin"]')).toHaveCount(0);
+
+  // an old /#/admin link moves to /admin and points at the admin manifest
+  await page.goto('/#/admin');
+  await expect.poll(() => new URL(page.url()).pathname).toBe('/admin');
+  await expect(page.locator('link[rel="manifest"]')).toHaveAttribute('href', '/admin.webmanifest');
+  await expect(page.locator('link[rel="apple-touch-icon"]')).toHaveAttribute('href', '/icons/admin-apple-touch.png');
+  await expect(page.locator('meta[name="apple-mobile-web-app-title"]')).toHaveAttribute('content', 'RJ Admin');
+  await expect(page).toHaveTitle('Rajalya Jewel Admin');
+
+  const res = await request.get('/admin.webmanifest');
+  expect(res.ok()).toBe(true);
+  const m = await res.json();
+  expect(m).toMatchObject({ id: '/admin', short_name: 'RJ Admin', display: 'standalone', scope: '/admin' });
+  expect(m.start_url.startsWith('/admin')).toBe(true);
+  for (const i of [...m.icons, { src: '/icons/admin-apple-touch.png' }]) {
+    const r = await request.get(i.src);
+    expect(r.ok()).toBe(true);
+    expect(r.headers()['content-type']).toContain('image/png');
+  }
+
+  // a shop page opened under /admin (in a new tab) goes back to the shop's address
+  await page.goto('about:blank');
+  await page.goto('/admin#/checkout');
+  await expect.poll(() => new URL(page.url()).pathname).toBe('/');
+  await expect(page).toHaveURL(/#\/checkout$/);
+});
+
 test('the app worker keeps the site so it opens offline, and never caches other websites', async ({ page, context, viewport }) => {
   test.skip((viewport?.width ?? 1440) < 1000, 'once is enough');
   await page.addInitScript(() => localStorage.setItem('ai-sw-test', '1'));

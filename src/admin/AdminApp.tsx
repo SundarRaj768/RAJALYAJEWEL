@@ -200,7 +200,7 @@ function Shell({ mode, onMode }: { mode: 'light' | 'dark'; onMode: (m: 'light' |
             {mode === 'dark' ? <Sun size={18} /> : <Moon size={18} />}
           </button>
           <button type="button" className="grid h-10 w-10 place-items-center rounded-full text-a-muted hover:bg-a-raised" aria-label="Change password" title="Change password" onClick={() => setPwOpen(true)}><KeyRound size={17} /></button>
-          <a href="#/" target="_blank" rel="noopener" className="grid h-10 w-10 place-items-center rounded-full text-a-muted hover:bg-a-raised" aria-label="Open the website in a new tab"><ExternalLink size={17} /></a>
+          <a href="/" target="_blank" rel="noopener" className="grid h-10 w-10 place-items-center rounded-full text-a-muted hover:bg-a-raised" aria-label="Open the website in a new tab"><ExternalLink size={17} /></a>
           <SignOut />
         </header>
         <ChangePassword open={pwOpen} onClose={() => setPwOpen(false)} />

@@ -78,10 +78,7 @@ export function Footer() {
         <div className="border-t border-white/60">
           <div className="flex flex-wrap items-center justify-between gap-2 px-5 py-4 text-[12.5px] text-ink/60 md:px-10">
             <p>© {YEAR} {site.name}. Prices in INR.</p>
-            <p>
-              {!LIVE && <span className="mr-3">Demo: names, prices and specifications are sample values.</span>}
-              <a href="#/admin" className="footer-link">Staff login</a>
-            </p>
+            {!LIVE && <p>Demo: names, prices and specifications are sample values.</p>}
           </div>
         </div>
       </div>

@@ -8,7 +8,7 @@ import { installApp, useInstallState } from './app';
  * "Install the app": the browser's own install dialog where there is one (Android, desktop Chrome/Edge);
  * on iPhone and iPad, the two steps to add it to the Home Screen. Hidden once installed.
  */
-export function InstallApp({ className = '', tone = 'night' }: { className?: string; tone?: 'night' | 'light' }) {
+export function InstallApp({ className = '', tone = 'night', label = 'Install the app' }: { className?: string; tone?: 'night' | 'light'; label?: string }) {
   const st = useInstallState();
   const [steps, setSteps] = useState(false);
   if (st === 'installed' || st === 'none') return null;
@@ -20,7 +20,7 @@ export function InstallApp({ className = '', tone = 'night' }: { className?: str
       <button type="button" data-testid="install-app"
         onClick={() => (st === 'prompt' ? void installApp() : setSteps(true))}
         className={`inline-flex min-h-11 items-center gap-2 rounded-full border px-4 text-[13.5px] font-medium ${look} ${className}`}>
-        <Download size={16} aria-hidden="true" /> Install the app
+        <Download size={16} aria-hidden="true" /> {label}
       </button>
       {createPortal(<AnimatePresence>
         {steps && (

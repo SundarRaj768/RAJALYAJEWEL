@@ -300,7 +300,7 @@ export default function ProductEditor({ id }: { id: string }) {
         actions={
           <>
             {p && <Badge tone={STATUS_TONE[p.status]}>{p.status}</Badge>}
-            {p?.status === 'active' && siteId && <a href={`#/product/${encodeURIComponent(siteId)}`} target="_blank" rel="noopener" className="inline-flex min-h-10 items-center gap-2 rounded-full border border-a-border px-4 text-[13.5px] hover:border-a-accent"><ExternalLink size={15} /> View on site</a>}
+            {p?.status === 'active' && siteId && <a href={`/#/product/${encodeURIComponent(siteId)}`} target="_blank" rel="noopener" className="inline-flex min-h-10 items-center gap-2 rounded-full border border-a-border px-4 text-[13.5px] hover:border-a-accent"><ExternalLink size={15} /> View on site</a>}
             {editable && p && <Button icon={<Copy size={15} />} onClick={duplicate}>Duplicate</Button>}
           </>
         }

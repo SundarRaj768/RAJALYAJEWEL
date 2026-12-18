@@ -2,7 +2,7 @@
   "id": "/",
   "name": "Rajalya Jewel",
   "short_name": "Rajalya",
-  "description": "An immersive jewellery showroom: explore, try on and order necklaces, earrings, bangles, rings and bridal sets.",
+  "description": "Shop necklaces, earrings, bangles, rings and bridal sets, and follow your orders.",
   "lang": "en-IN",
   "start_url": "/?source=app",
   "scope": "/",
@@ -17,7 +17,6 @@
     { "src": "/icons/maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
   ],
   "shortcuts": [
-    { "name": "Virtual try-on", "url": "/?source=app#/try-on", "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192" }] },
     { "name": "My orders", "url": "/?source=app#/account", "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192" }] }
   ]
 }

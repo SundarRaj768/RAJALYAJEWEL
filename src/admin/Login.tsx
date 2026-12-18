@@ -75,7 +75,7 @@ export function Login() {
             </ul>
           </div>
         )}
-        <p className="mt-5 text-center text-[12.5px]"><a href="#/" className="text-a-muted underline-offset-4 hover:underline">← Back to the website</a></p>
+        <p className="mt-5 text-center text-[12.5px]"><a href="/" className="text-a-muted underline-offset-4 hover:underline">← Back to the website</a></p>
       </div>
     </div>
   );

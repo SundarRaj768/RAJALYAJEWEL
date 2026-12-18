@@ -1,5 +1,6 @@
 import { gem } from '../../utils/gems';
 import { Plus } from 'lucide-react';
+import { InstallApp } from '../../pwa/InstallApp';
 import { href, go, useApi, useSession } from '../session';
 import { Badge, Button, Card, Empty, ErrorNote, PageHeader, Skeleton, STATUS_TONE, TXN_LABEL, useLoad, when } from '../ui';
 
@@ -46,7 +47,10 @@ export default function Dashboard() {
       <PageHeader
         title="Dashboard"
         sub="Catalogue and stock at a glance. Sales and revenue are not tracked yet, so none are shown."
-        actions={can('catalogue.write') && <Button tone="primary" icon={<Plus size={16} />} onClick={() => go('products', 'new')}>Add product</Button>}
+        actions={<>
+          <InstallApp tone="light" label="Install admin app" />
+          {can('catalogue.write') && <Button tone="primary" icon={<Plus size={16} />} onClick={() => go('products', 'new')}>Add product</Button>}
+        </>}
       />
       {error && <ErrorNote message={error} onRetry={reload} />}
       <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-4">

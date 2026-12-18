@@ -385,7 +385,7 @@ function InvoicePanel({ o, onChanged }: { o: AdminOrder; onChanged: () => void }
       {inv.data ? (
         <p className="text-[13.5px]">
           <b className="font-medium" data-testid="admin-invoice-number">{inv.data.number}</b> · {inv.data.kind === 'tax_invoice' ? 'Tax invoice' : 'Invoice'}
-          <a className="ml-2 text-a-accent underline" href={`#/invoice/${o.token}`} target="_blank" rel="noopener">Open</a>
+          <a className="ml-2 text-a-accent underline" href={`/#/invoice/${o.token}`} target="_blank" rel="noopener">Open</a>
         </p>
       ) : o.payment_status !== 'paid' ? (
         <p className="text-[13px] text-a-muted">Available once the payment is confirmed.</p>

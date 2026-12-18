@@ -44,6 +44,8 @@ test('the first screen is the shop: every piece as a card, with categories and s
 
 test('a card adds to the bag; the bag keeps it', async ({ page }) => {
   await page.goto('/?skipintro#/');
+  // the store's catalogue has arrived (the bag keeps only pieces it knows after a reload)
+  await page.waitForFunction(() => !!localStorage.getItem('ai-catalogue-v2'));
   await grid(page).getByTestId('product-card').first().getByRole('button', { name: 'Add to Bag' }).click();
   await expect(page.getByTestId('bag-count')).toHaveText('1');
   await page.reload();

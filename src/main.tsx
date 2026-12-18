@@ -1,6 +1,7 @@
 import { StrictMode, Suspense, lazy, useEffect, useState } from 'react';
 import { startMonitoring } from './security/monitoring';
 import { startApp } from './pwa/app';
+import { moveToAdminPath, applyAdminAppHead } from './pwa/adminApp';
 import { createRoot } from 'react-dom/client';
 import '@fontsource/cormorant-garamond/500.css';
 import '@fontsource/cormorant-garamond/600.css';
@@ -23,9 +24,20 @@ const isAccount = () => /^#\/?account/.test(window.location.hash);
 const isCheckout = () => /^#\/?(checkout|order\/|invoice\/)/.test(window.location.hash);
 const isAdmin = () => /^#\/?admin/.test(window.location.hash) || /^\/admin\/?$/.test(window.location.pathname);
 
-if (/^\/admin\/?$/.test(window.location.pathname) && !window.location.hash.startsWith('#/admin')) {
-  // keep the query: a password-reset link brings ?code=… for Supabase to exchange
-  window.history.replaceState(null, '', `${window.location.pathname}${window.location.search}#/admin`);
+const onAdminPath = /^\/admin\/?$/.test(window.location.pathname);
+if (onAdminPath && /^#\/(?!admin)[a-z]/.test(window.location.hash)) {
+  // a shop page opened under /admin (an old link): show it at the shop's own address
+  window.location.replace(`/${window.location.hash}`);
+} else {
+  if (onAdminPath && !window.location.hash.startsWith('#/admin')) {
+    // keep the query: a password-reset link brings ?code=… for Supabase to exchange
+    window.history.replaceState(null, '', `${window.location.pathname}${window.location.search}#/admin`);
+  }
+  // the admin is its own installable app at /admin (its own manifest, name and icon)
+  if (isAdmin()) {
+    moveToAdminPath();
+    applyAdminAppHead();
+  }
 }
 
 // last-known catalogue and theme before the first paint
@@ -37,6 +49,11 @@ function Root() {
   const [checkout, setCheckout] = useState(isCheckout);
   useEffect(() => {
     const on = () => {
+      // from the admin app to a shop page (an order or invoice link): the shop's own address
+      if (/^\/admin\/?$/.test(window.location.pathname) && /^#\/(?!admin)[a-z]/.test(window.location.hash)) {
+        window.location.replace(`/${window.location.hash}`);
+        return;
+      }
       setAdmin(isAdmin());
       setAccount(isAccount());
       setCheckout(isCheckout());
