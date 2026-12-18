@@ -50,6 +50,26 @@ afterAll(async () => {
   await admin?.end();
 });
 
+describe('accounts older than customer profiles', () => {
+  it('can create only their own missing profile row, then save it', async () => {
+    const { rows } = await admin.query(`insert into auth.users (email, raw_user_meta_data) values ('early@test.local', '{}') returning id`);
+    users.early = rows[0].id;
+    await admin.query(`delete from public.customer_profiles where user_id = $1`, [users.early]); // as before the profiles existed
+    await as('early', async (c) => {
+      expect((await c.query(`update public.customer_profiles set full_name = 'Early' where user_id = $1 returning user_id`, [users.early])).rowCount).toBe(0);
+      await c.query(`select public.ensure_my_customer_profile()`);
+      await c.query(`select public.ensure_my_customer_profile()`); // twice is harmless
+      expect((await c.query(`update public.customer_profiles set full_name = 'Early', phone = '9500915410' where user_id = $1 returning user_id`, [users.early])).rowCount).toBe(1);
+      const own = await c.query(`select marketing_email, marketing_whatsapp from public.customer_profiles where user_id = $1`, [users.early]);
+      expect(own.rows[0]).toEqual({ marketing_email: false, marketing_whatsapp: false });
+      // still no direct inserts
+      expect(await tryq(c, `insert into public.customer_profiles (user_id) values ($1)`, [users.asha])).toBe('42501');
+    });
+    // signed out: refused
+    expect(await as(null, (c) => tryq(c, `select public.ensure_my_customer_profile()`))).toBe('42501');
+  });
+});
+
 describe('customer sign-up', () => {
   it('creates a customer profile, never a staff one', async () => {
     const { rows } = await admin.query(`select p.kind, c.full_name, c.phone, c.marketing_email from public.profiles p join public.customer_profiles c on c.user_id = p.id where p.id = $1`, [users.asha]);

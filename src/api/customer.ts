@@ -322,7 +322,13 @@ class SupabaseCustomerApi implements CustomerApi {
   async updateProfile(p: CustomerPrefs) {
     const u = await this.uid();
     // read back what was written: a save that changed nothing must not say "saved"
-    const rows = ok(await this.db.from('customer_profiles').update(p).eq('user_id', u.id).select('user_id')) as unknown[];
+    const save = async () => ok(await this.db.from('customer_profiles').update(p).eq('user_id', u.id).select('user_id')) as unknown[];
+    let rows = await save();
+    if (!rows?.length) {
+      // an account older than customer profiles may have no row yet: make the user's own row, then save again
+      await this.db.rpc('ensure_my_customer_profile');
+      rows = await save();
+    }
     if (!rows?.length) throw new ApiError('Your details could not be saved. Please sign in again and retry.', 'auth');
   }
   async listAddresses() {
