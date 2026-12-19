@@ -194,7 +194,14 @@ test('inventory manager records stock and cannot go below zero', async ({ page }
   await dlg.getByRole('button', { name: 'Cancel' }).click();
   await row.getByRole('button', { name: 'Adjust' }).click();
   await dlg.getByRole('button', { name: '− Reduce stock' }).click();
-  await dlg.getByLabel('How many to take off').fill('1');
+  // typing digit by digit keeps the focus in the box (it used to jump away after every key)
+  const box = dlg.getByLabel('How many to take off');
+  await box.fill('');
+  await box.click();
+  await box.pressSequentially('200', { delay: 80 });
+  await expect(box).toHaveValue('200');
+  await expect(box).toBeFocused();
+  await box.fill('1');
   await dlg.getByRole('button', { name: 'Save movement' }).click();
   await expect(dlg.getByRole('alert')).toContainText('reason');
   await dlg.getByTestId('reason-chips').getByRole('button', { name: 'Sold in the shop' }).click();
