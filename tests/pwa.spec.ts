@@ -125,6 +125,47 @@ test.describe('iPhone', () => {
     await steps.getByRole('button', { name: 'Close' }).click();
     await expect(steps).toHaveCount(0);
   });
+
+  test('the admin installs as RJ Admin on iPhone, with its own icon', async ({ page }) => {
+    await page.goto('/admin');
+    await page.getByLabel('Email').fill('owner@demo.aurum');
+    await page.getByLabel('Password').fill('Owner#2026');
+    await page.getByRole('button', { name: 'Sign in' }).click();
+    await expect(page.getByRole('heading', { name: 'Dashboard' })).toBeVisible();
+    await expect(page.locator('link[rel="manifest"]')).toHaveAttribute('href', '/admin.webmanifest');
+    await expect(page.locator('meta[name="apple-mobile-web-app-title"]')).toHaveAttribute('content', 'RJ Admin');
+    await page.getByTestId('install-app').click();
+    const steps = page.getByTestId('install-steps');
+    await expect(steps).toContainText('Add RJ Admin to your Home Screen');
+    await expect(steps.locator('img')).toHaveAttribute('src', '/icons/admin-192.png');
+  });
+});
+
+test.describe('iPhone, Chrome and in-app browsers', () => {
+  const { viewport, deviceScaleFactor, isMobile, hasTouch } = devices['iPhone 14'];
+  test.use({ viewport, deviceScaleFactor, isMobile, hasTouch });
+  test('Chrome on iPhone is told where its Share button is', async ({ browser }) => {
+    const ctx = await browser.newContext({ viewport, deviceScaleFactor, isMobile, hasTouch,
+      userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) CriOS/131.0.0.0 Mobile/15E148 Safari/604.1' });
+    const page = await ctx.newPage();
+    await page.goto('/?skipintro#/');
+    const btn = page.getByTestId('install-app').last();
+    await btn.scrollIntoViewIfNeeded();
+    await btn.click();
+    await expect(page.getByTestId('install-steps')).toContainText("Chrome's Share");
+    await ctx.close();
+  });
+  test('inside Instagram the steps first say to open Safari', async ({ browser }) => {
+    const ctx = await browser.newContext({ viewport, deviceScaleFactor, isMobile, hasTouch,
+      userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148 Instagram 350.0.0.0' });
+    const page = await ctx.newPage();
+    await page.goto('/?skipintro#/');
+    const btn = page.getByTestId('install-app').last();
+    await btn.scrollIntoViewIfNeeded();
+    await btn.click();
+    await expect(page.getByTestId('install-open-safari')).toContainText('Open in Safari');
+    await ctx.close();
+  });
 });
 
 test('the installed app plays the door opening on every launch, but not on a reload inside the app', async ({ page }) => {

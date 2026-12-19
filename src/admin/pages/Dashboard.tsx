@@ -80,7 +80,7 @@ export default function Dashboard() {
         title="Dashboard"
         sub={`${first ? `Vanakkam, ${first} · ` : ''}${today}. Sales and revenue are not tracked yet, so none are shown.`}
         actions={<>
-          <InstallApp tone="light" label="Install admin app" />
+          <InstallApp tone="light" label="Install admin app" appName="RJ Admin" icon="/icons/admin-192.png" />
           {can('catalogue.write') && <Button tone="primary" icon={<Plus size={16} />} onClick={() => go('products', 'new')}>Add product</Button>}
         </>}
       />
