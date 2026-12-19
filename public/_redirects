@@ -1,2 +1,4 @@
-# The admin portal lives in the same page; /admin opens it.
-/admin  /index.html  200
+# The admin portal lives in the same page at /admin (the site's single-page fallback serves it).
+# Do not rewrite to /index.html here: Cloudflare redirects /index.html to /, which opened the shop instead.
+# /admin/ (trailing slash) would break the page's relative file paths, so send it to /admin.
+/admin/  /admin  301
