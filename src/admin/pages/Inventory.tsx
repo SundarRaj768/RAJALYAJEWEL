@@ -31,6 +31,8 @@ export default function Inventory() {
   const [target, setTarget] = useState<AdminProduct | null>(null);
   const [type, setType] = useState<StockTxnType>('received');
   const [qty, setQty] = useState('1');
+  // for an adjustment: reduce (−) or add (+); the quantity box only ever needs digits (phone number pads have no minus key)
+  const [dir, setDir] = useState<'down' | 'up'>('down');
   const [reason, setReason] = useState('');
   const [err, setErr] = useState('');
   const [busy, setBusy] = useState(false);
@@ -40,31 +42,36 @@ export default function Inventory() {
   function open(p: AdminProduct) {
     setTarget(p);
     setType('received');
+    setDir('down');
     setQty('1');
     setReason('');
     setErr('');
   }
   async function submit() {
     if (!target) return;
-    const n = Number(qty);
-    // a minus number means "reduce": that is an adjustment, whatever was picked
-    if (Number.isInteger(n) && n < 0 && type !== 'adjustment') {
-      setType('adjustment');
-      setErr(reason.trim() ? '' : 'Reducing stock is an Adjustment: changed it for you. Pick or type a reason, then Save.');
-      if (!reason.trim()) return;
-    }
-    if (!Number.isInteger(n) || n === 0) {
-      setErr(type === 'adjustment' ? 'Enter a whole number, e.g. 3 or -2' : 'Enter a whole number above 0');
+    const raw = qty.trim();
+    const neg = /^[-−]/.test(raw);
+    const count = Number(raw.replace(/^[-−+]/, ''));
+    if (!Number.isInteger(count) || count <= 0) {
+      setErr('Enter how many, e.g. 1');
       return;
     }
-    if ((type === 'adjustment' || type === 'damaged') && !reason.trim()) {
-      setErr('Add a short reason for this change');
+    // a pasted minus number means "reduce": that is an adjustment, whatever was picked
+    if (neg && type !== 'adjustment') {
+      setType('adjustment');
+      setDir('down');
+      setQty(String(count));
+    }
+    const kind: StockTxnType = neg ? 'adjustment' : type;
+    const n = kind === 'adjustment' && (neg || dir === 'down') ? -count : count;
+    if ((kind === 'adjustment' || kind === 'damaged') && !reason.trim()) {
+      setErr('Pick or type a reason, then Save.');
       return;
     }
     setBusy(true);
     setErr('');
     try {
-      await api.adjustStock(target.id, type, n, reason.trim());
+      await api.adjustStock(target.id, kind, n, reason.trim());
       toast('ok', `Stock updated for ${target.name}`);
       setTarget(null);
       list.reload();
@@ -147,12 +154,29 @@ export default function Inventory() {
         {target && (
           <div className="grid gap-4">
             <p className="text-[13.5px]"><b className="font-medium">{target.name}</b><span className="block text-a-muted">On hand {target.on_hand} · reserved {target.reserved} · available {target.available}</span></p>
-            <Select label="Movement" value={type} hint={EFFECT[type]} onChange={(e) => { setType(e.target.value as StockTxnType); setErr(''); }}>
-              {(Object.keys(EFFECT) as StockTxnType[]).filter((k) => k !== 'sold').map((k) => <option key={k} value={k}>{k === 'adjustment' ? 'Adjustment (reduce − / add +)' : TXN_LABEL[k]}</option>)}
+            <div className="grid grid-cols-2 gap-2" role="group" aria-label="Add or reduce">
+              <button type="button" onClick={() => { setType('received'); setErr(''); }} aria-pressed={type === 'received'}
+                className={`min-h-12 rounded-xl border text-[14px] font-semibold ${type === 'received' ? 'border-transparent bg-a-ok text-white' : 'border-a-border text-a-text'}`}>＋ Add stock</button>
+              <button type="button" onClick={() => { setType('adjustment'); setDir('down'); setErr(''); }} aria-pressed={type === 'adjustment' && dir === 'down'}
+                className={`min-h-12 rounded-xl border text-[14px] font-semibold ${type === 'adjustment' && dir === 'down' ? 'border-transparent bg-a-danger text-white' : 'border-a-border text-a-text'}`}>− Reduce stock</button>
+            </div>
+            <Select label="Movement type" value={type} hint={type === 'adjustment' ? (dir === 'down' ? 'Takes units off on hand: sold in the shop, a typing mistake, lost' : 'Adds units after a count') : EFFECT[type]}
+              onChange={(e) => { setType(e.target.value as StockTxnType); setErr(''); }}>
+              {(Object.keys(EFFECT) as StockTxnType[]).filter((k) => k !== 'sold').map((k) => <option key={k} value={k}>{k === 'adjustment' ? 'Adjustment (reduce or add)' : TXN_LABEL[k]}</option>)}
             </Select>
-            <TextInput label={type === 'adjustment' ? 'Change (+ or −)' : 'Quantity'} inputMode="numeric" value={qty} onChange={(e) => setQty(e.target.value)} />
+            {type === 'adjustment' && (
+              <div className="flex gap-2" role="group" aria-label="Direction">
+                {(['down', 'up'] as const).map((d) => (
+                  <button key={d} type="button" onClick={() => setDir(d)} aria-pressed={dir === d}
+                    className={`min-h-10 flex-1 rounded-full border text-[13px] font-medium ${dir === d ? 'border-a-accent bg-a-accent-soft text-a-accent' : 'border-a-border text-a-text'}`}>
+                    {d === 'down' ? '− Reduce' : '＋ Add'}
+                  </button>
+                ))}
+              </div>
+            )}
+            <TextInput label={type === 'adjustment' ? (dir === 'down' ? 'How many to take off' : 'How many to add') : 'Quantity'} inputMode="numeric" value={qty} onChange={(e) => setQty(e.target.value)} />
             <TextInput label={type === 'adjustment' || type === 'damaged' ? 'Reason (required)' : 'Note (optional)'} value={reason} maxLength={300} onChange={(e) => setReason(e.target.value)} />
-            {(type === 'adjustment' || type === 'damaged' || Number(qty) < 0) && (
+            {(type === 'adjustment' || type === 'damaged' || /^[-−]/.test(qty.trim())) && (
               <div className="-mt-2 flex flex-wrap gap-2" data-testid="reason-chips">
                 {(type === 'damaged' ? ['Broken', 'Stone missing', 'Plating faded'] : ['Sold in the shop', 'Typing mistake', 'Lost', 'Counted again']).map((r) => (
                   <button key={r} type="button" onClick={() => setReason(r)} className={`min-h-9 rounded-full border px-3 text-[12.5px] ${reason === r ? 'border-a-accent bg-a-accent-soft text-a-accent' : 'border-a-border text-a-text hover:border-a-accent'}`}>{r}</button>

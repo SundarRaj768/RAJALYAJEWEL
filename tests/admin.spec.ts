@@ -190,14 +190,22 @@ test('inventory manager records stock and cannot go below zero', async ({ page }
   await expect(dlg.getByRole('alert')).toContainText('Not enough stock');
   await page.screenshot({ path: 'screenshots/admin-inventory.png' });
 
-  // reducing: a minus number under "Received" switches to Adjustment and asks for a reason (one tap)
+  // reducing: "Reduce stock", just the number (phone keypads have no minus), a one-tap reason
   await dlg.getByRole('button', { name: 'Cancel' }).click();
   await row.getByRole('button', { name: 'Adjust' }).click();
-  await dlg.getByLabel('Quantity').fill('-1');
+  await dlg.getByRole('button', { name: '− Reduce stock' }).click();
+  await dlg.getByLabel('How many to take off').fill('1');
   await dlg.getByRole('button', { name: 'Save movement' }).click();
-  await expect(dlg.getByRole('alert')).toContainText('changed it for you');
-  await expect(dlg.getByLabel('Movement')).toHaveValue('adjustment');
+  await expect(dlg.getByRole('alert')).toContainText('reason');
   await dlg.getByTestId('reason-chips').getByRole('button', { name: 'Sold in the shop' }).click();
+  await dlg.getByRole('button', { name: 'Save movement' }).click();
+  expect(await toast(page)).toContain('Stock updated');
+  await expect(page.getByTestId('txn-row').first()).toContainText('-1');
+
+  // a pasted minus number still works: it becomes a reduction
+  await row.getByRole('button', { name: 'Adjust' }).click();
+  await dlg.getByLabel('Quantity').fill('-1');
+  await dlg.getByTestId('reason-chips').getByRole('button', { name: 'Typing mistake' }).click();
   await dlg.getByRole('button', { name: 'Save movement' }).click();
   expect(await toast(page)).toContain('Stock updated');
   await expect(page.getByTestId('txn-row').first()).toContainText('-1');
