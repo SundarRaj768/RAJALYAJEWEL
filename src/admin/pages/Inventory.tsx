@@ -13,7 +13,7 @@ const EFFECT: Record<StockTxnType, string> = {
   opening: 'Sets the starting count (only for items with no stock history)',
   received: 'Adds to on hand',
   returned: 'Adds back to on hand',
-  adjustment: 'Corrects on hand up (+) or down (−) after a count',
+  adjustment: 'To reduce stock (sold in the shop, a typing mistake, lost) enter a minus number, e.g. -1. Also for adding after a count (+).',
   damaged: 'Moves units from on hand to damaged',
   reserved: 'Holds units for a customer; they stop being available',
   released: 'Releases held units back to available',
@@ -47,7 +47,13 @@ export default function Inventory() {
   async function submit() {
     if (!target) return;
     const n = Number(qty);
-    if (!Number.isInteger(n) || n === 0 || (type !== 'adjustment' && n < 0)) {
+    // a minus number means "reduce": that is an adjustment, whatever was picked
+    if (Number.isInteger(n) && n < 0 && type !== 'adjustment') {
+      setType('adjustment');
+      setErr(reason.trim() ? '' : 'Reducing stock is an Adjustment: changed it for you. Pick or type a reason, then Save.');
+      if (!reason.trim()) return;
+    }
+    if (!Number.isInteger(n) || n === 0) {
       setErr(type === 'adjustment' ? 'Enter a whole number, e.g. 3 or -2' : 'Enter a whole number above 0');
       return;
     }
@@ -141,11 +147,18 @@ export default function Inventory() {
         {target && (
           <div className="grid gap-4">
             <p className="text-[13.5px]"><b className="font-medium">{target.name}</b><span className="block text-a-muted">On hand {target.on_hand} · reserved {target.reserved} · available {target.available}</span></p>
-            <Select label="Movement" value={type} hint={EFFECT[type]} onChange={(e) => setType(e.target.value as StockTxnType)}>
-              {(Object.keys(EFFECT) as StockTxnType[]).filter((k) => k !== 'sold').map((k) => <option key={k} value={k}>{TXN_LABEL[k]}</option>)}
+            <Select label="Movement" value={type} hint={EFFECT[type]} onChange={(e) => { setType(e.target.value as StockTxnType); setErr(''); }}>
+              {(Object.keys(EFFECT) as StockTxnType[]).filter((k) => k !== 'sold').map((k) => <option key={k} value={k}>{k === 'adjustment' ? 'Adjustment (reduce − / add +)' : TXN_LABEL[k]}</option>)}
             </Select>
             <TextInput label={type === 'adjustment' ? 'Change (+ or −)' : 'Quantity'} inputMode="numeric" value={qty} onChange={(e) => setQty(e.target.value)} />
             <TextInput label={type === 'adjustment' || type === 'damaged' ? 'Reason (required)' : 'Note (optional)'} value={reason} maxLength={300} onChange={(e) => setReason(e.target.value)} />
+            {(type === 'adjustment' || type === 'damaged' || Number(qty) < 0) && (
+              <div className="-mt-2 flex flex-wrap gap-2" data-testid="reason-chips">
+                {(type === 'damaged' ? ['Broken', 'Stone missing', 'Plating faded'] : ['Sold in the shop', 'Typing mistake', 'Lost', 'Counted again']).map((r) => (
+                  <button key={r} type="button" onClick={() => setReason(r)} className={`min-h-9 rounded-full border px-3 text-[12.5px] ${reason === r ? 'border-a-accent bg-a-accent-soft text-a-accent' : 'border-a-border text-a-text hover:border-a-accent'}`}>{r}</button>
+                ))}
+              </div>
+            )}
             {err && <p role="alert" className="text-[13px] text-a-danger">{err}</p>}
           </div>
         )}
