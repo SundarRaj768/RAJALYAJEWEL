@@ -1,10 +1,9 @@
 import { Mail, MapPin, MessageCircle, Phone } from 'lucide-react';
+import logoSrc from '../assets/logo.svg';
 import { chatLink, storeWhatsApp } from '../domain/whatsapp';
 import { InstallApp } from '../pwa/InstallApp';
-import { brand } from '../config/brand';
 import { categories } from '../data/catalog';
 import { useShowroom } from '../state/ShowroomContext';
-import { asset } from '../utils/format';
 import { useSiteSettings } from '../state/siteSettings';
 
 const YEAR = new Date().getFullYear();
@@ -33,7 +32,7 @@ export function Footer() {
         <div className="grid gap-8 px-5 py-8 md:grid-cols-12 md:px-10 md:py-10">
           <div className="md:col-span-5">
             <a href="#top" className="inline-flex items-center gap-3">
-              <img src={asset(brand.logo)} alt="" className="h-9 w-9" />
+              <img src={logoSrc} alt="" className="h-9 w-9" />
               <span className="font-serif text-[26px] text-ink">{site.name}</span>
             </a>
             <p className="mt-2 max-w-[36ch] text-[14px] leading-relaxed text-ink/70">{site.tagline}.</p>

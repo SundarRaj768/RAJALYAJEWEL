@@ -1,11 +1,10 @@
 import { InstallApp } from '../pwa/InstallApp';
+import logoSrc from '../assets/logo.svg';
 import { AnimatePresence, motion, useScroll, useMotionValueEvent } from 'framer-motion';
 import { Heart, Menu, ShoppingBag, UserRound, X } from 'lucide-react';
 import { useCustomer } from '../account/sync';
 import { useEffect, useState } from 'react';
-import { brand } from '../config/brand';
 import { useStore } from '../state/StoreContext';
-import { asset } from '../utils/format';
 import { useSiteSettings } from '../state/siteSettings';
 import { TRYON } from '../config/features';
 
@@ -46,7 +45,7 @@ export function Header({ visible }: { visible: boolean }) {
     >
       <div className={`mx-auto flex max-w-[1400px] items-center justify-between gap-3 px-4 transition-[height] duration-500 sm:px-5 md:px-10 ${solid ? 'h-14 md:h-16' : 'h-16 md:h-20'}`}>
         <a href="#top" className="flex min-w-0 items-center gap-2 sm:gap-3" aria-label={`${site.name} home`}>
-          <img src={asset(brand.logo)} alt="" className="h-7 w-7 md:h-8 md:w-8" />
+          <img src={logoSrc} alt="" className="h-7 w-7 md:h-8 md:w-8" />
           <span className="font-serif text-[19px] tracking-[0.04em] whitespace-nowrap text-on-night sm:text-[22px] md:text-[24px]">{site.name}</span>
         </a>
 

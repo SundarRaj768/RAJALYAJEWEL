@@ -1,9 +1,8 @@
 import { useEffect, useState } from 'react';
+import logoSrc from '../assets/logo.svg';
 import { getBackend } from '../api';
 import type { Invoice } from '../domain/invoice';
 import { istDateTime } from '../domain/orders';
-import { asset } from '../utils/format';
-import { brand } from '../config/brand';
 
 const inr = (minor: number) => `₹${(minor / 100).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 const pct = (bp: number) => `${(bp / 100).toLocaleString('en-IN', { maximumFractionDigits: 2 })}%`;
@@ -43,7 +42,7 @@ export function InvoicePage({ token }: { token: string }) {
       <article className="mx-auto max-w-[820px] rounded-2xl bg-white p-5 text-[13px] text-[#211A14] shadow-sm sm:p-9 print:max-w-none print:rounded-none print:p-0 print:shadow-none" data-testid="invoice">
         <header className="flex flex-wrap items-start justify-between gap-4 border-b border-[#e6dccb] pb-5">
           <div className="flex items-start gap-3">
-            <img src={asset(brand.logo)} alt="" className="h-12 w-12" />
+            <img src={logoSrc} alt="" className="h-12 w-12" />
             <div>
               <p className="font-serif text-[22px] leading-tight">{inv.seller.legal_name}</p>
               <p className="mt-1 max-w-[320px] whitespace-pre-line text-[12px] text-[#6b5d4f]">{inv.seller.address}</p>
