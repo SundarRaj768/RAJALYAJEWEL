@@ -4,9 +4,9 @@ import sharp from 'sharp';
 import { readFileSync } from 'node:fs';
 
 const svg = readFileSync('public/favicon.svg');
-await sharp(svg, { density: 600 }).resize(192, 192).png().toFile('public/icons/icon-192.png');
-await sharp(svg, { density: 600 }).resize(512, 512).png().toFile('public/icons/icon-512.png');
+await sharp(svg, { density: 600 }).resize(192, 192).png().toFile('public/icons/rk-192.png');
+await sharp(svg, { density: 600 }).resize(512, 512).png().toFile('public/icons/rk-512.png');
 const inner = await sharp(svg, { density: 600 }).resize(400, 400).png().toBuffer();
 await sharp({ create: { width: 512, height: 512, channels: 4, background: '#123D32' } })
-  .composite([{ input: inner, left: 56, top: 56 }]).png().toFile('public/icons/maskable-512.png');
+  .composite([{ input: inner, left: 56, top: 56 }]).png().toFile('public/icons/rk-maskable-512.png');
 console.log('icons written');

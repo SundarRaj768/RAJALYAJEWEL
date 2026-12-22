@@ -25,7 +25,7 @@ export function moveToAdminPath() {
 /** The head tags for installing the admin app (Chrome/Edge read the manifest; iPhone uses the title and touch icon). */
 export function applyAdminAppHead() {
   setLink('manifest', '/admin.webmanifest');
-  setLink('apple-touch-icon', '/icons/admin-apple-touch.png');
+  setLink('apple-touch-icon', '/icons/rk-admin-apple-touch.png');
   setMeta('apple-mobile-web-app-title', 'RK Admin');
   setMeta('application-name', 'Rajalya Jewel Admin');
   setMeta('theme-color', '#fdf6fa');

@@ -79,7 +79,7 @@ self.addEventListener('push', (event) => {
   try { payload = event.data ? event.data.json() : {}; } catch (e) { payload = {}; }
   const m = payload.data || payload;
   event.waitUntil(self.registration.showNotification(String(m.title || 'Order update').slice(0, 80), {
-    body: String(m.body || '').slice(0, 200), icon: '/icons/icon-192.png', badge: '/favicon.svg', data: { link: m.link || '/' },
+    body: String(m.body || '').slice(0, 200), icon: '/icons/rk-192.png', badge: '/favicon.svg', data: { link: m.link || '/' },
   }));
 });
 

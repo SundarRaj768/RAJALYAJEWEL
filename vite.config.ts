@@ -12,7 +12,7 @@ import type { Plugin } from 'vite';
 function adminPage(): Plugin {
   // tolerant of how the built page writes its tags (with or without " />")
   const swaps: [RegExp, string][] = [
-    [/<link rel="apple-touch-icon" href="[^"]*"\s*\/?>/, '<link rel="apple-touch-icon" href="/icons/admin-apple-touch.png">'],
+    [/<link rel="apple-touch-icon" href="[^"]*"\s*\/?>/, '<link rel="apple-touch-icon" href="/icons/rk-admin-apple-touch.png">'],
     [/<link rel="manifest" href="[^"]*"\s*\/?>/, '<link rel="manifest" href="/admin.webmanifest">\n    <meta name="robots" content="noindex, nofollow">'],
     [/<meta name="application-name" content="[^"]*"\s*\/?>/, '<meta name="application-name" content="Rajalya Jewel Admin">'],
     [/<meta name="apple-mobile-web-app-title" content="[^"]*"\s*\/?>/, '<meta name="apple-mobile-web-app-title" content="RK Admin">'],

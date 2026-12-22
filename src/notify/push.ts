@@ -32,7 +32,7 @@ async function deviceToken(ask: boolean): Promise<string | null> {
   // while the page is open, show the update the same way
   onMessage(messaging, (p) => {
     const d = (p.data ?? {}) as Record<string, string>;
-    void reg.showNotification(d.title ?? 'Order update', { body: d.body ?? '', icon: '/apple-touch-icon.png', data: { link: d.link ?? '/' } });
+    void reg.showNotification(d.title ?? 'Order update', { body: d.body ?? '', icon: '/icons/rk-apple-touch.png', data: { link: d.link ?? '/' } });
   });
   return getToken(messaging, { vapidKey: VAPID, serviceWorkerRegistration: reg });
 }

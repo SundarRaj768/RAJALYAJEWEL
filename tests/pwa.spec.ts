@@ -34,7 +34,7 @@ test('the admin is its own app: /admin with its own manifest, name and icon; the
   await page.goto('/#/admin');
   await expect.poll(() => new URL(page.url()).pathname).toBe('/admin');
   await expect(page.locator('link[rel="manifest"]')).toHaveAttribute('href', '/admin.webmanifest');
-  await expect(page.locator('link[rel="apple-touch-icon"]')).toHaveAttribute('href', '/icons/admin-apple-touch.png');
+  await expect(page.locator('link[rel="apple-touch-icon"]')).toHaveAttribute('href', '/icons/rk-admin-apple-touch.png');
   await expect(page.locator('meta[name="apple-mobile-web-app-title"]')).toHaveAttribute('content', 'RK Admin');
   await expect(page).toHaveTitle('Rajalya Jewel Admin');
 
@@ -43,7 +43,7 @@ test('the admin is its own app: /admin with its own manifest, name and icon; the
   const m = await res.json();
   expect(m).toMatchObject({ id: '/admin', short_name: 'RK Admin', display: 'standalone', scope: '/admin' });
   expect(m.start_url.startsWith('/admin')).toBe(true);
-  for (const i of [...m.icons, { src: '/icons/admin-apple-touch.png' }]) {
+  for (const i of [...m.icons, { src: '/icons/rk-admin-apple-touch.png' }]) {
     const r = await request.get(i.src);
     expect(r.ok()).toBe(true);
     expect(r.headers()['content-type']).toContain('image/png');
@@ -137,7 +137,7 @@ test.describe('iPhone', () => {
     await page.getByTestId('install-app').click();
     const steps = page.getByTestId('install-steps');
     await expect(steps).toContainText('Add RK Admin to your Home Screen');
-    await expect(steps.locator('img')).toHaveAttribute('src', '/icons/admin-192.png');
+    await expect(steps.locator('img')).toHaveAttribute('src', '/icons/rk-admin-192.png');
   });
 });
 

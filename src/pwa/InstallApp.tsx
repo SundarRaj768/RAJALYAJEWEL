@@ -16,7 +16,7 @@ function appleBrowser(): 'safari' | 'chrome' | 'in-app' {
  * "Install the app": the browser's own install dialog where there is one (Android, desktop Chrome/Edge);
  * on iPhone and iPad, the two steps to add it to the Home Screen. Hidden once installed.
  */
-export function InstallApp({ className = '', tone = 'night', label = 'Install the app', appName = 'Rajalya Jewel', icon = '/icons/icon-192.png' }: {
+export function InstallApp({ className = '', tone = 'night', label = 'Install the app', appName = 'Rajalya Jewel', icon = '/icons/rk-192.png' }: {
   className?: string; tone?: 'night' | 'light'; label?: string; appName?: string; icon?: string;
 }) {
   const st = useInstallState();
