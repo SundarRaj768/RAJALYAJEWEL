@@ -35,13 +35,13 @@ test('the admin is its own app: /admin with its own manifest, name and icon; the
   await expect.poll(() => new URL(page.url()).pathname).toBe('/admin');
   await expect(page.locator('link[rel="manifest"]')).toHaveAttribute('href', '/admin.webmanifest');
   await expect(page.locator('link[rel="apple-touch-icon"]')).toHaveAttribute('href', '/icons/admin-apple-touch.png');
-  await expect(page.locator('meta[name="apple-mobile-web-app-title"]')).toHaveAttribute('content', 'RJ Admin');
+  await expect(page.locator('meta[name="apple-mobile-web-app-title"]')).toHaveAttribute('content', 'RK Admin');
   await expect(page).toHaveTitle('Rajalya Jewel Admin');
 
   const res = await request.get('/admin.webmanifest');
   expect(res.ok()).toBe(true);
   const m = await res.json();
-  expect(m).toMatchObject({ id: '/admin', short_name: 'RJ Admin', display: 'standalone', scope: '/admin' });
+  expect(m).toMatchObject({ id: '/admin', short_name: 'RK Admin', display: 'standalone', scope: '/admin' });
   expect(m.start_url.startsWith('/admin')).toBe(true);
   for (const i of [...m.icons, { src: '/icons/admin-apple-touch.png' }]) {
     const r = await request.get(i.src);
@@ -126,17 +126,17 @@ test.describe('iPhone', () => {
     await expect(steps).toHaveCount(0);
   });
 
-  test('the admin installs as RJ Admin on iPhone, with its own icon', async ({ page }) => {
+  test('the admin installs as RK Admin on iPhone, with its own icon', async ({ page }) => {
     await page.goto('/admin');
     await page.getByLabel('Email').fill('owner@demo.aurum');
     await page.getByLabel('Password').fill('Owner#2026');
     await page.getByRole('button', { name: 'Sign in' }).click();
     await expect(page.getByRole('heading', { name: 'Dashboard' })).toBeVisible();
     await expect(page.locator('link[rel="manifest"]')).toHaveAttribute('href', '/admin.webmanifest');
-    await expect(page.locator('meta[name="apple-mobile-web-app-title"]')).toHaveAttribute('content', 'RJ Admin');
+    await expect(page.locator('meta[name="apple-mobile-web-app-title"]')).toHaveAttribute('content', 'RK Admin');
     await page.getByTestId('install-app').click();
     const steps = page.getByTestId('install-steps');
-    await expect(steps).toContainText('Add RJ Admin to your Home Screen');
+    await expect(steps).toContainText('Add RK Admin to your Home Screen');
     await expect(steps.locator('img')).toHaveAttribute('src', '/icons/admin-192.png');
   });
 });

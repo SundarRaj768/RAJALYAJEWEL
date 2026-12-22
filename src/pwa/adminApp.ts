@@ -1,6 +1,6 @@
 /**
  * The admin is its own installable app: it lives at /admin with its own manifest, name and icon, so the
- * owner's phone gets a separate "RJ Admin" app next to (or without) the customer shop app.
+ * owner's phone gets a separate "RK Admin" app next to (or without) the customer shop app.
  * The page is the same; this only points the browser at the admin's manifest and icons.
  */
 const ADMIN_PATH = '/admin';
@@ -26,7 +26,7 @@ export function moveToAdminPath() {
 export function applyAdminAppHead() {
   setLink('manifest', '/admin.webmanifest');
   setLink('apple-touch-icon', '/icons/admin-apple-touch.png');
-  setMeta('apple-mobile-web-app-title', 'RJ Admin');
+  setMeta('apple-mobile-web-app-title', 'RK Admin');
   setMeta('application-name', 'Rajalya Jewel Admin');
   setMeta('theme-color', '#fdf6fa');
   setMeta('robots', 'noindex, nofollow');

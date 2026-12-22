@@ -1,7 +1,7 @@
 {
   "id": "/admin",
   "name": "Rajalya Jewel Admin",
-  "short_name": "RJ Admin",
+  "short_name": "RK Admin",
   "description": "The shop's admin: orders, payments, products, stock and customers.",
   "lang": "en-IN",
   "start_url": "/admin?source=admin-app",

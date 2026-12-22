@@ -4,7 +4,7 @@
  */
 export const brand = {
   name: 'Rajalya Jewel',
-  shortName: 'RJ',
+  shortName: 'RK',
   tagline: 'Heirloom jewellery, crafted by hand',
   logo: 'logo.svg',
   colors: {

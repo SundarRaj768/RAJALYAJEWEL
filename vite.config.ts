@@ -15,7 +15,7 @@ function adminPage(): Plugin {
     [/<link rel="apple-touch-icon" href="[^"]*"\s*\/?>/, '<link rel="apple-touch-icon" href="/icons/admin-apple-touch.png">'],
     [/<link rel="manifest" href="[^"]*"\s*\/?>/, '<link rel="manifest" href="/admin.webmanifest">\n    <meta name="robots" content="noindex, nofollow">'],
     [/<meta name="application-name" content="[^"]*"\s*\/?>/, '<meta name="application-name" content="Rajalya Jewel Admin">'],
-    [/<meta name="apple-mobile-web-app-title" content="[^"]*"\s*\/?>/, '<meta name="apple-mobile-web-app-title" content="RJ Admin">'],
+    [/<meta name="apple-mobile-web-app-title" content="[^"]*"\s*\/?>/, '<meta name="apple-mobile-web-app-title" content="RK Admin">'],
     [/<meta name="theme-color" content="[^"]*"\s*\/?>/, '<meta name="theme-color" content="#fdf6fa">'],
     [/<title>[^<]*<\/title>/, '<title>Rajalya Jewel Admin</title>'],
   ];
