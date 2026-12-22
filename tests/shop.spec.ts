@@ -48,6 +48,7 @@ test('a card adds to the bag; the bag keeps it', async ({ page }) => {
   await page.waitForFunction(() => !!localStorage.getItem('ai-catalogue-v2'));
   await grid(page).getByTestId('product-card').first().getByRole('button', { name: 'Add to Bag' }).click();
   await expect(page.getByTestId('bag-count')).toHaveText('1');
+  await page.waitForFunction(() => (localStorage.getItem('ai-bag-v1') ?? '[]') !== '[]');
   await page.reload();
   await expect(page.getByTestId('bag-count')).toHaveText('1');
 });

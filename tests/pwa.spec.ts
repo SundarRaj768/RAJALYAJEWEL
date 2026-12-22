@@ -65,7 +65,7 @@ test('the app worker keeps the site so it opens offline, and never caches other 
   await expect.poll(() => page.evaluate(() => !!navigator.serviceWorker.controller)).toBe(true);
   await page.waitForLoadState('networkidle');
   const kept = await page.evaluate(async () => (await caches.keys()).sort());
-  expect(kept).toEqual(expect.arrayContaining(['rj-shell-v1', 'rj-static-v1']));
+  expect(kept).toEqual(expect.arrayContaining(['rj-shell-v1', 'rj-static-v2']));
   await context.setOffline(true);
   await page.reload();
   await expect(page.getByRole('banner')).toBeVisible();

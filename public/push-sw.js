@@ -5,7 +5,7 @@
    - Never touches other websites (Supabase, Firebase, payments) or /api.
    - Push: shows order updates the person asked for; a tap opens the order (pages of this website only). */
 const SHELL = 'rj-shell-v1';
-const STATIC = 'rj-static-v1';
+const STATIC = 'rj-static-v2'; // v2: new RK icons
 const MEDIA = 'rj-media-v1';
 const KEEP = [SHELL, STATIC, MEDIA];
 const MEDIA_MAX = 160;
