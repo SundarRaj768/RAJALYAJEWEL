@@ -7,6 +7,17 @@ export interface Category {
   id: CategoryId;
   name: string;
   tagline: string;
+  /** the category's own cover photo, when the owner added one */
+  image?: string | null;
+}
+
+/** A banner in the shop's slider. */
+export interface SiteBanner {
+  id: string;
+  title: string;
+  subtitle: string;
+  image: string;
+  link: { kind: 'product' | 'shop'; id: string } | null;
 }
 
 export type StockStatus = 'in_stock' | 'low_stock' | 'made_to_order' | 'out_of_stock';

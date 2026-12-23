@@ -4,7 +4,7 @@ import { Suspense, lazy, useEffect, useState } from 'react';
 import { TRYON } from '../config/features';
 import type { ComponentType } from 'react';
 import {
-  Boxes, ExternalLink, FileSpreadsheet, FolderTree, Gem, History, Images, KeyRound, Layers, LayoutDashboard, LogOut, Menu, Moon, Palette, Receipt, ShoppingBag, Mail, Ticket, MessageSquareQuote, Undo2, BarChart3, ScanFace,
+  Boxes, ExternalLink, FileSpreadsheet, FolderTree, Gem, History, Images, KeyRound, Layers, LayoutDashboard, LogOut, Menu, Moon, Palette, Receipt, ShoppingBag, Mail, Ticket, MessageSquareQuote, Undo2, BarChart3, GalleryHorizontal, ScanFace,
   PanelLeftClose, PanelLeftOpen, Store, Sun, Tag, Type, UserRound, Users, Wand2, X,
 } from 'lucide-react';
 import { backendMode } from '../api';
@@ -34,6 +34,7 @@ const CheckoutPage = lazy(() => import('./pages/Checkout'));
 const OrdersPage = lazy(() => import('./pages/Orders'));
 const MessagesPage = lazy(() => import('./pages/Messages'));
 const CouponsPage = lazy(() => import('./pages/Coupons'));
+const BannersPage = lazy(() => import('./pages/Banners'));
 const ReviewsPage = lazy(() => import('./pages/Reviews'));
 const ReturnsPage = lazy(() => import('./pages/Returns'));
 const ReportsPage = lazy(() => import('./pages/Reports'));
@@ -46,6 +47,7 @@ const NAV: NavItem[] = [
   { key: 'messages', label: 'Customer messages', icon: Mail, cap: 'orders.manage' },
   { key: 'products', label: 'Products', icon: Gem, cap: 'catalogue.read' },
   { key: 'categories', label: 'Categories', icon: FolderTree, cap: 'catalogue.read' },
+  { key: 'banners', label: 'Banners', icon: GalleryHorizontal, cap: 'catalogue.read' },
   { key: 'collections', label: 'Collections', icon: Layers, cap: 'catalogue.read' },
   { key: 'pricing', label: 'Pricing', icon: Tag, cap: 'catalogue.read' },
   { key: 'inventory', label: 'Inventory', icon: Boxes, cap: 'catalogue.read' },
@@ -260,6 +262,7 @@ function Page({ section, id }: { section: string; id?: string }) {
     case 'orders': return <OrdersPage />;
     case 'messages': return <MessagesPage />;
     case 'coupons': return <CouponsPage />;
+    case 'banners': return <BannersPage />;
     case 'reviews': return <ReviewsPage />;
     case 'returns': return <ReturnsPage />;
     case 'reports': return <ReportsPage />;

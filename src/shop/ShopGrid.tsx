@@ -8,6 +8,8 @@ import { catalogueVersion, categories, categoryName, products, subscribeCatalogu
 import { useShowroom } from '../state/ShowroomContext';
 import { ProductCard } from '../components/ProductCard';
 import { useSiteSettings } from '../state/siteSettings';
+import { HeroBanner } from './HeroBanner';
+import { ShopByCategory } from './ShopByCategory';
 import type { Product } from '../types';
 
 type Sort = 'featured' | 'new' | 'low' | 'high';
@@ -69,7 +71,9 @@ export function ShopGrid() {
 
   return (
     <section id="showroom" className="relative pt-20 pb-10 md:pt-24 md:pb-16" data-testid="shop-grid" aria-labelledby="shop-title">
-      <div className="mx-auto max-w-[1400px] px-3 md:px-8">
+      <HeroBanner />
+      <ShopByCategory />
+      <div className="mx-auto mt-6 max-w-[1400px] px-3 md:mt-8 md:px-8">
         <motion.div initial={reduced ? false : { opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.6, ease: [0.22, 1, 0.36, 1] }} className="px-1">
           <p className="eyebrow-dark">{site.name}</p>
           <h1 id="shop-title" className="mt-1 font-serif text-[clamp(30px,4vw,52px)] leading-[1.04] text-ink">Shop the <span className="text-jewel">collection</span></h1>
@@ -77,7 +81,7 @@ export function ShopGrid() {
 
         {products.length > 0 && (
           <motion.div initial={reduced ? false : { opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.6, delay: 0.08, ease: [0.22, 1, 0.36, 1] }}
-            className="glass-panel sticky top-[60px] z-20 mt-4 rounded-[22px] p-2.5 md:top-[70px] md:mt-6 md:p-3" data-testid="shop-toolbar">
+            className="glass-panel sticky top-[60px] z-20 mt-4 scroll-mt-[64px] rounded-[22px] p-2.5 md:top-[70px] md:mt-6 md:scroll-mt-[74px] md:p-3" id="shop-toolbar" data-testid="shop-toolbar">
             <div className="flex items-center gap-2">
               <label className="glass-input flex min-h-11 min-w-0 flex-1 items-center gap-2 rounded-full pr-1 pl-3.5">
                 <Search size={17} className="shrink-0 text-ink/55" aria-hidden="true" />

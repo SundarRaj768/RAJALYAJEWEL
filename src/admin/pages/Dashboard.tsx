@@ -1,6 +1,6 @@
 import type { ComponentType } from 'react';
 import {
-  BarChart3, Boxes, ChevronRight, CircleCheck, CreditCard, Eye, FolderTree, Gem, ImageOff, Mail, MessageSquareQuote, Package, PackageOpen,
+  BarChart3, Boxes, GalleryHorizontal, ChevronRight, CircleCheck, CreditCard, Eye, FolderTree, Gem, ImageOff, Mail, MessageSquareQuote, Package, PackageOpen,
   PackageX, PencilLine, Plus, Receipt, ShoppingBag, Star, Ticket, TriangleAlert, Truck, Type, Undo2, Users,
 } from 'lucide-react';
 import { gem } from '../../utils/gems';
@@ -29,6 +29,7 @@ const QUICK: { label: string; to: string; id?: string; icon: Icon; cap: Capabili
   { label: 'Orders', to: 'orders', icon: Receipt, cap: 'orders.read' },
   { label: 'Products', to: 'products', icon: Gem, cap: 'catalogue.read' },
   { label: 'Stock', to: 'inventory', icon: Boxes, cap: 'catalogue.read' },
+  { label: 'Banners', to: 'banners', icon: GalleryHorizontal, cap: 'catalogue.read' },
   { label: 'Messages', to: 'messages', icon: Mail, cap: 'orders.manage' },
   { label: 'Payments & delivery', to: 'checkout', icon: ShoppingBag, cap: 'catalogue.read' },
   { label: 'Coupons', to: 'coupons', icon: Ticket, cap: 'catalogue.read' },
@@ -111,7 +112,7 @@ export default function Dashboard() {
       {/* shortcuts: small icons, like a phone's home screen */}
       <section aria-labelledby="quick-title" className="mb-5">
         <h2 id="quick-title" className="mb-2 text-[12px] font-bold tracking-[0.14em] text-a-muted uppercase">Quick actions</h2>
-        <ul className="a-card grid grid-cols-4 gap-x-1 gap-y-3 p-3 sm:grid-cols-6 lg:grid-cols-12" data-testid="dash-quick">
+        <ul className="a-card grid grid-cols-4 gap-x-1 gap-y-3 p-3 sm:grid-cols-6 lg:grid-cols-13" data-testid="dash-quick">
           {QUICK.filter((q) => can(q.cap)).map((q, i) => (
             <li key={q.label}>
               <a href={href(q.to, q.id)} className="group flex flex-col items-center gap-1.5 rounded-xl px-1 py-1.5 text-center transition hover:bg-a-raised">

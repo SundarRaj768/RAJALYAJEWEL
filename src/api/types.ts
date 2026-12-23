@@ -19,6 +19,29 @@ export interface PublicCategory {
   image_url: string | null;
   display_order: number;
 }
+/** A shop banner as the website shows it (published, inside its dates, with a photo). */
+export interface PublicBanner {
+  id: string;
+  title: string;
+  subtitle: string;
+  image_url: string;
+  /** #/product/<site id> or #/shop/<category slug>, or none */
+  link_url: string | null;
+  display_order: number;
+}
+/** A banner as the admin edits it. */
+export interface Banner {
+  id: string;
+  title: string;
+  subtitle: string;
+  image_url: string | null;
+  link_url: string | null;
+  status: 'draft' | 'published';
+  starts_at: string | null;
+  ends_at: string | null;
+  display_order: number;
+}
+export type BannerInput = Omit<Banner, 'id'>;
 export interface PublicCollection {
   id: string;
   slug: string;
@@ -105,6 +128,8 @@ export interface PublicCatalogue {
   /** Part B: published website text by key */
   content?: Record<string, string>;
   showroom?: ShowroomConfig | null;
+  /** shop banners, in order (optional: an older backend has none) */
+  banners?: PublicBanner[];
   fetchedAt: string;
 }
 
@@ -300,6 +325,10 @@ export interface Backend {
   listCategories(): Promise<AdminCategory[]>;
   saveCategory(c: Omit<AdminCategory, 'id' | 'product_count'>, id?: string): Promise<void>;
   deleteCategory(id: string): Promise<void>;
+  // shop banners
+  listBanners(): Promise<Banner[]>;
+  saveBanner(b: BannerInput, id?: string): Promise<void>;
+  deleteBanner(id: string): Promise<void>;
   listCollections(): Promise<AdminCollection[]>;
   saveCollection(c: Omit<AdminCollection, 'id'>, id?: string): Promise<void>;
   deleteCollection(id: string): Promise<void>;

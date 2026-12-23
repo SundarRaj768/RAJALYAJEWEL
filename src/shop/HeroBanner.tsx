@@ -1,0 +1,165 @@
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { AnimatePresence, motion } from 'framer-motion';
+import { ChevronLeft, ChevronRight } from 'lucide-react';
+import { banners, catalogueVersion, subscribeCatalogue } from '../data/catalog';
+import { usePrefersReducedMotion } from '../hooks/useMediaQuery';
+import { useShowroom } from '../state/ShowroomContext';
+import { asset } from '../utils/format';
+import type { SiteBanner } from '../types';
+
+const EVERY_MS = 5000;
+
+/**
+ * The banner slider above the shop: the owner's photos, one at a time, with a soft cross-fade and a slow
+ * zoom; swipe, arrows or dots to move; "Shop now" opens the piece or the category it is about.
+ * Nothing is shown when the owner has no live banners. It never covers the products.
+ */
+export function HeroBanner() {
+  useSyncExternalStore(subscribeCatalogue, catalogueVersion);
+  const list = banners;
+  const reduce = usePrefersReducedMotion();
+  const { openDetail, selectCategory } = useShowroom();
+  const [i, setI] = useState(0);
+  const [paused, setPaused] = useState(false);
+  const start = useRef<{ x: number; y: number } | null>(null);
+  const n = list.length;
+  const at = n ? i % n : 0;
+
+  const go = useCallback((d: number) => setI((v) => (v + d + n) % Math.max(1, n)), [n]);
+
+  // autoplay (not with reduced motion, not while a finger or pointer rests on it, not in a hidden tab)
+  useEffect(() => {
+    if (n < 2 || reduce || paused) return;
+    const t = window.setInterval(() => { if (!document.hidden) go(1); }, EVERY_MS);
+    return () => window.clearInterval(t);
+  }, [n, reduce, paused, go]);
+
+  // the next photo is fetched ahead, so a slide never fades into an empty frame
+  useEffect(() => {
+    if (n < 2) return;
+    const img = new Image();
+    img.src = asset(list[(at + 1) % n].image);
+  }, [at, n, list]);
+
+  if (!n) return null;
+  const b = list[at];
+
+  const open = (x: SiteBanner) => {
+    if (!x.link) return;
+    if (x.link.kind === 'product') openDetail(x.link.id);
+    else {
+      selectCategory(x.link.id);
+      document.getElementById('shop-toolbar')?.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'start' });
+    }
+  };
+
+  return (
+    <section
+      className="relative mx-auto max-w-[1400px] px-3 md:px-8"
+      aria-roledescription="carousel"
+      aria-label="Highlights"
+      data-testid="hero-banner"
+      onPointerEnter={() => setPaused(true)}
+      onPointerLeave={() => setPaused(false)}
+    >
+      <div
+        className="glass-panel relative overflow-hidden rounded-[28px] p-1.5"
+        onPointerDown={(e) => { start.current = { x: e.clientX, y: e.clientY }; setPaused(true); }}
+        onPointerUp={(e) => {
+          const s = start.current;
+          start.current = null;
+          setPaused(false);
+          if (!s) return;
+          const dx = e.clientX - s.x;
+          if (Math.abs(dx) > 45 && Math.abs(dx) > Math.abs(e.clientY - s.y)) go(dx < 0 ? 1 : -1);
+        }}
+        onPointerCancel={() => { start.current = null; setPaused(false); }}
+      >
+        <div className="relative aspect-[4/5] overflow-hidden rounded-[22px] bg-[#efe4dc] touch-pan-y select-none sm:aspect-[16/10] lg:aspect-[21/9]">
+          <AnimatePresence initial={false}>
+            <motion.div
+              key={b.id}
+              className="absolute inset-0"
+              initial={reduce ? false : { opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={reduce ? { opacity: 0, transition: { duration: 0 } } : { opacity: 0 }}
+              transition={{ duration: 0.9, ease: 'easeInOut' }}
+              role="group"
+              aria-roledescription="slide"
+              aria-label={`${at + 1} of ${n}: ${b.title}`}
+              data-testid="hero-slide"
+            >
+              {/* wider screens: the whole photo on the right over a soft blur of itself, so the jewellery is never cropped */}
+              <img src={asset(b.image)} alt="" aria-hidden="true" draggable={false} className="absolute inset-0 hidden h-full w-full scale-110 object-cover opacity-80 blur-2xl sm:block" />
+              <motion.img
+                src={asset(b.image)}
+                alt={b.title}
+                draggable={false}
+                className="relative h-full w-full object-cover object-[50%_22%] sm:absolute sm:top-0 sm:right-[5%] sm:w-auto sm:max-w-[62%] sm:object-contain sm:drop-shadow-[0_20px_40px_rgba(0,0,0,0.35)]"
+                initial={reduce ? false : { scale: 1 }}
+                animate={reduce ? undefined : { scale: 1.08 }}
+                transition={{ duration: EVERY_MS / 1000 + 1.5, ease: 'linear' }}
+                fetchPriority={at === 0 ? 'high' : 'auto'}
+              />
+              <div className="pointer-events-none absolute inset-x-0 bottom-0 h-[55%] bg-gradient-to-t from-black/70 via-black/25 to-transparent sm:inset-y-0 sm:right-auto sm:h-full sm:w-[60%] sm:bg-gradient-to-r sm:from-black/60 sm:via-black/25" />
+              <div className="absolute inset-x-0 bottom-0 p-5 pb-10 text-white sm:top-0 sm:right-auto sm:flex sm:w-[48%] sm:flex-col sm:justify-center md:p-10 md:pb-12">
+                <motion.h2
+                  key={`t-${b.id}`}
+                  className="max-w-[18ch] font-serif text-[clamp(28px,4.4vw,54px)] leading-[1.02] drop-shadow-[0_2px_10px_rgba(0,0,0,0.35)]"
+                  initial={reduce ? false : { opacity: 0, y: 18 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ duration: 0.7, delay: 0.25, ease: [0.22, 1, 0.36, 1] }}
+                >
+                  {b.title}
+                </motion.h2>
+                {b.subtitle && (
+                  <motion.p
+                    className="mt-2 max-w-[42ch] text-[14.5px] leading-snug text-white/90 md:text-[16px]"
+                    initial={reduce ? false : { opacity: 0, y: 14 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    transition={{ duration: 0.7, delay: 0.38, ease: [0.22, 1, 0.36, 1] }}
+                  >
+                    {b.subtitle}
+                  </motion.p>
+                )}
+                {b.link && (
+                  <motion.button
+                    type="button"
+                    onClick={() => open(b)}
+                    onPointerDown={(e) => e.stopPropagation()}
+                    onPointerUp={(e) => e.stopPropagation()}
+                    className="btn-gold mt-4 inline-flex min-h-12 items-center self-start rounded-full px-7 text-[14.5px]"
+                    initial={reduce ? false : { opacity: 0, y: 12 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    transition={{ duration: 0.6, delay: 0.5, ease: [0.22, 1, 0.36, 1] }}
+                    data-testid="hero-shop-now"
+                  >
+                    Shop now
+                  </motion.button>
+                )}
+              </div>
+            </motion.div>
+          </AnimatePresence>
+
+          {n > 1 && (
+            <>
+              <button type="button" aria-label="Previous" onClick={() => go(-1)} onPointerDown={(e) => e.stopPropagation()} onPointerUp={(e) => e.stopPropagation()}
+                className="icon-glass absolute top-1/2 left-3 hidden h-11 w-11 -translate-y-1/2 place-items-center rounded-full text-ink md:grid"><ChevronLeft size={20} /></button>
+              <button type="button" aria-label="Next" onClick={() => go(1)} onPointerDown={(e) => e.stopPropagation()} onPointerUp={(e) => e.stopPropagation()}
+                className="icon-glass absolute top-1/2 right-3 hidden h-11 w-11 -translate-y-1/2 place-items-center rounded-full text-ink md:grid"><ChevronRight size={20} /></button>
+              <div className="absolute inset-x-0 bottom-3 flex justify-center gap-1.5" role="tablist" aria-label="Choose a slide">
+                {list.map((x, k) => (
+                  <button key={x.id} type="button" role="tab" aria-selected={k === at} aria-label={`Slide ${k + 1}`}
+                    onClick={() => setI(k)} onPointerDown={(e) => e.stopPropagation()} onPointerUp={(e) => e.stopPropagation()}
+                    className="grid h-6 place-items-center px-0.5">
+                    <span className={`block h-1.5 rounded-full transition-all duration-500 ${k === at ? 'w-6 bg-white' : 'w-1.5 bg-white/55'}`} />
+                  </button>
+                ))}
+              </div>
+            </>
+          )}
+        </div>
+      </div>
+    </section>
+  );
+}

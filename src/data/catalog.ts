@@ -1,5 +1,5 @@
 import raw from './products.json';
-import type { Category, CategoryId, Product, Slot } from '../types';
+import type { Category, CategoryId, Product, SiteBanner, Slot } from '../types';
 import { validateProducts } from './validate';
 
 /*
@@ -13,6 +13,8 @@ export let categories: Category[] = raw.categories as Category[];
 const LIVE = !!import.meta.env.VITE_SUPABASE_URL;
 export let products: Product[] = LIVE ? [] : (raw.products as unknown as Product[]);
 export let featuredProducts: Product[] = [];
+/** the shop's banner slider (none until the owner adds some) */
+export let banners: SiteBanner[] = [];
 export let newArrivals: Product[] = [];
 let byId = new Map<string, Product>();
 let version = 0;
@@ -31,9 +33,10 @@ if (import.meta.env.DEV) {
 }
 
 /** Replaces the catalogue and re-renders subscribers. */
-export function setCatalogue(next: { categories: Category[]; products: Product[] }) {
+export function setCatalogue(next: { categories: Category[]; products: Product[]; banners?: SiteBanner[] }) {
   categories = next.categories;
   products = next.products;
+  banners = next.banners ?? [];
   index();
   version++;
   listeners.forEach((l) => l());

@@ -2,6 +2,7 @@ import { validateCourier } from '../domain/shipping';
 import type { Courier, TrackingKind } from '../domain/shipping';
 import type { AdminOrder, OrderStatus, OrderSummary, OrderView, PaymentOptions, PlaceOrderInput, PlaceOrderResult } from '../domain/orders';
 import { validateCheckoutSettings, validateCoupon } from '../domain/checkout';
+import { validateBanner } from '../domain/banners';
 import type { CartItemIn, CheckoutSettings, Coupon, CouponInput, Quote } from '../domain/checkout';
 import type { Invoice, InvoiceSettings } from '../domain/invoice';
 import type { AdminReview, PublicReview, ReviewInput, ReviewState, ReviewStatus } from '../domain/reviews';
@@ -24,7 +25,7 @@ import type { ProductInput, ProductStatus, Role, StockTxnType } from '../domain/
 import { sanitizeTheme } from '../theme/presets';
 import { ApiError } from './types';
 import type {
-  AdminOrderRow, OrderQuery, CourierInput, MessageRow, AdminCategory, AdminCollection, AdminProduct, AuditEntry, Backend, BrandModel, BrandSettings, ContentEntry, DashboardMetrics,
+  AdminOrderRow, OrderQuery, CourierInput, MessageRow, AdminCategory, AdminCollection, Banner, BannerInput, PublicBanner, AdminProduct, AuditEntry, Backend, BrandModel, BrandSettings, ContentEntry, DashboardMetrics,
   MediaAsset, MediaKind, ModelPose, Page, Placement, PlacementInput, ProductQuery, PublicCatalogue, PublicPlacement, PublicProduct,
   ShowroomConfig, ShowroomSettings, StaffUser, StockTxn, UploadMeta, EmailStatus,
 } from './types';
@@ -108,7 +109,7 @@ export class SupabaseBackend implements Backend {
 
   // ---------------------------------------------------------------- public
   async loadCatalogue(): Promise<PublicCatalogue> {
-    const [cats, cols, prods, imgs, rel, settings, pose, placements, content, showroom] = await Promise.all([
+    const [cats, cols, prods, imgs, rel, settings, pose, placements, content, showroom, banners] = await Promise.all([
       this.db.from('public_categories').select('*').order('display_order'),
       this.db.from('public_collections').select('*').order('display_order'),
       this.db.from('public_products').select('*').order('published_at', { ascending: false }).range(0, 999),
@@ -120,6 +121,7 @@ export class SupabaseBackend implements Backend {
       this.db.from('public_placements').select('*').range(0, 4999),
       this.db.from('public_content').select('key, body'),
       this.db.from('public_showroom').select('config').maybeSingle(),
+      this.db.from('public_banners').select('id, title, subtitle, image_url, link_url, display_order').order('display_order'),
     ]);
     const poseRow = pose.error ? null : (pose.data as { image_url: string; medium_url: string | null; thumb_url: string | null; width: number; height: number; face: { x: number; y: number; w: number; h: number } | null } | null);
     const num = (v: unknown) => Number(v);
@@ -162,6 +164,7 @@ export class SupabaseBackend implements Backend {
         : null,
       content: content.error ? {} : Object.fromEntries((content.data as { key: string; body: string }[]).map((c) => [c.key, c.body])),
       showroom: showroom.error || !showroom.data ? null : ((showroom.data as { config: ShowroomConfig }).config ?? null),
+      banners: banners.error ? [] : ((banners.data ?? []) as PublicBanner[]),
       fetchedAt: new Date().toISOString(),
     };
   }
@@ -319,6 +322,18 @@ export class SupabaseBackend implements Backend {
   }
   async deleteCategory(id: string) {
     check(await this.db.from('product_categories').update({ deleted_at: new Date().toISOString() }).eq('id', id));
+  }
+  async listBanners(): Promise<Banner[]> {
+    return check(await this.db.from('banners').select('id, title, subtitle, image_url, link_url, status, starts_at, ends_at, display_order').order('display_order')) as Banner[];
+  }
+  async saveBanner(b: BannerInput, id?: string) {
+    const err = validateBanner(b);
+    if (err) throw new ApiError(Object.values(err)[0], 'invalid', err);
+    const row = { title: b.title.trim(), subtitle: b.subtitle.trim(), image_url: b.image_url, link_url: b.link_url, status: b.status, starts_at: b.starts_at, ends_at: b.ends_at, display_order: b.display_order };
+    check(id ? await this.db.from('banners').update({ ...row, updated_at: new Date().toISOString() }).eq('id', id) : await this.db.from('banners').insert(row));
+  }
+  async deleteBanner(id: string) {
+    check(await this.db.from('banners').delete().eq('id', id));
   }
   async listCollections(): Promise<AdminCollection[]> {
     const r = await this.db.from('collections').select('*, collection_products(product_id, display_order)').is('deleted_at', null).order('display_order');

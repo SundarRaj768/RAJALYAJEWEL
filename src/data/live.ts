@@ -3,10 +3,11 @@
  * saw (or the bundled snapshot) at once, then loads the live catalogue with
  * retries and swaps it in. If the network fails, the last-known catalogue stays.
  */
+import { bannerTarget } from '../domain/banners';
 import { getBackend } from '../api';
 import type { PublicCatalogue, PublicProduct } from '../api/types';
 import { applyTheme, DEFAULT_THEME, sanitizeTheme } from '../theme/presets';
-import type { Category, DesignStyle, Occasion, Product, Slot } from '../types';
+import type { Category, DesignStyle, Occasion, Product, SiteBanner, Slot } from '../types';
 import { useSiteSettings } from '../state/siteSettings';
 import { safeStorage } from '../utils/format';
 import { setCatalogue } from './catalog';
@@ -40,7 +41,7 @@ let markIdsReady: () => void = () => {};
 export const idsReady = new Promise<void>((r) => (markIdsReady = r));
 
 /** Public catalogue → the Product shape the showroom and studio use. */
-export function toSiteCatalogue(c: PublicCatalogue): { categories: Category[]; products: Product[] } {
+export function toSiteCatalogue(c: PublicCatalogue): { categories: Category[]; products: Product[]; banners: SiteBanner[] } {
   const keyOf = (p: PublicProduct) => p.legacy_id ?? p.slug;
   toUuid.clear();
   toSite.clear();
@@ -105,9 +106,16 @@ export function toSiteCatalogue(c: PublicCatalogue): { categories: Category[]; p
   const categories: Category[] = [...c.categories]
     .sort((a, b) => rank(a.slug) - rank(b.slug))
     .filter((cat) => used.has(cat.slug) && !hidden.has(cat.slug))
-    .map((cat) => ({ id: cat.slug, name: cat.slug === 'bridal' ? 'Bridal Collections' : cat.name, tagline: cat.description }));
+    .map((cat) => ({ id: cat.slug, name: cat.slug === 'bridal' ? 'Bridal Collections' : cat.name, tagline: cat.description, image: cat.image_url }));
   if (products.some((p) => p.newArrival)) categories.push({ id: 'new-arrivals', name: 'New Arrivals', tagline: 'Fresh from the atelier' });
-  return { categories, products };
+  // banners whose piece or category is no longer on the website lose their link, not the picture
+  const shown = new Set(products.map((p) => p.id));
+  const banners: SiteBanner[] = (c.banners ?? []).map((b) => {
+    const t = bannerTarget(b.link_url);
+    const ok = t && (t.kind === 'product' ? shown.has(t.id) : used.has(t.id));
+    return { id: b.id, title: b.title, subtitle: b.subtitle, image: b.image_url, link: ok ? t : null };
+  });
+  return { categories, products, banners };
 }
 
 /** Part B: published placements → preview-model layers keyed by the site's product id. */

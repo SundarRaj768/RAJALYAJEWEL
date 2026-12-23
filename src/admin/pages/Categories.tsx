@@ -1,5 +1,6 @@
+import { UploadButton } from './Media';
 import { useState } from 'react';
-import { Pencil, Plus, Trash2 } from 'lucide-react';
+import { Pencil, Plus, Trash2, X } from 'lucide-react';
 import { ApiError } from '../../api';
 import type { AdminCategory } from '../../api';
 import { slugify } from '../../domain/rules';
@@ -86,7 +87,17 @@ export default function Categories() {
             <TextInput label="Name" value={d.name} error={errors.name} onChange={(e) => set({ name: e.target.value, ...(edit?.id ? {} : { slug: slugify(e.target.value) }) })} />
             <TextInput label="Slug" value={d.slug} error={errors.slug} onChange={(e) => set({ slug: e.target.value.toLowerCase() })} />
             <TextArea label="Description" value={d.description} onChange={(e) => set({ description: e.target.value })} />
-            <TextInput label="Cover image link (optional)" value={d.image_url ?? ''} onChange={(e) => set({ image_url: e.target.value.trim() || null })} />
+            <div>
+              <p className="mb-1.5 text-[13px] font-medium">Cover photo (optional)</p>
+              <p className="mb-2 text-[12.5px] text-a-muted">Shown on the "Shop by category" tile. Without one, the newest piece's photo is used.</p>
+              {d.image_url && (
+                <div className="relative mb-2 w-32 overflow-hidden rounded-xl bg-a-raised">
+                  <img src={d.image_url} alt="" className="aspect-[3/4] w-full object-cover" data-testid="category-photo" />
+                  <button type="button" aria-label="Remove cover photo" onClick={() => set({ image_url: null })} className="absolute top-1.5 right-1.5 grid h-8 w-8 place-items-center rounded-full bg-black/55 text-white"><X size={15} /></button>
+                </div>
+              )}
+              <UploadButton kind="showroom" label={d.image_url ? 'Change cover photo' : 'Upload cover photo'} onDone={(ms) => ms[0] && set({ image_url: ms[0].url })} />
+            </div>
             <TextInput label="Display order" type="number" min={0} value={d.display_order} onChange={(e) => set({ display_order: Number(e.target.value) || 0 })} />
             <Toggle label="Show on the website" checked={d.is_active} onChange={(v) => set({ is_active: v })} />
           </div>

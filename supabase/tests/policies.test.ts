@@ -298,3 +298,40 @@ describe('data validation in the database', () => {
     await admin.query(`update public.products set promo_price_minor = null, promo_starts_at = null, promo_ends_at = null where id = $1`, [p.id]);
   });
 });
+
+describe('shop banners', () => {
+  it('visitors see only published banners with a photo, inside their dates, and cannot change any', async () => {
+    const ins = `insert into public.banners (title, image_url, link_url, status, starts_at, ends_at, display_order) values ($1, $2, $3, $4, $5, $6, $7) returning id`;
+    const day = 24 * 3600 * 1000;
+    const iso = (ms: number) => new Date(Date.now() + ms).toISOString();
+    const live = (await admin.query(ins, ['Live', 'https://x.supabase.co/a.webp', '#/product/nk-kamala-pendant', 'published', null, null, 1])).rows[0].id;
+    await admin.query(ins, ['Draft', 'https://x.supabase.co/b.webp', null, 'draft', null, null, 2]);
+    await admin.query(ins, ['No photo', null, null, 'published', null, null, 3]);
+    await admin.query(ins, ['Later', 'https://x.supabase.co/c.webp', null, 'published', iso(day), null, 4]);
+    await admin.query(ins, ['Over', 'https://x.supabase.co/d.webp', null, 'published', iso(-2 * day), iso(-day), 5]);
+    const seen = await as(null, async (c) => (await c.query('select id, title from public.public_banners order by display_order')).rows);
+    expect(seen.map((r) => r.title)).toEqual(['Live']);
+    await as(null, async (c) => {
+      expect(await tryq(c, 'select 1 from public.banners')).toBe('42501');
+      expect(await tryq(c, `update public.public_banners set title = 'x'`)).toBe('42501');
+      expect(await tryq(c, `insert into public.banners (title) values ('x')`)).toBe('42501');
+    });
+    // staff without catalogue rights cannot add one; a product manager can; only the owner deletes
+    expect(await as('viewer', (c) => tryq(c, `insert into public.banners (title) values ('x')`))).toBe('42501');
+    expect(await as('product_manager', (c) => tryq(c, `insert into public.banners (title) values ('PM banner')`))).toBe('ok');
+    expect(await as('product_manager', async (c) => (await c.query('delete from public.banners where id = $1', [live])).rowCount)).toBe(0);
+    expect(await as('owner', async (c) => (await c.query('delete from public.banners where id = $1', [live])).rowCount)).toBe(1);
+    await admin.query('delete from public.banners');
+  });
+  it('a banner only links inside the shop and only shows stored or site photos', async () => {
+    const bad = [
+      ['javascript:alert(1)', null], ['https://evil.example/x', null], ['#/admin/users', null],
+      [null, 'javascript:alert(1)'], [null, 'http://plain.example/x.jpg'], [null, 'https://x.supabase.co/a.webp" onerror="x'],
+    ];
+    for (const [link, img] of bad) {
+      await expect(admin.query(`insert into public.banners (title, link_url, image_url) values ('x', $1, $2)`, [link, img])).rejects.toThrow(/banners_/);
+    }
+    await admin.query(`insert into public.banners (title, link_url, image_url) values ('ok', '#/shop/necklaces', 'images/products/a.webp')`);
+    await admin.query('delete from public.banners');
+  });
+});

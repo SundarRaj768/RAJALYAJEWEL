@@ -31,9 +31,10 @@ import type { Courier, OrderNotification, TrackingKind } from '../domain/shippin
 import type { OrderEvent } from '../domain/orders';
 import { brand as defaults } from '../config/brand';
 import { ApiError } from './types';
+import { bannerState, validateBanner } from '../domain/banners';
 import type {
   AdminOrderRow, OrderQuery, CourierInput, MessageRow,
-  AdminCategory, AdminCollection, AdminProduct, AuditEntry, Backend, BrandModel, BrandSettings, ContentEntry, DashboardMetrics,
+  AdminCategory, AdminCollection, Banner, BannerInput, AdminProduct, AuditEntry, Backend, BrandModel, BrandSettings, ContentEntry, DashboardMetrics,
   MediaAsset, MediaKind, ModelPose, Page, Placement, PlacementInput, ProductQuery, PublicCatalogue, ShowroomSettings, StaffUser, StockTxn, UploadMeta,
 } from './types';
 
@@ -56,6 +57,8 @@ interface DProduct extends Row, Omit<ProductInput, 'collection_ids'> {
 interface DUser extends StaffUser { password: string }
 interface DB {
   version: 1;
+  /** shop banners (added later: older saved demos have none) */
+  banners?: Banner[];
   categories: DCategory[];
   collections: DCollection[];
   products: DProduct[];
@@ -327,6 +330,10 @@ export class DemoBackend implements Backend {
       })(),
       content: Object.fromEntries(b.content.filter((c) => c.status === 'published' && c.body).map((c) => [c.key, c.body])),
       showroom: b.showroom.config,
+      banners: (db.banners ?? [])
+        .filter((x) => bannerState(x) === 'live')
+        .sort((x, y) => x.display_order - y.display_order)
+        .map(({ id, title, subtitle, image_url, link_url, display_order }) => ({ id, title, subtitle, image_url: image_url!, link_url, display_order })),
       fetchedAt: now(),
     });
   }
@@ -550,6 +557,39 @@ export class DemoBackend implements Backend {
       c.deleted_at = now();
       this.audit(db, u, 'product_categories.delete', 'product_categories', id, c, null);
     }
+    save(db);
+  }
+  async listBanners(): Promise<Banner[]> {
+    const db = load();
+    this.require(db, 'catalogue.read');
+    return delay([...(db.banners ?? [])].sort((a, b) => a.display_order - b.display_order));
+  }
+  async saveBanner(b: BannerInput, id?: string) {
+    const db = load();
+    const u = this.require(db, 'catalogue.write');
+    const err = validateBanner(b, true);
+    if (err) throw new ApiError(Object.values(err)[0], 'invalid', err);
+    db.banners ??= [];
+    const row = { ...b, title: b.title.trim(), subtitle: b.subtitle.trim() };
+    if (id) {
+      const i = db.banners.findIndex((x) => x.id === id);
+      if (i < 0) throw new ApiError('This banner no longer exists', 'not_found');
+      const before = db.banners[i];
+      db.banners[i] = { ...before, ...row };
+      this.audit(db, u, 'banners.update', 'banners', id, before, db.banners[i]);
+    } else {
+      const created = { id: uid(), ...row };
+      db.banners.push(created);
+      this.audit(db, u, 'banners.insert', 'banners', created.id, null, created);
+    }
+    save(db);
+  }
+  async deleteBanner(id: string) {
+    const db = load();
+    const u = this.require(db, 'catalogue.delete');
+    const before = db.banners?.find((x) => x.id === id);
+    db.banners = (db.banners ?? []).filter((x) => x.id !== id);
+    if (before) this.audit(db, u, 'banners.delete', 'banners', id, before, null);
     save(db);
   }
   async listCollections(): Promise<AdminCollection[]> {
