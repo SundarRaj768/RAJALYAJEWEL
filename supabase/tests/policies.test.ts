@@ -88,6 +88,18 @@ describe('anonymous visitors', () => {
     await admin.query(`update public.products set status = 'active' where legacy_id = 'nk-malli-ruby'`);
     await admin.query(`update public.products set deleted_at = null where legacy_id = 'er-tara-drops'`);
   });
+  it('cannot write through the public views (checkout settings, website text, categories)', async () => {
+    await as(null, async (c) => {
+      expect(await tryq(c, `update public.public_checkout_settings set checkout_enabled = false, shipping_fee_minor = 0`)).toBe('42501');
+      expect(await tryq(c, `delete from public.public_content`)).toBe('42501');
+      expect(await tryq(c, `update public.public_categories set name = 'x'`)).toBe('42501');
+    });
+    // and no view in the public schema can be written to by the API roles (a new view cannot bring this back)
+    const { rows } = await admin.query(`select v.table_name, g.grantee, g.privilege_type from information_schema.views v
+      join information_schema.role_table_grants g on g.table_schema = 'public' and g.table_name = v.table_name
+      where v.table_schema = 'public' and g.grantee in ('anon', 'authenticated', 'PUBLIC') and g.privilege_type in ('INSERT', 'UPDATE', 'DELETE', 'TRUNCATE')`);
+    expect(rows).toEqual([]);
+  });
   it('cannot change stock', async () => {
     const p = await firstProduct(admin);
     expect(await as(null, (c) => tryq(c, `select public.adjust_stock($1, 'received', 5)`, [p.id]))).toBe('42501');
