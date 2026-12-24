@@ -79,6 +79,7 @@ export function HeroBanner() {
   }, [at, n, list]);
 
   // parallax: while the page scrolls past, the picture drifts down more slowly than the page (GSAP ScrollTrigger)
+  const section = useRef<HTMLElement>(null);
   const frame = useRef<HTMLDivElement>(null);
   const layer = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
@@ -86,12 +87,16 @@ export function HeroBanner() {
     const ctx = gsap.context(() => {
       gsap.set(layer.current, { scale: 1.08, transformOrigin: '50% 100%' });
       gsap.to(layer.current, {
-        yPercent: 7,
+        yPercent: 10,
         ease: 'none',
-        scrollTrigger: { trigger: frame.current, start: 'top top', end: 'bottom top', scrub: 0.4 },
+        scrollTrigger: {
+          trigger: frame.current, start: 'top top', end: 'bottom top', scrub: 0.4,
+          // the words rise and fade and the whole banner eases back, all from one scroll value
+          onUpdate: (st) => section.current?.style.setProperty('--hp', st.progress.toFixed(3)),
+        },
       });
     });
-    return () => ctx.revert();
+    return () => { ctx.revert(); section.current?.style.removeProperty('--hp'); };
   }, [n, reduce]);
 
   if (!n) return null;
@@ -109,6 +114,7 @@ export function HeroBanner() {
 
   return (
     <section
+      ref={section}
       className="relative mx-auto max-w-[1400px] px-3 md:px-8"
       aria-roledescription="carousel"
       aria-label="Highlights"
@@ -118,6 +124,7 @@ export function HeroBanner() {
     >
       <div
         className="glass-panel relative overflow-hidden rounded-[28px] p-1.5"
+        style={{ transform: 'scale(calc(1 - var(--hp, 0) * 0.07))', transformOrigin: '50% 0%' }}
         onPointerDown={(e) => { start.current = { x: e.clientX, y: e.clientY }; setPaused(true); }}
         onPointerUp={(e) => {
           const s = start.current;
@@ -163,7 +170,7 @@ export function HeroBanner() {
                 {!look?.wide && <div className="pointer-events-none absolute inset-y-0 left-0 hidden w-[22%] sm:block" style={{ background: `linear-gradient(90deg, ${tone(look?.tone, 0.85)}, transparent)` }} />}
               </div>
               <div className={`pointer-events-none absolute inset-x-0 bottom-0 h-[55%] bg-gradient-to-t from-black/70 via-black/25 to-transparent ${look?.wide ? 'sm:inset-y-0 sm:right-auto sm:h-full sm:w-[60%] sm:bg-gradient-to-r sm:from-black/60 sm:via-black/25' : 'sm:hidden'}`} />
-              <div className="absolute inset-x-0 bottom-0 p-5 pb-12 text-white sm:top-0 sm:right-auto sm:flex sm:w-[48%] sm:flex-col sm:justify-center md:p-10 md:pb-12 md:pl-20 lg:w-[54%]">
+              <div className="absolute inset-x-0 bottom-0 p-5 pb-12 text-white sm:top-0 sm:right-auto sm:flex sm:w-[48%] sm:flex-col sm:justify-center md:p-10 md:pb-12 md:pl-20 lg:w-[54%]" style={{ transform: 'translateY(calc(var(--hp, 0) * -90px))', opacity: 'calc(1 - var(--hp, 0) * 1.5)' }}>
                 <motion.h2
                   key={`t-${b.id}`}
                   className="max-w-[18ch] font-serif text-[clamp(28px,4.4vw,54px)] leading-[1.02] drop-shadow-[0_2px_10px_rgba(0,0,0,0.35)]"
