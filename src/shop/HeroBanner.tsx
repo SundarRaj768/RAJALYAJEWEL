@@ -1,4 +1,6 @@
-import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { gsap } from 'gsap';
+import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { AnimatePresence, motion } from 'framer-motion';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { banners, catalogueVersion, subscribeCatalogue } from '../data/catalog';
@@ -6,6 +8,8 @@ import { usePrefersReducedMotion } from '../hooks/useMediaQuery';
 import { useShowroom } from '../state/ShowroomContext';
 import { asset } from '../utils/format';
 import type { SiteBanner } from '../types';
+
+gsap.registerPlugin(ScrollTrigger);
 
 const EVERY_MS = 5000;
 
@@ -74,6 +78,22 @@ export function HeroBanner() {
     img.src = asset(list[(at + 1) % n].image);
   }, [at, n, list]);
 
+  // parallax: while the page scrolls past, the picture drifts down more slowly than the page (GSAP ScrollTrigger)
+  const frame = useRef<HTMLDivElement>(null);
+  const layer = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    if (!n || reduce || !frame.current || !layer.current) return;
+    const ctx = gsap.context(() => {
+      gsap.set(layer.current, { scale: 1.08, transformOrigin: '50% 100%' });
+      gsap.to(layer.current, {
+        yPercent: 7,
+        ease: 'none',
+        scrollTrigger: { trigger: frame.current, start: 'top top', end: 'bottom top', scrub: 0.4 },
+      });
+    });
+    return () => ctx.revert();
+  }, [n, reduce]);
+
   if (!n) return null;
   const b = list[at];
   const look = looks[b.id];
@@ -109,7 +129,8 @@ export function HeroBanner() {
         }}
         onPointerCancel={() => { start.current = null; setPaused(false); }}
       >
-        <div className="relative aspect-[4/5] overflow-hidden rounded-[22px] bg-[#efe4dc] touch-pan-y select-none sm:aspect-[16/10] lg:aspect-[2/1]">
+        <div ref={frame} className="relative aspect-[4/5] overflow-hidden rounded-[22px] bg-[#efe4dc] touch-pan-y select-none sm:aspect-[16/10] lg:aspect-[2/1]">
+          <div ref={layer} className="absolute inset-0 will-change-transform" data-testid="hero-parallax">
           <AnimatePresence initial={false}>
             <motion.div
               key={b.id}
@@ -142,7 +163,7 @@ export function HeroBanner() {
                 {!look?.wide && <div className="pointer-events-none absolute inset-y-0 left-0 hidden w-[22%] sm:block" style={{ background: `linear-gradient(90deg, ${tone(look?.tone, 0.85)}, transparent)` }} />}
               </div>
               <div className={`pointer-events-none absolute inset-x-0 bottom-0 h-[55%] bg-gradient-to-t from-black/70 via-black/25 to-transparent ${look?.wide ? 'sm:inset-y-0 sm:right-auto sm:h-full sm:w-[60%] sm:bg-gradient-to-r sm:from-black/60 sm:via-black/25' : 'sm:hidden'}`} />
-              <div className="absolute inset-x-0 bottom-0 p-5 pb-10 text-white sm:top-0 sm:right-auto sm:flex sm:w-[48%] sm:flex-col sm:justify-center md:p-10 md:pb-12 md:pl-20 lg:w-[54%]">
+              <div className="absolute inset-x-0 bottom-0 p-5 pb-12 text-white sm:top-0 sm:right-auto sm:flex sm:w-[48%] sm:flex-col sm:justify-center md:p-10 md:pb-12 md:pl-20 lg:w-[54%]">
                 <motion.h2
                   key={`t-${b.id}`}
                   className="max-w-[18ch] font-serif text-[clamp(28px,4.4vw,54px)] leading-[1.02] drop-shadow-[0_2px_10px_rgba(0,0,0,0.35)]"
@@ -180,6 +201,7 @@ export function HeroBanner() {
               </div>
             </motion.div>
           </AnimatePresence>
+          </div>
 
           {n > 1 && (
             <>
