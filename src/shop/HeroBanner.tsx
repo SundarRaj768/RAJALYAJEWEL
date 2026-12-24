@@ -161,7 +161,7 @@ export function HeroBanner() {
                   alt={b.title}
                   draggable={false}
                   onLoad={(e) => learn(b.id, e.currentTarget)}
-                  className="h-full w-full object-cover object-[50%_22%] sm:object-[50%_12%]"
+                  className={`h-full w-full object-cover ${look?.wide ? 'object-[68%_30%] sm:object-[50%_35%]' : 'object-[50%_22%] sm:object-[50%_12%]'}`}
                   initial={reduce ? false : { scale: 1 }}
                   animate={reduce ? undefined : { scale: 1.08 }}
                   transition={{ duration: EVERY_MS / 1000 + 1.5, ease: 'linear' }}
