@@ -25,7 +25,7 @@ function CompactCard({ product, priority }: { product: Product; priority: boolea
       <div className="photo-tile">
         <button type="button" onClick={() => openDetail(product.id)} className="block w-full overflow-hidden" aria-label={`View ${product.name}`}>
           <img ref={imgRef} src={asset(product.images[0])} alt={product.name} loading={priority ? 'eager' : 'lazy'} decoding="async"
-            className="aspect-square w-full object-contain p-2 transition-transform duration-700 ease-out group-hover:scale-[1.06]" />
+            className="aspect-[4/5] w-full object-cover object-center transition-transform duration-700 ease-out group-hover:scale-[1.06]" />
         </button>
         <div className="pointer-events-none absolute top-2 left-2 z-[3] flex flex-col items-start gap-1">
           {off > 0 && <span className="rounded-full px-2.5 py-0.5 text-[11px] font-bold text-white shadow" style={{ background: 'linear-gradient(120deg, #ad1452, #f0603d)' }}>{off}% OFF</span>}

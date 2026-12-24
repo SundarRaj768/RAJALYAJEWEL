@@ -335,3 +335,38 @@ describe('shop banners', () => {
     await admin.query('delete from public.banners');
   });
 });
+
+describe('deleting a product for good', () => {
+  it('only the owner can, and never for a product that is part of an order', async () => {
+    const c = await client();
+    try {
+      await c.query('begin');
+      const [ordered, free] = (await c.query(`select id from public.products where deleted_at is null order by created_at limit 2`)).rows.map((r) => r.id as string);
+      const o = (await c.query(`insert into public.orders (order_number, public_token, idempotency_key, contact_name, contact_email, contact_phone, shipping_address, subtotal_minor, shipping_minor, total_minor)
+        values ('RJ-DEL-1', repeat('ab', 24), 'idem-del-1', 'A', 'a@b.in', '9999999999', '{}'::jsonb, 100, 0, 100) returning id`)).rows[0].id;
+      await c.query(`insert into public.order_items (order_id, product_id, sku, name, unit_price_minor, quantity, line_total_minor) values ($1, $2, 'X', 'X', 100, 1, 100)`, [o, ordered]);
+      const actAs = async (who: string) => {
+        await c.query(`set local role authenticated`);
+        await c.query(`select set_config('request.jwt.claims', $1, true)`, [JSON.stringify({ sub: users[who], role: 'authenticated' })]);
+      };
+      // a product manager deletes nothing and cannot ask about orders
+      await actAs('product_manager');
+      expect((await c.query('select public.product_order_count($1) as n', [free])).rows[0].n).toBeNull();
+      expect((await c.query('delete from public.products where id = $1', [free])).rowCount).toBe(0);
+      // the owner: the ordered piece is refused, the other one goes with its stock rows
+      await actAs('owner');
+      expect((await c.query('select public.product_order_count($1) as n', [ordered])).rows[0].n).toBe(1);
+      expect((await c.query('select public.product_order_count($1) as n', [free])).rows[0].n).toBe(0);
+      expect(await tryq(c, 'delete from public.products where id = $1', [ordered])).toBe('P0001');
+      expect((await c.query('delete from public.products where id = $1', [free])).rowCount).toBe(1);
+      await c.query('reset role');
+      expect((await c.query('select count(*)::int n from public.inventory where product_id = $1', [free])).rows[0].n).toBe(0);
+      expect((await c.query('select product_id from public.order_items where order_id = $1', [o])).rows[0].product_id).toBe(ordered);
+      // and not by anyone through a direct delete either (the guard is in the database)
+      expect(await tryq(c, 'delete from public.products where id = $1', [ordered])).toBe('P0001');
+    } finally {
+      await c.query('rollback').catch(() => {});
+      await c.end();
+    }
+  });
+});

@@ -299,6 +299,15 @@ export class SupabaseBackend implements Backend {
     const r = await this.db.rpc('duplicate_product', { p_id: id });
     return this.getProduct(check(r) as string);
   }
+  async productOrderCount(id: string) {
+    const n = check(await this.db.rpc('product_order_count', { p_id: id })) as number | null;
+    if (n === null) throw new ApiError('Only the owner can delete products.', 'forbidden');
+    return n;
+  }
+  async deleteProductPermanently(id: string) {
+    const rows = check(await this.db.from('products').delete().eq('id', id).select('id')) as { id: string }[];
+    if (!rows.length) throw new ApiError('Only the owner can delete products.', 'forbidden');
+  }
   async setStatus(ids: string[], status: ProductStatus) {
     check(await this.db.rpc('set_products_status', { p_ids: ids, p_status: status }));
   }

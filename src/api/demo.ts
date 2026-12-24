@@ -507,6 +507,31 @@ export class DemoBackend implements Backend {
     return this.saveProduct({ ...input, name: `${p.name} (copy)`, sku: `${base}-COPY${n}`.slice(0, 40), slug: `${p.slug}-copy-${n}`.slice(0, 80), status: 'draft', is_featured: false });
   }
 
+  async productOrderCount(id: string) {
+    const db = load();
+    this.require(db, 'catalogue.delete');
+    return delay((db.orders ?? []).reduce((n, o) => n + o.items.filter((i) => i.product_id === id).length, 0));
+  }
+  async deleteProductPermanently(id: string) {
+    const db = load();
+    const u = this.require(db, 'catalogue.delete');
+    const before = db.products.find((x) => x.id === id);
+    if (!before) throw new ApiError('Product not found', 'not_found');
+    if ((db.orders ?? []).some((o) => o.items.some((i) => i.product_id === id))) {
+      throw new ApiError('This piece is part of an order, so it cannot be deleted. Archive it instead.', 'invalid');
+    }
+    db.products = db.products.filter((x) => x.id !== id);
+    delete db.inventory[id];
+    db.transactions = db.transactions.filter((t) => t.product_id !== id) as DB['transactions'];
+    for (const c of db.collections) c.product_ids = c.product_ids.filter((x) => x !== id);
+    db.placements = (db.placements ?? []).filter((x) => x.product_id !== id);
+    db.reviews = (db.reviews ?? []).filter((x) => x.product_id !== id);
+    for (const p of db.products) p.related = p.related.filter((x) => x !== id);
+    this.audit(db, u, 'product.delete', 'products', id, this.auditView(before), null);
+    save(db);
+    await delay(undefined);
+  }
+
   async setStatus(ids: string[], status: ProductStatus) {
     for (const id of ids) {
       const p = await this.getProduct(id);

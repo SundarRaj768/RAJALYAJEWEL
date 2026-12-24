@@ -319,6 +319,10 @@ export interface Backend {
   /** The signed-in staff member's access token, for the shop's own Worker (photo reading); null in the demo. */
   staffToken(): Promise<string | null>;
   duplicateProduct(id: string): Promise<AdminProduct>;
+  /** How many order lines use this product (owner); 0 means it can be deleted for good. */
+  productOrderCount(id: string): Promise<number>;
+  /** Removes a product for good (owner only). Refused when the product is part of any order. */
+  deleteProductPermanently(id: string): Promise<void>;
   setStatus(ids: string[], status: ProductStatus): Promise<void>;
   setCategory(ids: string[], categoryId: string): Promise<void>;
   // categories & collections

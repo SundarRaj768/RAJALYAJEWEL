@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Copy, Plus, Search } from 'lucide-react';
+import { Copy, Plus, Search, Trash2 } from 'lucide-react';
 import type { ProductQuery } from '../../api';
 import { stockStatus } from '../../domain/rules';
 import type { ProductStatus } from '../../domain/rules';
@@ -19,6 +19,8 @@ export default function Products() {
   const [search, setSearch] = useState('');
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [busy, setBusy] = useState(false);
+  // one action per row at a time: a quick double tap must not make two copies
+  const [working, setWorking] = useState<string | null>(null);
 
   // debounce the search box
   useEffect(() => {
@@ -62,12 +64,41 @@ export default function Products() {
     }
   }
   async function duplicate(id: string) {
+    if (working) return;
+    setWorking(id);
     try {
       const copy = await api.duplicateProduct(id);
       toast('ok', `Draft copy created: ${copy.sku}`);
       go('products', copy.id);
     } catch (e) {
       toast('error', (e as Error).message);
+    } finally {
+      setWorking(null);
+    }
+  }
+  async function removeForGood(id: string, name: string, sku: string, status: ProductStatus) {
+    if (working) return;
+    setWorking(id);
+    try {
+      const used = await api.productOrderCount(id);
+      if (used > 0) {
+        toast('error', `${name} is in ${used} order line${used === 1 ? '' : 's'}, so it can't be deleted. Archive it instead.`);
+        return;
+      }
+      const ok = await confirm({
+        title: 'Delete for good?',
+        body: `${name} (${sku}) will be removed completely, with its stock history. This cannot be undone.${status === 'active' ? ' It is on the website now and will disappear from it.' : ''} Its photos stay in the Media library.`,
+        confirm: 'Delete for good',
+        danger: true,
+      });
+      if (!ok) return;
+      await api.deleteProductPermanently(id);
+      toast('ok', `${sku} deleted`);
+      list.reload();
+    } catch (e) {
+      toast('error', (e as Error).message);
+    } finally {
+      setWorking(null);
     }
   }
 
@@ -161,9 +192,14 @@ export default function Products() {
                       <td><Badge tone={STATUS_TONE[p.status]}>{p.status}</Badge></td>
                       <td className="text-[12.5px] text-a-muted">{new Date(p.updated_at).toLocaleDateString('en-IN')}</td>
                       <td className="px-3 text-right">
-                        {can('catalogue.write') && (
-                          <button type="button" className="grid h-9 w-9 place-items-center rounded-full text-a-muted hover:bg-a-accent-soft hover:text-a-accent" aria-label={`Duplicate ${p.name}`} title="Duplicate as draft" onClick={() => duplicate(p.id)}><Copy size={15} /></button>
-                        )}
+                        <span className="inline-flex items-center gap-1">
+                          {can('catalogue.write') && (
+                            <button type="button" disabled={working !== null} className="grid h-9 w-9 place-items-center rounded-full text-a-muted hover:bg-a-accent-soft hover:text-a-accent disabled:opacity-40" aria-label={`Duplicate ${p.name}`} title="Duplicate as draft" onClick={() => duplicate(p.id)}><Copy size={15} /></button>
+                          )}
+                          {can('catalogue.delete') && (
+                            <button type="button" disabled={working !== null} className="grid h-9 w-9 place-items-center rounded-full text-a-muted hover:bg-red-50 hover:text-red-600 disabled:opacity-40" aria-label={`Delete ${p.name} for good`} title="Delete for good (only if never ordered)" data-testid="product-delete" onClick={() => removeForGood(p.id, p.name, p.sku, p.status)}><Trash2 size={15} /></button>
+                          )}
+                        </span>
                       </td>
                     </tr>
                   );
