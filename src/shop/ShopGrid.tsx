@@ -1,9 +1,10 @@
-import { useDeferredValue, useState, useSyncExternalStore } from 'react';
+import { useDeferredValue, useRef, useState, useSyncExternalStore } from 'react';
 import { Search, X } from 'lucide-react';
 import { motion } from 'framer-motion';
 import { gemFill } from '../utils/gems';
 import { categoryGem } from '../data/categoryGem';
 import { usePrefersReducedMotion } from '../hooks/useMediaQuery';
+import { useCardReveal } from '../hooks/useCardReveal';
 import { catalogueVersion, categories, categoryName, products, subscribeCatalogue } from '../data/catalog';
 import { useShowroom } from '../state/ShowroomContext';
 import { ProductCard } from '../components/ProductCard';
@@ -54,6 +55,8 @@ export function ShopGrid() {
   const shown = products.filter((p) => (!category || p.category === category) && matches(p)).sort(by[sort]);
 
   const reduced = usePrefersReducedMotion();
+  const listRef = useRef<HTMLUListElement>(null);
+  useCardReveal(listRef, `${category ?? "all"}|${sort}|${q}|${shown.map((p) => p.id).join(",")}`, reduced);
   /** a category button in its own gem colour; the chosen one is filled, with a highlight that slides between them */
   const chip = (id: string | null, label: string) => {
     const on = (category ?? null) === id;
@@ -121,15 +124,11 @@ export function ShopGrid() {
                 <button type="button" onClick={() => { setQuery(''); selectCategory(null); }} className="btn-gold mt-4 min-h-11 rounded-full px-6 text-[13.5px]">Show all pieces</button>
               </div>
             ) : (
-              <ul className="mt-3 grid grid-cols-2 gap-2.5 sm:gap-4 md:grid-cols-3 lg:grid-cols-4 lg:gap-5" data-testid="shop-list">
+              <ul ref={listRef} className="mt-3 grid grid-cols-2 gap-2.5 sm:gap-4 md:grid-cols-3 lg:grid-cols-4 lg:gap-5" data-testid="shop-list">
                 {shown.map((p, i) => (
-                  <motion.li key={`${category ?? 'all'}-${sort}-${q}-${p.id}`} className="h-full"
-                    initial={reduced ? false : { opacity: 0, y: 26, scale: 0.97 }}
-                    whileInView={{ opacity: 1, y: 0, scale: 1 }}
-                    viewport={{ once: true, margin: '0px 0px -8% 0px' }}
-                    transition={{ duration: 0.55, ease: [0.22, 1, 0.36, 1], delay: (i % 4) * 0.06 }}>
+                  <li key={`${category ?? 'all'}-${sort}-${q}-${p.id}`} className="h-full">
                     <ProductCard product={p} priority={i < 4} compact />
-                  </motion.li>
+                  </li>
                 ))}
               </ul>
             )}
