@@ -155,6 +155,7 @@ export class SupabaseBackend implements Backend {
         social: (s.social as Record<string, string>) ?? {},
         intro_enabled: s.intro_enabled !== false,
         intro_duration_ms: Number(s.intro_duration_ms ?? 4200),
+        show_stock_count: s.show_stock_count !== false,
       },
       studio: poseRow && !placements.error
         ? {
@@ -307,6 +308,14 @@ export class SupabaseBackend implements Backend {
   async deleteProductPermanently(id: string) {
     const rows = check(await this.db.from('products').delete().eq('id', id).select('id')) as { id: string }[];
     if (!rows.length) throw new ApiError('Only the owner can delete products.', 'forbidden');
+  }
+  async getShowStockCount() {
+    const r = check(await this.db.from('website_settings').select('show_stock_count').eq('id', 1).single()) as { show_stock_count: boolean };
+    return r.show_stock_count !== false;
+  }
+  async setShowStockCount(show: boolean) {
+    const rows = check(await this.db.from('website_settings').update({ show_stock_count: show }).eq('id', 1).select('id')) as { id: number }[];
+    if (!rows.length) throw new ApiError('Only the owner can change this.', 'forbidden');
   }
   async setStatus(ids: string[], status: ProductStatus) {
     check(await this.db.rpc('set_products_status', { p_ids: ids, p_status: status }));

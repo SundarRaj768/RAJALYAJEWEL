@@ -370,3 +370,27 @@ describe('deleting a product for good', () => {
     }
   });
 });
+
+describe('show "Only N left" switch', () => {
+  it('the shop reads it; only the owner changes it', async () => {
+    const c = await client();
+    try {
+      await c.query('begin');
+      expect((await c.query('select show_stock_count from public.public_settings')).rows[0].show_stock_count).toBe(true);
+      const actAs = async (who: string) => {
+        await c.query(`set local role authenticated`);
+        await c.query(`select set_config('request.jwt.claims', $1, true)`, [JSON.stringify({ sub: users[who], role: 'authenticated' })]);
+      };
+      await actAs('product_manager');
+      expect((await c.query('update public.website_settings set show_stock_count = false where id = 1')).rowCount).toBe(0);
+      await actAs('owner');
+      expect((await c.query('update public.website_settings set show_stock_count = false where id = 1')).rowCount).toBe(1);
+      await c.query(`set local role anon`);
+      expect((await c.query('select show_stock_count from public.public_settings')).rows[0].show_stock_count).toBe(false);
+      expect(['42501', '55000']).toContain(await tryq(c, 'update public.public_settings set show_stock_count = true'));
+    } finally {
+      await c.query('rollback').catch(() => {});
+      await c.end();
+    }
+  });
+});

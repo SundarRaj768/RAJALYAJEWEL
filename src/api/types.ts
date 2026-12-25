@@ -102,6 +102,8 @@ export interface PublicSettings {
   social: Record<string, string>;
   intro_enabled: boolean;
   intro_duration_ms: number;
+  /** show the count ("Only 2 left") when stock is low; false shows "In stock" */
+  show_stock_count?: boolean;
 }
 export interface PublicPlacement {
   product_id: string;
@@ -323,6 +325,9 @@ export interface Backend {
   productOrderCount(id: string): Promise<number>;
   /** Removes a product for good (owner only). Refused when the product is part of any order. */
   deleteProductPermanently(id: string): Promise<void>;
+  /** Whether the shop shows "Only 2 left" for low stock (owner changes it). */
+  getShowStockCount(): Promise<boolean>;
+  setShowStockCount(show: boolean): Promise<void>;
   setStatus(ids: string[], status: ProductStatus): Promise<void>;
   setCategory(ids: string[], categoryId: string): Promise<void>;
   // categories & collections

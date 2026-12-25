@@ -74,6 +74,7 @@ interface DB {
   placements?: Placement[];
   content?: ContentEntry[];
   showroom?: ShowroomSettings;
+  showStockCount?: boolean;
   // Phase 4.2
   checkout?: CheckoutSettings;
   // Phase 4.3
@@ -313,6 +314,7 @@ export class DemoBackend implements Backend {
       settings: {
         business_name: db.brand.business_name, tagline: db.brand.tagline, logo_url: null, theme: sanitizeTheme(db.brand.theme),
         contact: {}, social: {}, intro_enabled: b.showroom.intro_enabled, intro_duration_ms: b.showroom.intro_duration_ms,
+        show_stock_count: db.showStockCount !== false,
       },
       studio: (() => {
         const model = b.models.find((m) => m.is_default && m.is_active && m.usage_permission_confirmed);
@@ -507,6 +509,20 @@ export class DemoBackend implements Backend {
     return this.saveProduct({ ...input, name: `${p.name} (copy)`, sku: `${base}-COPY${n}`.slice(0, 40), slug: `${p.slug}-copy-${n}`.slice(0, 80), status: 'draft', is_featured: false });
   }
 
+  async getShowStockCount() {
+    const db = load();
+    this.require(db, 'catalogue.read');
+    return delay(db.showStockCount !== false);
+  }
+  async setShowStockCount(show: boolean) {
+    const db = load();
+    const u = this.require(db, 'settings.write');
+    const before = db.showStockCount !== false;
+    db.showStockCount = !!show;
+    this.audit(db, u, 'settings.update', 'website_settings', '1', { show_stock_count: before }, { show_stock_count: !!show });
+    save(db);
+    await delay(undefined);
+  }
   async productOrderCount(id: string) {
     const db = load();
     this.require(db, 'catalogue.delete');

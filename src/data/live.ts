@@ -141,6 +141,7 @@ function apply(c: PublicCatalogue) {
     tagline: c.settings.tagline || st.tagline,
     content: c.content ?? {},
     introEnabled: c.settings.intro_enabled !== false,
+    showStockCount: c.settings.show_stock_count !== false,
   });
 }
 

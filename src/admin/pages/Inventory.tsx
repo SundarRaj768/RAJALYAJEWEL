@@ -5,7 +5,7 @@ import { stockStatus } from '../../domain/rules';
 import type { StockTxnType } from '../../domain/rules';
 import { href, useApi, useSession } from '../session';
 import {
-  Badge, Button, Card, Empty, ErrorNote, Modal, PageHeader, STOCK_LABEL, STOCK_TONE, Select, TXN_LABEL, TableSkeleton, TextInput, Thumb, useLoad, useToast, when,
+  Badge, Button, Card, Empty, ErrorNote, Modal, PageHeader, Toggle, STOCK_LABEL, STOCK_TONE, Select, TXN_LABEL, TableSkeleton, TextInput, Thumb, useLoad, useToast, when,
 } from '../ui';
 
 /** Which way each movement type moves the numbers, for the dialog's preview. */
@@ -19,6 +19,39 @@ const EFFECT: Record<StockTxnType, string> = {
   released: 'Releases held units back to available',
   sold: 'Recorded automatically when an order is shipped',
 };
+
+/** Owner's choice: the shop says "Only 2 left" when stock is low, or simply "In stock". */
+function StockCountSwitch() {
+  const api = useApi();
+  const { can } = useSession();
+  const toast = useToast();
+  const state = useLoad(() => api.getShowStockCount(), []);
+  const [saving, setSaving] = useState(false);
+  if (state.data === null) return null;
+  async function change(v: boolean) {
+    setSaving(true);
+    try {
+      await api.setShowStockCount(v);
+      toast('ok', v ? 'The shop now shows "Only 2 left" for low stock' : 'The shop now shows "In stock" instead of the count');
+      state.reload();
+    } catch (e) {
+      toast('error', (e as Error).message);
+    } finally {
+      setSaving(false);
+    }
+  }
+  return (
+    <div data-testid="stock-count-switch"><Card className="mb-4 p-4">
+      <Toggle
+        label={'Show "Only 2 left" on the shop'}
+        hint={can('settings.write') ? 'When stock is low, customers see how many are left. Turn off to show just "In stock". Out of stock always shows.' : 'Only the owner can change this.'}
+        checked={state.data}
+        disabled={saving || !can('settings.write')}
+        onChange={change}
+      />
+    </Card></div>
+  );
+}
 
 export default function Inventory() {
   const api = useApi();
@@ -86,6 +119,7 @@ export default function Inventory() {
   return (
     <>
       <PageHeader title="Inventory" sub="Every change is recorded as a stock movement. Stock can never go below zero." />
+      <StockCountSwitch />
       <div className="mb-4 flex flex-wrap gap-2">
         <label className="relative min-w-[220px] flex-1">
           <span className="sr-only">Search</span>

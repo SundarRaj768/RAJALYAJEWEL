@@ -6,11 +6,12 @@ import { uuidOf } from '../data/live';
 import { ArrowLeft, ChevronLeft, ChevronRight, MessageCircle, ShoppingBag, Truck, Wallet, RotateCcw, X, Zap } from 'lucide-react';
 import { chatLink, storeWhatsApp } from '../domain/whatsapp';
 import { useSiteSettings } from '../state/siteSettings';
+import { stockLine } from '../data/stockText';
 import { useEffect, useRef, useState } from 'react';
 import type { PointerEvent as ReactPointerEvent } from 'react';
 import { useShowroom } from '../state/ShowroomContext';
 import { useStore } from '../state/StoreContext';
-import { categoryName, getProduct, products, stockLabel } from '../data/catalog';
+import { categoryName, getProduct, products } from '../data/catalog';
 import { matchScore } from '../utils/recommend';
 import { ModelStage } from '../studio/ModelStage';
 import { usePrefersReducedMotion } from '../hooks/useMediaQuery';
@@ -100,6 +101,8 @@ function ProductPage({ product, closeRef }: { product: Product; closeRef: React.
   const imgRef = useRef<HTMLDivElement>(null);
   const pay = usePaymentOptions();
   const out = product.stock === 'out_of_stock';
+  const showCount = useSiteSettings((s) => s.showStockCount);
+  const line = stockLine(product, showCount, true);
   const similar = similarTo(product, products);
   const buyNow = () => {
     add(product.id, null);
@@ -143,8 +146,8 @@ function ProductPage({ product, closeRef }: { product: Product; closeRef: React.
           <h1 className="mt-1 font-serif text-[clamp(30px,3.6vw,48px)] leading-[1.06]">{product.name}</h1>
           <div className="mt-4 border-t border-white/80 pt-4">
             <PriceLine product={product} size="lg" />
-            <p className={`mt-1.5 text-[14px] font-medium ${out ? 'text-[#b3261e]' : product.stock === 'low_stock' ? 'text-[#9a5b00]' : 'text-[#1e6b3a]'}`} data-testid="detail-stock">
-              {product.stock === 'low_stock' && product.stockQty > 0 ? `Only ${product.stockQty} left in stock` : stockLabel[product.stock]}
+            <p className={`mt-1.5 text-[14px] font-medium ${line.tone === 'out' ? 'text-[#b3261e]' : line.tone === 'low' ? 'text-[#9a5b00]' : 'text-[#1e6b3a]'}`} data-testid="detail-stock">
+              {line.text}
             </p>
           </div>
 

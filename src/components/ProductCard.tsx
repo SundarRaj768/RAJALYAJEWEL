@@ -2,7 +2,7 @@ import { motion, useMotionValue, useSpring, useTransform } from 'framer-motion';
 import { TryOnButton } from '../tryon/TryOnButton';
 import { useRef } from 'react';
 import type { PointerEvent } from 'react';
-import { categoryName, stockLabel } from '../data/catalog';
+import { categoryName } from '../data/catalog';
 import { useShowroom } from '../state/ShowroomContext';
 import { asset } from '../utils/format';
 import { FavouriteButton } from './ProductActions';
@@ -11,6 +11,8 @@ import type { Product } from '../types';
 import { PriceLine } from './PriceLine';
 import { percentOff } from '../utils/price';
 import { categoryGem } from '../data/categoryGem';
+import { stockLine } from '../data/stockText';
+import { useSiteSettings } from '../state/siteSettings';
 
 /** A plain shop card (the first screen's grid): the photo opens the piece, the button adds it to the bag. */
 function CompactCard({ product, priority }: { product: Product; priority: boolean }) {
@@ -18,6 +20,8 @@ function CompactCard({ product, priority }: { product: Product; priority: boolea
   const { add } = useStore();
   const imgRef = useRef<HTMLImageElement>(null);
   const out = product.stock === 'out_of_stock';
+  const showCount = useSiteSettings((s) => s.showStockCount);
+  const line = stockLine(product, showCount);
   const g = categoryGem(product.category);
   const off = percentOff(product);
   return (
@@ -39,8 +43,8 @@ function CompactCard({ product, priority }: { product: Product; priority: boolea
           <h3 className="line-clamp-2 min-h-[2.6em] text-[14.5px] leading-snug text-ink transition-colors group-hover:text-[color:var(--hc)]" style={{ ['--hc' as string]: g.deep }}>{product.name}</h3>
         </button>
         <div className="mt-1"><PriceLine product={product} /></div>
-        <p className={`mt-0.5 text-[12px] font-medium ${out ? 'text-[#b3261e]' : product.stock === 'low_stock' ? 'text-[#9a5b00]' : 'text-[#0b7650]'}`}>
-          {product.stock === 'low_stock' && product.stockQty > 0 ? `Only ${product.stockQty} left` : stockLabel[product.stock]}
+        <p data-testid="card-stock" className={`mt-0.5 text-[12px] font-medium ${line.tone === 'out' ? 'text-[#b3261e]' : line.tone === 'low' ? 'text-[#9a5b00]' : 'text-[#0b7650]'}`}>
+          {line.text}
         </p>
         <div className="flex-1" />
         <button type="button" onClick={() => add(product.id, imgRef.current)} disabled={out}
@@ -62,6 +66,7 @@ function TiltCard({ product, priority }: { product: Product; priority: boolean }
   const { openDetail } = useShowroom();
   const { add } = useStore();
   const imgRef = useRef<HTMLImageElement>(null);
+  const line = stockLine(product, useSiteSettings((s) => s.showStockCount));
   const mx = useMotionValue(0);
   const my = useMotionValue(0);
   const rx = useSpring(useTransform(my, [-0.5, 0.5], [5, -5]), { stiffness: 200, damping: 20 });
@@ -122,7 +127,7 @@ function TiltCard({ product, priority }: { product: Product; priority: boolean }
         <div>
           <p className="text-[11px] tracking-[0.2em] text-ink/75 uppercase">{categoryName(product.category)}</p>
           <h3 className="mt-1 font-serif text-[22px] leading-tight text-ink">{product.name}</h3>
-          <p className="mt-0.5 text-[12.5px] text-ink/75">{stockLabel[product.stock]}</p>
+          <p className="mt-0.5 text-[12.5px] text-ink/75">{line.text}</p>
         </div>
         <div className="shrink-0 pt-5"><PriceLine product={product} /></div>
       </div>

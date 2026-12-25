@@ -8,6 +8,8 @@ export interface SiteSettings {
   /** published website text by key (announcement, story.title, story.body, contact.*) */
   content: Record<string, string>;
   introEnabled: boolean;
+  /** "Only 2 left" on the shop when stock is low (owner's choice) */
+  showStockCount: boolean;
   set: (s: Partial<Omit<SiteSettings, 'set'>>) => void;
 }
 export const useSiteSettings = create<SiteSettings>((set) => ({
@@ -15,6 +17,7 @@ export const useSiteSettings = create<SiteSettings>((set) => ({
   tagline: brand.tagline,
   content: {},
   introEnabled: true,
+  showStockCount: true,
   set: (s) => set(s),
 }));
 
