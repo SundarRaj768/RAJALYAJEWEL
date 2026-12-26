@@ -10,7 +10,7 @@ import { getBackend } from '../api';
 import { Badge } from '../admin/ui';
 import { getProduct } from '../data/catalog';
 import { siteIdOf } from '../data/live';
-import { istDateTime, ORDER_STATUS_LABEL, PAYMENT_METHOD_LABEL, PAYMENT_REF_RE, PAYMENT_STATUS_LABEL, upiLink } from '../domain/orders';
+import { istDateTime, ORDER_STATUS_LABEL, PAYMENT_METHOD_LABEL, PAYMENT_REF_RE, PAYMENT_STATUS_LABEL, isAppleMobile, upiAppLinks, upiLink } from '../domain/orders';
 import type { ReturnInfo, ReturnReason } from '../domain/returns';
 import { RETURN_REASONS, RETURN_STATUS_LABEL, validateReturnRequest } from '../domain/returns';
 import { Button, TextInput, useToast } from '../admin/ui';
@@ -153,6 +153,7 @@ function Payment({ o, onChanged }: { o: OrderView; onChanged: () => void }) {
 function UpiPay({ o, payTo, onChanged }: { o: OrderView; payTo: { upi_id: string; payee_name: string }; onChanged: () => void }) {
   const toast = useToast();
   const link = upiLink(payTo, o.total_minor, o.order_number);
+  const apple = isAppleMobile();
   const [qr, setQr] = useState('');
   const [ref, setRef] = useState('');
   const [file, setFile] = useState<File | null>(null);
@@ -190,7 +191,23 @@ function UpiPay({ o, payTo, onChanged }: { o: OrderView; payTo: { upi_id: string
       <div className="mt-4 grid items-start gap-5 md:grid-cols-[220px_minmax(0,1fr)]">
         {qr ? <img src={qr} alt={`UPI QR code to pay ${rupees(o.total_minor)} to ${payTo.upi_id}`} className="h-[220px] w-[220px] rounded-xl border border-a-border bg-white" data-testid="upi-qr" /> : <span />}
         <div className="grid gap-3">
-          <a href={link} className="inline-flex min-h-12 items-center justify-center rounded-full bg-a-accent px-6 text-[14px] font-medium text-a-accent-ink md:justify-self-start" data-testid="upi-link">Open my UPI app</a>
+          {apple ? (
+            <div className="grid gap-2" data-testid="upi-apps">
+              <p className="font-medium">Pay with</p>
+              <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+                {upiAppLinks(link).map((a) => (
+                  <a key={a.app} href={a.href} className="inline-flex min-h-12 items-center justify-center rounded-full bg-a-accent px-4 text-[14px] font-medium text-a-accent-ink" data-testid="upi-app">{a.app}</a>
+                ))}
+                <a href={link} className="inline-flex min-h-12 items-center justify-center rounded-full border border-a-border px-4 text-[14px] font-medium" data-testid="upi-link">Other UPI app</a>
+              </div>
+              <p className="text-[12px] text-a-muted">Tap the app you use. If it does not open, scan the QR code from that app or copy the UPI ID below.</p>
+            </div>
+          ) : (
+            <div className="grid gap-1.5">
+              <a href={link} className="inline-flex min-h-12 items-center justify-center rounded-full bg-a-accent px-6 text-[14px] font-medium text-a-accent-ink md:justify-self-start" data-testid="upi-link">Pay with a UPI app</a>
+              <p className="text-[12px] text-a-muted">Your phone shows the UPI apps you have (Google Pay, PhonePe, Paytm…). Pick one.</p>
+            </div>
+          )}
           <p>
             Or pay to UPI ID <b className="font-medium" data-testid="upi-id">{payTo.upi_id}</b>
             <button type="button" className="ml-1 inline-flex h-9 w-9 items-center justify-center rounded-full align-middle hover:bg-a-accent-soft" aria-label="Copy UPI ID"

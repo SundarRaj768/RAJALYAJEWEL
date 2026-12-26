@@ -123,6 +123,24 @@ export function upiLink(payTo: { upi_id: string; payee_name: string }, amountMin
   return `upi://pay?${q.toString()}`;
 }
 
+/**
+ * The same payment opened in a named app. On iPhone "upi://" goes to whichever app claimed it (often WhatsApp),
+ * so the shopper picks their app instead. Android shows its own list of UPI apps for the plain link.
+ */
+export function upiAppLinks(link: string): { app: string; href: string }[] {
+  const q = link.slice(link.indexOf('?') + 1);
+  return [
+    { app: 'Google Pay', href: `gpay://upi/pay?${q}` },
+    { app: 'PhonePe', href: `phonepe://pay?${q}` },
+    { app: 'Paytm', href: `paytmmp://pay?${q}` },
+  ];
+}
+
+/** iPhone or iPad (iPadOS reports itself as a Mac with touch). */
+export function isAppleMobile(ua = typeof navigator === 'undefined' ? '' : navigator.userAgent, touch = typeof navigator === 'undefined' ? 0 : navigator.maxTouchPoints) {
+  return /iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && touch > 1);
+}
+
 /** Random, unguessable reference for the order link (the order number alone never opens an order). */
 export function newToken() {
   const b = new Uint8Array(24);
