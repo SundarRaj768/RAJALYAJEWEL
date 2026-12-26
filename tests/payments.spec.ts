@@ -61,7 +61,7 @@ test('UPI: the shopper sees how to pay and sends details; the order waits for th
   await expect(page.getByTestId('upi-qr')).toBeVisible();
   await page.getByTestId('upi-pay').screenshot({ path: `screenshots/upi-pay-${page.viewportSize()!.width}.png` });
   const href = await page.getByTestId('upi-link').getAttribute('href');
-  expect(href).toMatch(/^upi:\/\/pay\?pa=shop%40okhdfcbank&pn=Test\+Jewels&am=\d+\.\d\d&cu=INR&tn=Order\+EL-\d{4}-000001$/);
+  expect(href).toMatch(/^upi:\/\/pay\?pa=shop%40okhdfcbank&pn=Test%20Jewels&am=\d+\.\d\d&cu=INR&tn=Order%20EL-\d{4}-000001$/);
   await page.getByTestId('send-payment').click();
   await expect(page.getByText(/Enter the UPI reference/)).toBeVisible();
   await page.getByLabel('UPI transaction reference (UTR)').fill('412345678901');
