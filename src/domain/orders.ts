@@ -119,8 +119,10 @@ export interface AdminOrder extends OrderView { id: string; user_id: string | nu
 
 /** upi://pay link that opens the shopper's UPI app with the amount and order number filled in. */
 export function upiLink(payTo: { upi_id: string; payee_name: string }, amountMinor: number, orderNumber: string) {
-  const q = new URLSearchParams({ pa: payTo.upi_id, pn: payTo.payee_name || payTo.upi_id, am: (amountMinor / 100).toFixed(2), cu: 'INR', tn: `Order ${orderNumber}` });
-  return `upi://pay?${q.toString()}`;
+  // %20 for spaces: some UPI apps show a "+" literally ("Order+ORD-…")
+  const q = Object.entries({ pa: payTo.upi_id, pn: payTo.payee_name || payTo.upi_id, am: (amountMinor / 100).toFixed(2), cu: 'INR', tn: `Order ${orderNumber}` })
+    .map(([k, v]) => `${k}=${encodeURIComponent(v)}`).join('&');
+  return `upi://pay?${q}`;
 }
 
 /**

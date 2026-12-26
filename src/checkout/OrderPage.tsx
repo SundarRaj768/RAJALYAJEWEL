@@ -200,12 +200,12 @@ function UpiPay({ o, payTo, onChanged }: { o: OrderView; payTo: { upi_id: string
                 ))}
                 <a href={link} className="inline-flex min-h-12 items-center justify-center rounded-full border border-a-border px-4 text-[14px] font-medium" data-testid="upi-link">Other UPI app</a>
               </div>
-              <p className="text-[12px] text-a-muted">Tap the app you use. If it does not open, scan the QR code from that app or copy the UPI ID below.</p>
+              <p className="text-[12px] text-a-muted">Tap the app you use. If it does not open, or says a limit is exceeded, scan the QR code from that app or pay to the UPI ID below.</p>
             </div>
           ) : (
             <div className="grid gap-1.5">
               <a href={link} className="inline-flex min-h-12 items-center justify-center rounded-full bg-a-accent px-6 text-[14px] font-medium text-a-accent-ink md:justify-self-start" data-testid="upi-link">Pay with a UPI app</a>
-              <p className="text-[12px] text-a-muted">Your phone shows the UPI apps you have (Google Pay, PhonePe, Paytm…). Pick one.</p>
+              <p className="text-[12px] text-a-muted">Your phone shows the UPI apps you have (Google Pay, PhonePe, Paytm…). Pick one. If the app says a limit is exceeded, scan the QR code from that app or pay to the UPI ID below.</p>
             </div>
           )}
           <p>

@@ -28,3 +28,12 @@ describe('UPI pay links', () => {
     expect(isAppleMobile('Mozilla/5.0 (Linux; Android 14; Pixel 8)', 5)).toBe(false);
   });
 });
+
+describe('payment note', () => {
+  it('uses %20 for spaces so apps do not show a plus sign', () => {
+    const l = upiLink({ upi_id: 'a@b', payee_name: 'Ms Kousalya M' }, 54900, 'ORD-2026-000004');
+    expect(l).toContain('tn=Order%20ORD-2026-000004');
+    expect(l).toContain('pn=Ms%20Kousalya%20M');
+    expect(l).not.toContain('+');
+  });
+});
